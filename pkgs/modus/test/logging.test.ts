@@ -84,7 +84,6 @@ test("typed transformations, composition and independent filtering", () => {
   const double = Logger.map(number, n => n * 2);
   assert.equal(double.log({ ...event, message: 2 }), 4);
   assert.equal(Logger.map((n: number) => String(n))(double).log({ ...event, message: 3 }), "6");
-  assert.ok(Logger.isLogger(double) && !Logger.isLogger({ log() {} }));
   const entries: Logger.Options[] = [];
   const sink = Logger.make(e => { entries.push(e); });
   const parent = Logger.create({
@@ -104,6 +103,25 @@ test("typed transformations, composition and independent filtering", () => {
   assert.throws(() => Logger.make(() => { throw Error("bug"); }).log(event), isPanic);
 });
 
+test("categories and bound fields compose independently", () => {
+  const entries: Logger.Options[] = [];
+  const category = ["billing"];
+  const app = Logger.create({ category, logger: { log(entry) { entries.push(entry); } } });
+  category.push("ignored");
+  const invoices = app.child("invoices");
+  const request = invoices.with({ id: 1, retries: 0 }).child("save");
+  request.info("saved", { retries: 2 });
+  invoices.info("idle");
+  app.info("ready");
+  assert.deepEqual(entries.map(e => e.category), [
+    ["billing", "invoices", "save"], ["billing", "invoices"], ["billing"],
+  ]);
+  assert.deepEqual(entries.map(e => e.annotations), [{ id: 1, retries: 2 }, {}, {}]);
+  assert.deepEqual(JSON.parse(Logger.formatJson.log(entries[0])).category, entries[0].category);
+  assert.match(Logger.formatLogFmt.log(entries[0]), /category=billing\.invoices\.save /);
+  assert.ok(!("category" in Logger.formatStructured.log(event)));
+});
+
 test("console routing and pretty destinations", () => {
   const calls: unknown[][] = [];
   const capture = (method: string) => (...args: unknown[]) => { calls.push([method, ...args]); };
@@ -118,6 +136,10 @@ test("console routing and pretty destinations", () => {
   assert.match(String(calls[6][1]), /^now \[WARN\]/);
   Logger.consolePrettyBrowser({ console: target }).log(event);
   assert.equal(calls[7][2], event.message);
+  for (const mode of ["tty", "browser"] as const) {
+    Logger.consolePretty({ console: target, mode }).log({ ...event, category: ["app", "db"] });
+    assert.match(String(calls.at(-1)![1]), /\[WARN\] \[app\.db\]/);
+  }
 });
 
 test("batch flushes serialize async deliveries and close drains exactly once", async () => {

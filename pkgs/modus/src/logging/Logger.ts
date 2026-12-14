@@ -22,7 +22,7 @@
  *   minimumLevel: "Info",
  *   annotations: { service: "billing" },
  * });
- * const request = app.child({ requestId: "r1" });
+ * const request = app.child("invoices").with({ requestId: "r1" });
  *
  * request.info("invoice saved", { rows: 4 });
  * request.debug("not shown: below Info");
@@ -49,28 +49,14 @@ export interface Options<Message = unknown> {
   readonly annotations?: Fields;
   /** Elapsed milliseconds by span name. */
   readonly spans?: Readonly<Record<string, number>>;
-  /** Optional external execution identifier. */
-  readonly fiberId?: string;
+  /** Hierarchical source path, from the application to the component. */
+  readonly category?: readonly string[];
 }
 
 /** A synchronous transformation or output destination for log entries. */
 export interface Logger<in Message = unknown, out Output = void> {
   readonly log: (options: Options<Message>) => Output;
 }
-
-const loggers = new WeakSet<object>();
-
-/**
- * Recognize loggers built by this module (`make`, `map`, `combine`, the formatters and destinations).
- *
- * @example
- * ```ts
- * Logger.isLogger(Logger.formatJson); // true
- * Logger.isLogger({ log() {} });      // false: only loggers built by this module qualify
- * ```
- */
-export const isLogger = (v: unknown): v is Logger<unknown, unknown> =>
-  typeof v === "object" && v !== null && loggers.has(v);
 
 /**
  * Construct a logger without changing global configuration.
@@ -84,9 +70,7 @@ export const isLogger = (v: unknown): v is Logger<unknown, unknown> =>
  * @category construction
  */
 export function make<M = unknown, O = unknown>(log: (options: Options<M>) => O): Logger<M, O> {
-  const logger = { log: (entry: Options<M>) => guard("Logger.log", () => log(entry)) };
-  loggers.add(logger);
-  return logger;
+  return { log: entry => guard("Logger.log", () => log(entry)) };
 }
 
 /**
@@ -166,7 +150,7 @@ const display = (value: unknown): string => typeof value === "string" ? value : 
 export const formatStructured = make((entry: Options) => ({
   timestamp: (entry.date ?? new Date()).toISOString(),
   level: entry.logLevel.toUpperCase(),
-  ...(entry.fiberId === undefined ? {} : { fiberId: entry.fiberId }),
+  ...(entry.category?.length ? { category: [...entry.category] } : {}),
   message: snapshot(entry.message),
   cause: entry.cause === undefined ? undefined : snapshot(entry.cause),
   annotations: snapshot(entry.annotations ?? {}) as Record<string, unknown>,
@@ -198,7 +182,7 @@ function fields(entry: Options, compact: boolean) {
   }
   append("timestamp", data.timestamp);
   append("level", data.level);
-  if (data.fiberId !== undefined) append("fiber", data.fiberId);
+  if (data.category) append("category", data.category.join("."));
   append("message", data.message);
   if (data.cause !== undefined) append("cause", data.cause);
   for (const [key, ms] of Object.entries(data.spans)) append("span." + key, ms + "ms");
@@ -343,15 +327,16 @@ export function consolePretty(options: PrettyOptions = {}): Logger {
     const time = options.formatDate ? options.formatDate(date) : date.toISOString();
     const level = entry.logLevel.toUpperCase();
     const write = target[methods[entry.logLevel]] ?? target.log;
+    const category = entry.category?.length ? " [" + entry.category.join(".") + "]" : "";
     const args = [entry.message];
     if (entry.cause !== undefined) args.push(entry.cause);
     if (entry.annotations && Object.keys(entry.annotations).length) args.push(entry.annotations);
     if (entry.spans && Object.keys(entry.spans).length) args.push(entry.spans);
     if (browser) {
-      write.call(target, `${time} [${level}]`, ...args);
+      write.call(target, `${time} [${level}]${category}`, ...args);
     } else {
       const label = color ? `\x1b[${colors[entry.logLevel]}m${level}\x1b[0m` : level;
-      write.call(target, `${time} [${label}] ${args.map(arg => display(snapshot(arg))).join(" ")}`);
+      write.call(target, `${time} [${label}]${category} ${args.map(arg => display(snapshot(arg))).join(" ")}`);
     }
   });
 }
@@ -386,6 +371,8 @@ export const defaultLogger = consolePretty();
 
 /** Per-instance settings. Each call to create has its own threshold and annotations. */
 export interface Settings {
+  /** Initial category path, for example ["billing", "invoices"]. */
+  readonly category?: readonly string[];
   /** Output destination. Defaults to pretty console output. */
   readonly logger?: Logger<unknown, void>;
   /** Inclusive minimum severity. Defaults to Info. */
@@ -395,7 +382,8 @@ export interface Settings {
 }
 
 /**
- * Create severity methods and a child factory. Filtering happens before formatting.
+ * Use child("name") to append a category and with(fields) to bind context.
+ * child(fields) remains equivalent to with(fields). Filtering happens before formatting.
  * @param settings - A destination, minimum level (Info by default) and shared context.
  * @returns Independent logging methods. Each severity method accepts a message,
  *   optional annotations and an optional cause. Per-call annotations override
@@ -409,20 +397,27 @@ export interface Settings {
  */
 export function create(settings: Settings = {}) {
   const { logger = defaultLogger, minimumLevel = "Info" } = settings;
+  const category = Object.freeze([...(settings.category ?? [])]);
   const context = { ...settings.annotations };
   const enabled = (level: Severity) => isEnabled(level, minimumLevel);
   function log(logLevel: Severity, message: unknown, annotations?: Fields, cause?: unknown) {
     if (enabled(logLevel)) logger.log({
+      ...(category.length ? { category } : {}),
       logLevel, message, date: new Date(), cause, annotations: { ...context, ...annotations },
     });
   }
   const emit = (level: Severity) => (message: unknown, annotations?: Fields, cause?: unknown) =>
     log(level, message, annotations, cause);
+  const withFields = (annotations: Fields) =>
+    create({ logger, minimumLevel, category, annotations: { ...context, ...annotations } });
   return {
     log, isEnabled: enabled,
     trace: emit("Trace"), debug: emit("Debug"), info: emit("Info"),
     warn: emit("Warn"), error: emit("Error"), fatal: emit("Fatal"),
-    child: (annotations: Fields) => create({ logger, minimumLevel, annotations: { ...context, ...annotations } }),
+    with: withFields,
+    child: (nameOrFields: string | Fields) => typeof nameOrFields === "string"
+      ? create({ logger, minimumLevel, category: [...category, nameOrFields], annotations: context })
+      : withFields(nameOrFields),
   };
 }
 

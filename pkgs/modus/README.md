@@ -589,11 +589,14 @@ const app = Logger.create({
   annotations: { service: "billing" },
 });
 
-const request = app.child({ requestId: "r1" });
+const request = app.child("invoices").with({ requestId: "r1" });
 request.info("invoice saved", { rows: 3 });
 if (request.isEnabled("Debug")) request.debug("diagnostics");
 ```
 
+- `child("invoices")` appends a category segment. JSON preserves the path as an array.
+  Text output joins segments with dots. Set `category: ["billing"]` in `create` to start at a root.
+- `with(fields)` binds context. Per-call fields take precedence. The existing `child(fields)` works too.
 - `Logger.combine` sends entries to several destinations.
 - Loggers accept explicit timestamps, annotations, causes and span durations.
 - Formatters do not redact secrets. Include only fields you are willing to disclose.
