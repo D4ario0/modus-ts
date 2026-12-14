@@ -15,7 +15,7 @@
  * import { Date as CalendarDate } from "modus.ts";
  *
  * const day = CalendarDate.make({ year: 2024, month: 2, day: 29 }).unwrap();
- * CalendarDate.format(day).unwrap();              // "2024-02-29"
+ * CalendarDate.format(day);              // "2024-02-29"
  * CalendarDate.add(day, { days: 1 }).unwrap();    // 2024-03-01
  * CalendarDate.parse("2024-02-30");               // Err(DateError): no such day
  * ```
@@ -93,18 +93,31 @@ export const parse = (text: string) => make(text);
 export const today = (timeZone?: string) => run(() => Temporal.Now.plainDateISO(timeZone));
 
 /**
+ * Test whether text parses as a valid value. Use it where only a yes or no is needed, such as a
+ * schema refinement. Use {@link parse} when you need the value or the error.
+ *
+ * @example
+ * ```ts
+ * Date.isValid("2024-02-29"); // true
+ * Date.isValid("nope");       // false
+ * ```
+ * @category predicates
+ */
+export const isValid = (text: string): boolean => parse(text).isOk();
+
+/**
  * Format ISO text using Temporal's calendar or precision settings where applicable.
  *
  * @param v - Value to format.
  * @param options - Options accepted by `Temporal.PlainDate.toString`.
- * @returns ISO text or a {@link DateError} for invalid formatting options.
+ * @returns ISO text. Invalid options are a programmer error and throw.
  * @example
  * ```ts
- * Date.format(Date.parse("2024-02-29").unwrap()); // Ok("2024-02-29")
+ * Date.format(Date.parse("2024-02-29").unwrap()); // "2024-02-29"
  * ```
  * @category encoding
  */
-export const format = (v: Date, options?: Parameters<Date["toString"]>[0]) => run(() => v.toString(options));
+export const format = (v: Date, options?: Parameters<Date["toString"]>[0]) => v.toString(options);
 
 /**
  * Order two values chronologically. Returns -1, 0 or 1.
@@ -169,17 +182,17 @@ export const subtract = (v: Date, duration: Temporal.DurationLike, options?: Tem
  * The result is negative when `other` is earlier than `v`.
  *
  * @param options - Temporal unit and rounding options.
- * @returns A Temporal duration or a {@link DateError} if the difference cannot be computed.
+ * @returns A Temporal duration. Invalid options are a programmer error and throw.
  * @example
  * ```ts
  * const v = Date.parse("2024-01-31").unwrap();
  * const other = Date.parse("2024-03-01").unwrap();
- * Date.until(v, other, { largestUnit: "days" }); // Ok(P30D)
+ * Date.until(v, other, { largestUnit: "days" }); // P30D
  * ```
  * @category arithmetic
  */
 export const until = (v: Date, other: Date, options?: Parameters<Date["until"]>[1]) =>
-  run(() => v.until(other, options));
+  v.until(other, options);
 
 /**
  * Read the ISO calendar date of an instant in a specific zone.

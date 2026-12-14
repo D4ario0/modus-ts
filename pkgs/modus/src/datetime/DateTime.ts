@@ -76,7 +76,7 @@ export const make = (v: Temporal.PlainDateTimeLike, options?: Temporal.OverflowO
  * @returns The parsed value or a {@link DateTimeError} for invalid input.
  * @example
  * ```ts
- * DateTime.parse("2024-02-29T15:30"); // Ok(2024-02-29T15:30:00)
+ * DateTime.parse("2024-02-29T15:30"); // 
  * DateTime.parse("2024-02-29T15:30Z"); // Err(DateTimeError): a Z needs a zone, use fromInstant
  * ```
  * @category decoding
@@ -96,18 +96,31 @@ export const parse = (text: string) => make(text);
 export const now = (timeZone?: string) => run(() => Temporal.Now.plainDateTimeISO(timeZone));
 
 /**
+ * Test whether text parses as a valid value. Use it where only a yes or no is needed, such as a
+ * schema refinement. Use {@link parse} when you need the value or the error.
+ *
+ * @example
+ * ```ts
+ * DateTime.isValid("2024-02-29T15:30"); // true
+ * DateTime.isValid("nope");       // false
+ * ```
+ * @category predicates
+ */
+export const isValid = (text: string): boolean => parse(text).isOk();
+
+/**
  * Format ISO text using Temporal's calendar or precision settings where applicable.
  *
  * @param v - Value to format.
  * @param options - Options accepted by `Temporal.PlainDateTime.toString`.
- * @returns ISO text or a {@link DateTimeError} for invalid formatting options.
+ * @returns ISO text. Invalid options are a programmer error and throw.
  * @example
  * ```ts
- * DateTime.format(DateTime.parse("2024-02-29T15:30").unwrap()); // Ok("2024-02-29T15:30:00")
+ * DateTime.format(DateTime.parse("2024-02-29T15:30").unwrap()); // "2024-02-29T15:30:00"
  * ```
  * @category encoding
  */
-export const format = (v: DateTime, options?: Parameters<DateTime["toString"]>[0]) => run(() => v.toString(options));
+export const format = (v: DateTime, options?: Parameters<DateTime["toString"]>[0]) => v.toString(options);
 
 /**
  * Order two values chronologically. Returns -1, 0 or 1.
@@ -168,17 +181,17 @@ export const subtract = (v: DateTime, duration: Temporal.DurationLike, options?:
  * Compute the signed duration from `v` to `other`.
  *
  * @param options - Temporal unit and rounding options.
- * @returns A Temporal duration or a {@link DateTimeError} if the difference cannot be computed.
+ * @returns A Temporal duration. Invalid options are a programmer error and throw.
  * @example
  * ```ts
  * const start = DateTime.parse("2024-02-29T10:00").unwrap();
  * const end = DateTime.parse("2024-03-01T12:30").unwrap();
- * DateTime.until(start, end, { largestUnit: "hours" }); // Ok(PT26H30M)
+ * DateTime.until(start, end, { largestUnit: "hours" }); // PT26H30M
  * ```
  * @category arithmetic
  */
 export const until = (v: DateTime, other: DateTime, options?: Parameters<DateTime["until"]>[1]) =>
-  run(() => v.until(other, options));
+  v.until(other, options);
 
 /**
  * Combine a calendar date and a clock time without consulting the system time zone.

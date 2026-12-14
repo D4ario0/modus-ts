@@ -30,9 +30,9 @@ test("date construction rejects invalid dates and arithmetic can constrain month
   assert.ok(CalendarDate.parse("2023-02-29").isErr());
   const jan = CalendarDate.parse("2024-01-31").unwrap();
   const feb = CalendarDate.add(jan, { months: 1 }).unwrap();
-  assert.equal(CalendarDate.format(feb).unwrap(), "2024-02-29");
+  assert.equal(CalendarDate.format(feb), "2024-02-29");
   assert.ok(CalendarDate.add(jan, "P1M", { overflow: "reject" }).isErr());
-  assert.equal(CalendarDate.until(jan, feb).unwrap().days, 29);
+  assert.equal(CalendarDate.until(jan, feb).days, 29);
   assert.equal(CalendarDate.compare(jan, feb), -1);
   assert.ok(CalendarDate.equals(jan, CalendarDate.subtract(feb, "P29D").unwrap()));
 });
@@ -42,11 +42,11 @@ test("time wraps at midnight without rounding nanoseconds", () => {
   const bad = Time.make({ minute: 60 });
   assert.ok(bad.isErr() && bad.error instanceof Time.TimeError);
   const last = Time.parse("23:59:59.999999999").unwrap();
-  const midnight = Time.add(last, { nanoseconds: 1 }).unwrap();
-  assert.equal(Time.format(midnight).unwrap(), "00:00:00");
-  assert.ok(Time.equals(last, Time.subtract(midnight, { nanoseconds: 1 }).unwrap()));
+  const midnight = Time.add(last, { nanoseconds: 1 });
+  assert.equal(Time.format(midnight), "00:00:00");
+  assert.ok(Time.equals(last, Time.subtract(midnight, { nanoseconds: 1 })));
   assert.equal(Time.compare(last, midnight), 1);
-  assert.equal(Time.until(midnight, last).unwrap().nanoseconds, 999);
+  assert.equal(Time.until(midnight, last).nanoseconds, 999);
 });
 
 test("local components round-trip across midnight", () => {
@@ -56,16 +56,16 @@ test("local components round-trip across midnight", () => {
   assert.ok(CalendarDate.equals(DateTime.toDate(dt), d));
   assert.ok(Time.equals(DateTime.toTime(dt), t));
   const next = DateTime.add(dt, "PT1H").unwrap();
-  assert.equal(DateTime.format(next).unwrap(), "2024-03-01T00:30:00");
+  assert.equal(DateTime.format(next), "2024-03-01T00:30:00");
   assert.equal(DateTime.compare(dt, next), -1);
-  assert.equal(DateTime.until(dt, next).unwrap().hours, 1);
+  assert.equal(DateTime.until(dt, next).hours, 1);
   assert.ok(DateTime.equals(dt, DateTime.subtract(next, "PT1H").unwrap()));
   assert.ok(DateTime.make({ year: 2024, month: 2, day: 30 }).isErr());
 });
 
 test("instant conversion respects offsets and explicit DST disambiguation", () => {
   const local = DateTime.fromInstant("2024-03-01T02:00Z", "America/Guayaquil").unwrap();
-  assert.equal(DateTime.format(local).unwrap(), "2024-02-29T21:00:00");
+  assert.equal(DateTime.format(local), "2024-02-29T21:00:00");
   assert.equal(DateTime.toInstant(local, "-05:00").unwrap().toString(), "2024-03-01T02:00:00Z");
   const zone = "America/New_York";
   const gap = DateTime.parse("2024-03-10T02:30").unwrap();
@@ -102,4 +102,11 @@ test("invalid clock readings and zones return typed errors", () => {
   assert.ok(Instant.format(v, { timeZone: "Invalid/Zone" }).isErr());
   assert.ok(Instant.toDate(v, "Invalid/Zone").isErr());
   assert.ok(CalendarDate.fromInstant(v, "Invalid/Zone").isErr());
+});
+
+test("isValid answers with a plain boolean", () => {
+  assert.equal(CalendarDate.isValid("2024-02-29"), true);
+  assert.equal(CalendarDate.isValid("2024-02-30"), false);
+  assert.equal(DateTime.isValid("2024-02-29T15:30"), true);
+  assert.equal(DateTime.isValid("2024-02-29T25:00"), false);
 });

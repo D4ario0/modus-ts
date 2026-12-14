@@ -11,8 +11,8 @@
  * import { Time } from "modus.ts";
  *
  * const closing = Time.parse("23:30").unwrap();
- * Time.add(closing, { hours: 1 }).unwrap();  // 00:30:00, wrapped past midnight
- * Time.format(closing, { smallestUnit: "minute" }).unwrap(); // "23:30"
+ * Time.add(closing, { hours: 1 });  // 00:30:00, wrapped past midnight
+ * Time.format(closing, { smallestUnit: "minute" }); // "23:30"
  * Time.parse("25:00");                       // Err(TimeError)
  * ```
  * @module
@@ -92,16 +92,16 @@ export const now = (timeZone?: string) => run(() => Temporal.Now.plainTimeISO(ti
  *
  * @param v - Value to format.
  * @param options - Options accepted by `Temporal.PlainTime.toString`.
- * @returns ISO text or a {@link TimeError} for invalid formatting options.
+ * @returns ISO text. Invalid options are a programmer error and throw.
  * @example
  * ```ts
  * const v = Time.parse("23:30").unwrap();
- * Time.format(v);                                // Ok("23:30:00")
- * Time.format(v, { smallestUnit: "minute" });    // Ok("23:30")
+ * Time.format(v);                                // "23:30:00"
+ * Time.format(v, { smallestUnit: "minute" });    // "23:30"
  * ```
  * @category encoding
  */
-export const format = (v: Time, options?: Parameters<Time["toString"]>[0]) => run(() => v.toString(options));
+export const format = (v: Time, options?: Parameters<Time["toString"]>[0]) => v.toString(options);
 
 /**
  * Order two values chronologically. Returns -1, 0 or 1.
@@ -130,30 +130,30 @@ export const equals = (v: Time, other: Time) => v.equals(other);
  *
  * @param v - Starting value.
  * @param duration - A Temporal duration, duration fields or ISO duration string.
- * @returns A new value or a {@link TimeError} for invalid arithmetic.
+ * @returns A new value, wrapped at midnight.
  * @example
  * ```ts
- * Time.add(Time.parse("23:30").unwrap(), { hours: 1 }); // Ok(00:30:00)
+ * Time.add(Time.parse("23:30").unwrap(), { hours: 1 }); // 00:30:00
  * ```
  * @category arithmetic
  */
 export const add = (v: Time, duration: Temporal.DurationLike) =>
-  run(() => v.add(duration));
+  v.add(duration);
 
 /**
  * Subtract a duration. Clock arithmetic wraps at midnight.
  *
  * @param v - Starting value.
  * @param duration - A Temporal duration, duration fields or ISO duration string.
- * @returns A new value or a {@link TimeError} for invalid arithmetic.
+ * @returns A new value, wrapped at midnight.
  * @example
  * ```ts
- * Time.subtract(Time.parse("00:15").unwrap(), { minutes: 30 }); // Ok(23:45:00)
+ * Time.subtract(Time.parse("00:15").unwrap(), { minutes: 30 }); // 23:45:00
  * ```
  * @category arithmetic
  */
 export const subtract = (v: Time, duration: Temporal.DurationLike) =>
-  run(() => v.subtract(duration));
+  v.subtract(duration);
 
 /**
  * Compute the signed duration from `v` to `other`.
@@ -161,12 +161,12 @@ export const subtract = (v: Time, duration: Temporal.DurationLike) =>
  * The difference does not wrap past midnight, so an earlier `other` gives a negative duration.
  *
  * @param options - Temporal unit and rounding options.
- * @returns A Temporal duration or a {@link TimeError} if the difference cannot be computed.
+ * @returns A Temporal duration. Invalid options are a programmer error and throw.
  * @example
  * ```ts
- * Time.until(Time.parse("08:00").unwrap(), Time.parse("17:30").unwrap()); // Ok(PT9H30M)
+ * Time.until(Time.parse("08:00").unwrap(), Time.parse("17:30").unwrap()); // PT9H30M
  * ```
  * @category arithmetic
  */
 export const until = (v: Time, other: Time, options?: Parameters<Time["until"]>[1]) =>
-  run(() => v.until(other, options));
+  v.until(other, options);

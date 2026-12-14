@@ -45,8 +45,8 @@ test("arithmetic and comparison preserve exact nanoseconds", () => {
   assert.equal(D.max(a, b), b);
   assert.ok(D.isNegative(D.subtract(a, b)));
   assert.ok(D.isZero(D.subtract(a, a)));
-  assert.equal(D.clamp(D.zero, a, b).unwrap(), a);
-  assert.ok(D.clamp(a, b, a).isErr());
+  assert.equal(D.clamp(D.zero, a, b), a);
+  assert.throws(() => D.clamp(a, b, a), RangeError);
   assert.ok(D.equals(D.divide(D.multiply(b, -3).unwrap(), -3n).unwrap(), b));
   assert.ok(D.multiply(a, 0.5).isErr());
   assert.ok(D.divide(b, 2).isErr());

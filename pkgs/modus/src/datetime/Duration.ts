@@ -98,10 +98,11 @@ export const compare = (a: Duration, b: Duration) => order(a.nanoseconds, b.nano
 export const equals = (a: Duration, b: Duration) => compare(a, b) === 0;
 export const min = (a: Duration, b: Duration) => compare(a, b) <= 0 ? a : b;
 export const max = (a: Duration, b: Duration) => compare(a, b) >= 0 ? a : b;
-export const clamp = (v: Duration, low: Duration, high: Duration) => run(() => {
+/** Restrict to `[low, high]`. Inverted bounds are a programmer error and throw. */
+export const clamp = (v: Duration, low: Duration, high: Duration) => {
   if (compare(low, high) > 0) throw new RangeError("Lower bound exceeds upper bound");
   return min(max(v, low), high);
-});
+};
 
 const names = new Map<string, Unit>();
 for (const [unit, name] of [
