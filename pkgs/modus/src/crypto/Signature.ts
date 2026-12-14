@@ -6,7 +6,7 @@
  * SHA-1: import it with `KeyFormat.decode(…, { algorithm: { name: "RSASSA-PKCS1-v1_5", hash } })`.
  * @example
  * ```ts
- * import { Signature } from "modus-ts";
+ * import { Signature } from "modus.ts";
  * const keys = (await Signature.generateKey()).unwrap();
  * const signature = (await Signature.sign("hello", keys.privateKey)).unwrap();
  * const valid = await Signature.verify("hello", signature, keys.publicKey);

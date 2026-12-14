@@ -1,12 +1,12 @@
 /**
- * The `modus-ts` logger with Node defaults: pretty terminal output with ANSI colors
+ * The `modus.ts` logger with Node defaults: pretty terminal output with ANSI colors
  * when stdout is a TTY, and `toFile` for batched file output.
  *
- * Everything from `modus-ts/logger` is re-exported, so this one import is enough.
+ * Everything from `modus.ts/logger` is re-exported, so this one import is enough.
  *
  * @example
  * ```ts
- * import { Logger } from "@modus-ts/platform-node";
+ * import { Logger } from "@modus.ts/platform-node";
  *
  * const log = Logger.create({ annotations: { service: "billing" } });
  * log.info("started", { port: 8080 });
@@ -15,11 +15,11 @@
  */
 import { stdout } from "node:process";
 import { appendFile } from "./FileSystem.ts";
-import { TaggedError } from "modus-ts";
-import { batched, type Batched, type Logger } from "modus-ts/logger";
-import * as shared from "modus-ts/logger";
+import { TaggedError } from "modus.ts";
+import { batched, type Batched, type Logger } from "modus.ts/logger";
+import * as shared from "modus.ts/logger";
 
-export * from "modus-ts/logger";
+export * from "modus.ts/logger";
 
 /** Format for the terminal, detecting ANSI support from stdout unless colors are explicit. */
 export function consolePretty(options: shared.PrettyOptions = {}): Logger {
@@ -53,8 +53,8 @@ export class FileError extends TaggedError("Logger.FileError")<{
  * @returns A logger whose flush and close report FileError on write failure.
  * @example
  * ```ts
- * import { Logger } from "modus-ts";
- * import { toFile } from "@modus-ts/platform-node/Logger";
+ * import { Logger } from "modus.ts";
+ * import { toFile } from "@modus.ts/platform-node/Logger";
  * const file = toFile(Logger.formatJson, "app.jsonl");
  * Logger.create({ logger: file }).info("ready");
  * const result = await file.close();

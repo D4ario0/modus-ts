@@ -10,7 +10,7 @@
  *
  * @example
  * ```ts
- * import { Bool } from "modus-ts";
+ * import { Bool } from "modus.ts";
  *
  * Bool.and(true, false);                       // false
  * [false, true].map(Bool.implies(false));      // [true, false]: "false implies x" is always true

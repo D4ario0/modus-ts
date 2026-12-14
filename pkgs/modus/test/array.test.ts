@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Arr, AsyncIter, Iter, Num, Str, isPanic } from "modus-ts";
-import * as direct from "modus-ts/array";
+import { Arr, AsyncIter, Iter, Num, Str, isPanic } from "modus.ts";
+import * as direct from "modus.ts/array";
 
 const fail = (): never => { throw Error("callback"); };
 

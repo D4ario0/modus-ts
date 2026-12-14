@@ -8,7 +8,7 @@ description: Parse CSV with headers and custom delimiters, stream large files, a
 With `headers: true`, each row becomes an object keyed by the first line. Problems that would silently corrupt your data return a `Csv.CsvError` instead, such as two columns with the same name or a row with the wrong number of cells:
 
 ```ts
-import { Csv } from "modus-ts";
+import { Csv } from "modus.ts";
 
 Csv.parse("id,id\n1,2", { headers: true });
 // Err(CsvError): "Duplicate column name at row 1"
@@ -21,7 +21,7 @@ Csv.parse("id,name\n1,Ana,extra", { headers: true });
 Many European banks export statements with semicolons, because the comma is their decimal separator. This example counts debits as the file arrives in chunks, without loading it all into memory:
 
 ```ts
-import { Csv, Result, Utf8 } from "modus-ts";
+import { Csv, Result, Utf8 } from "modus.ts";
 
 const bytes = Utf8.encode(
   "date;description;amount\n" +
@@ -50,7 +50,7 @@ Each `record` is a Result, so `yield*` either gives you the row or ends the work
 `Csv.stringify` writes rows back out. With object rows, `columns` chooses which fields to write and in what order. Cells that contain a delimiter, quote or line break are quoted for you:
 
 ```ts
-import { Csv, Result } from "modus-ts";
+import { Csv, Result } from "modus.ts";
 
 const input = `name,email,role
 "Lee, Jo",jo@example.com,admin

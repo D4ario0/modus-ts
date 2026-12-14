@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import * as G from "@modus-ts/extras/Graph";
+import * as G from "@modus.ts/extras/Graph";
 
 test("weighted directed graphs traverse and find shortest paths", () => {
   let g = G.empty<string>();

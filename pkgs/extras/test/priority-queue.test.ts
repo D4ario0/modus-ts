@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { isPanic } from "modus-ts";
-import * as Q from "@modus-ts/extras/PriorityQueue";
+import { isPanic } from "modus.ts";
+import * as Q from "@modus.ts/extras/PriorityQueue";
 
 test("heap orders values stably and preserves previous queues", () => {
   const q = Q.fromIterable(

@@ -4,9 +4,9 @@ import { pbkdf2Sync, createCipheriv } from "node:crypto";
 import {
   Aead, Cipher, CryptoError, isCryptoError, Kdf, KeyAgreement, KeyFormat,
   KeyWrap, Password, Signature, WebCrypto, Mac, Digest, Result,
-} from "modus-ts";
-import * as group from "modus-ts/crypto";
-import type { Reason } from "modus-ts/crypto/CryptoError";
+} from "modus.ts";
+import * as group from "modus.ts/crypto";
+import type { Reason } from "modus.ts/crypto/CryptoError";
 
 function failure<T>(result: Result<T, CryptoError>, reason: Reason) {
   assert.ok(result.isErr());
@@ -21,7 +21,7 @@ test("root, grouped and individual crypto exports agree", async () => {
   for (const [name, module] of Object.entries({ Aead, Cipher, CryptoError, Kdf, KeyAgreement,
     KeyFormat, KeyWrap, Password, Signature, WebCrypto })) {
     assert.equal(group[name as keyof typeof group], module);
-    const direct = await import("modus-ts/crypto/" + name);
+    const direct = await import("modus.ts/crypto/" + name);
     assert.equal(name === "CryptoError" ? direct.CryptoError : direct, module);
   }
   assert.equal(WebCrypto.get().unwrap(), crypto);

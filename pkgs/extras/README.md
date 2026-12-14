@@ -1,6 +1,6 @@
-# @modus-ts/extras
+# @modus.ts/extras
 
-Specialized utilities that complement the [`modus-ts`](../modus) core. Each one is a separate
+Specialized utilities that complement the [`modus.ts`](../modus) core. Each one is a separate
 subpath import, so you only bundle what you use. The modules follow the same
 [conventions](../modus/README.md#conventions) as the core: plain values for transformations,
 `Result` for expected failures.
@@ -8,17 +8,17 @@ subpath import, so you only bundle what you use. The modules follow the same
 ## Install
 
 ```sh
-pnpm add modus-ts @modus-ts/extras
+pnpm add modus.ts @modus.ts/extras
 ```
 
 ## Moving from Num and Str
 
-If you already use Extras, replace `@modus-ts/extras/Allocation` with `@modus-ts/extras/Math` and use `Num.divideRoundHalfCeil` from `modus-ts` for rounded integer division.
+If you already use Extras, replace `@modus.ts/extras/Allocation` with `@modus.ts/extras/Math` and use `Num.divideRoundHalfCeil` from `modus.ts` for rounded integer division.
 
 The following helpers now live in separate modules. Keep the function names and change
 the namespace in each call.
 
-| Import from `@modus-ts/extras/` | Former core helpers |
+| Import from `@modus.ts/extras/` | Former core helpers |
 |---|---|
 | `Math` | `Num.largestRemainderShares` |
 | `Checksum` | `Num.moduloComplement` |
@@ -26,10 +26,10 @@ the namespace in each call.
 | `Case` | `Str.words`, `Str.noCase`, `NoCaseOptions`, `Str.slugify`, `Str.isSlug`, identifier case conversions and their aliases |
 
 ```ts
-import * as IntegerMath from "@modus-ts/extras/Math";
-import * as Checksum from "@modus-ts/extras/Checksum";
-import * as FixedPoint from "@modus-ts/extras/FixedPoint";
-import * as Case from "@modus-ts/extras/Case";
+import * as IntegerMath from "@modus.ts/extras/Math";
+import * as Checksum from "@modus.ts/extras/Checksum";
+import * as FixedPoint from "@modus.ts/extras/FixedPoint";
+import * as Case from "@modus.ts/extras/Case";
 
 IntegerMath.largestRemainderShares([100, 100, 100], 3, 100).unwrap(); // [34, 33, 33]
 FixedPoint.parseFixed("1.20", 2).unwrap(); // 120
@@ -53,7 +53,7 @@ The comparator determines which item comes out first. Equal priorities preserve
 insertion order. For example, a larger number can mean a more urgent job.
 
 ```ts
-import * as PriorityQueue from "@modus-ts/extras/PriorityQueue";
+import * as PriorityQueue from "@modus.ts/extras/PriorityQueue";
 
 const jobs = PriorityQueue.from(
   [{ name: "archive", priority: 1 }, { name: "build", priority: 2 }],
@@ -77,7 +77,7 @@ routes. `addEdge` creates missing vertices and returns a `Result`. Weights
 default to 1 and must be finite and nonnegative.
 
 ```ts
-import * as Graph from "@modus-ts/extras/Graph";
+import * as Graph from "@modus.ts/extras/Graph";
 
 const routes = Graph.make("A", "B", "C")
   .addEdge("A", "C", 9)
@@ -104,7 +104,7 @@ Use a trie for exact string lookups, autocomplete, or longest-prefix routing.
 Updates return a new trie and share unchanged branches with the previous version.
 
 ```ts
-import * as Trie from "@modus-ts/extras/Trie";
+import * as Trie from "@modus.ts/extras/Trie";
 
 const routes = Trie.make(["/", "home"], ["/users/", "users"]);
 const extended = routes.insert("/users/settings", "settings");
@@ -126,7 +126,7 @@ The API is adapted from Effect's Trie. See [NOTICE](./NOTICE).
 Import the module as `IntegerMath` to keep JavaScript’s global `Math` available.
 
 ```ts
-import * as IntegerMath from "@modus-ts/extras/Math";
+import * as IntegerMath from "@modus.ts/extras/Math";
 
 IntegerMath.factorial(5).unwrap();        // 120
 IntegerMath.binomial(52, 5).unwrap();     // 2598960
@@ -149,7 +149,7 @@ the QR code alphanumeric set. A QR code stores those at 5.5 bits per character, 
 mode, so the same data fits a smaller code. It is the encoding behind EU Digital COVID Certificates.
 
 ```ts
-import * as Base45 from "@modus-ts/extras/Base45";
+import * as Base45 from "@modus.ts/extras/Base45";
 
 Base45.encode("Hello!!");             // "%69 VD92EX0"
 Base45.decodeStr("%69 VD92EX0");      // Ok("Hello!!")

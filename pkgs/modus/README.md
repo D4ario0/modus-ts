@@ -7,17 +7,17 @@ Ordinary transformations return plain values. Operations that can fail in an exp
 signature tells you what to handle and nothing is hidden in a `throw`.
 
 - **Runs anywhere.** The package and its shared modules import no Node built-ins and need no polyfill.
-  Add a host at the edge with [`@modus-ts/platform-node`](../platform-node) or
-  [`@modus-ts/platform-browser`](../platform-browser).
-- **Import what you use.** Take a module from the root (`import { Str } from "modus-ts"`) or by subpath
-  (`modus-ts/str`) for a smaller dependency.
+  Add a host at the edge with [`@modus.ts/platform-node`](../platform-node) or
+  [`@modus.ts/platform-browser`](../platform-browser).
+- **Import what you use.** Take a module from the root (`import { Str } from "modus.ts"`) or by subpath
+  (`modus.ts/str`) for a smaller dependency.
 - **Typed from end to end.** Errors, schemas and discriminated unions keep their types through
   every helper.
 
 ## Install
 
 ```sh
-pnpm add modus-ts
+pnpm add modus.ts
 ```
 
 `Yaml` needs the optional peer dependency `yaml`. To validate data, bring any
@@ -25,11 +25,11 @@ pnpm add modus-ts
 
 ## Result runtime
 
-Import `{ Result, TaggedError, Panic, isPanic }` from `modus-ts` or `modus-ts/result`. Both expose the
+Import `{ Result, TaggedError, Panic, isPanic }` from `modus.ts` or `modus.ts/result`. Both expose the
 same [better-result](https://github.com/dmmulroy/better-result) runtime. No setup is required.
 
 ```ts
-import { Result } from "modus-ts/result";
+import { Result } from "modus.ts/result";
 
 const double = (n: Result<number, string>) => n.map(value => value * 2);
 double(Result.ok(3)).unwrapOr(0); // 6
@@ -46,7 +46,7 @@ Fallible steps compose with `Result.gen`. The first error stops the workflow, an
 collects every failure that can happen along the way.
 
 ```ts
-import { Num, Result, Url, UrlParams } from "modus-ts";
+import { Num, Result, Url, UrlParams } from "modus.ts";
 
 const readQuantity = (link: string) =>
   Result.gen(function* () {
@@ -71,7 +71,7 @@ Keep decisions about display, logging and HTTP status at the application edge. I
 For promises of Results, use `Result.await` inside an async generator:
 
 ```ts
-import { Base64, Mac, Result } from "modus-ts";
+import { Base64, Mac, Result } from "modus.ts";
 
 const signed = await Result.gen(async function* () {
   const key = yield* Result.await(Mac.generateKey());
@@ -120,15 +120,15 @@ Every module follows these rules, so once you know one you know them all.
 | Logging | `Console`, `Logger`, `LogLevel` | Scoped console groups and timers, structured logging with levels and batching |
 
 `Yaml` is imported by subpath, because it needs the optional `yaml` peer dependency:
-`import * as Yaml from "modus-ts/encoding/Yaml"`.
+`import * as Yaml from "modus.ts/encoding/Yaml"`.
 
 ## Composition
 
 Use `pipe` to process a value immediately and `flow` to define a reusable function.
-Both are available from `modus-ts` and `modus-ts/function`.
+Both are available from `modus.ts` and `modus.ts/function`.
 
 ```ts
-import { Arr, Num, flow, pipe } from "modus-ts";
+import { Arr, Num, flow, pipe } from "modus.ts";
 
 const parseQuantity = flow((text: string) => text.trim(), Num.parseInteger);
 
@@ -146,11 +146,11 @@ pass through without awaiting. Both helpers support up to ten functions with inf
 
 ## Collections
 
-Import `Arr` and `Obj` from `modus-ts`, or `modus-ts/array` and `modus-ts/obj` directly. Helpers accept
+Import `Arr` and `Obj` from `modus.ts`, or `modus.ts/array` and `modus.ts/obj` directly. Helpers accept
 readonly dense arrays and never change their input.
 
 ```ts
-import { Arr, Num, Obj } from "modus-ts";
+import { Arr, Num, Obj } from "modus.ts";
 
 const rows = [{ id: "a", score: 2 }, { id: "b", score: 5 }];
 
@@ -195,7 +195,7 @@ Use `Equal.equals` to check whether a record has changed. Use `Equal.by` to comp
 the fields that identify an item.
 
 ```ts
-import { Equal } from "modus-ts"; // or import * as Equal from "modus-ts/equal"
+import { Equal } from "modus.ts"; // or import * as Equal from "modus.ts/equal"
 
 const saved = { sku: "ABC", warehouse: "NY", stock: 10 };
 const incoming = { ...saved, stock: 12 };
@@ -219,10 +219,10 @@ class to supply its own comparison. `Equal.isEqual(value)` checks for this metho
 Use `make` for individual items, `from` to snapshot an iterable, or `empty` with
 explicit type arguments such as `Map.empty<string, number>()`. The existing
 functions still accept native collections. You can also import the namespaces
-directly from `modus-ts/array`, `modus-ts/map` and `modus-ts/set`.
+directly from `modus.ts/array`, `modus.ts/map` and `modus.ts/set`.
 
 ```ts
-import { Arr, Map, Set } from "modus-ts";
+import { Arr, Map, Set } from "modus.ts";
 
 const names = Arr.make("Ada", "Al", "Lin", "Ada")
   .filter(name => name.length > 2)
@@ -265,11 +265,11 @@ you combine both. Both modules' `filterMap` helpers keep successful Results.
 
 ## Tuples and queues
 
-Import from `modus-ts` or use `modus-ts/tuple` and `modus-ts/queue` directly.
+Import from `modus.ts` or use `modus.ts/tuple` and `modus.ts/queue` directly.
 `Tuple.make` keeps literal types. Selection and transformation preserve the types of untouched positions.
 
 ```ts
-import { Queue, Tuple } from "modus-ts";
+import { Queue, Tuple } from "modus.ts";
 
 const job = Tuple.make("resize", 640);
 const dimensions = Tuple.pick(job, [1, 0]); // [640, "resize"]
@@ -297,7 +297,7 @@ A semaphore grants requests in FIFO order. `withPermits` releases its permits ev
 if the callback rejects. An optional `AbortSignal` cancels a pending acquisition.
 
 ```ts
-import { Deferred, Semaphore } from "modus-ts";
+import { Deferred, Semaphore } from "modus.ts";
 
 const ready = Deferred.make<string>();
 const limit = Semaphore.make(2);
@@ -313,7 +313,7 @@ Deferred.succeed(ready, "local");
 excludes the initial attempt. Delays and cache TTLs are in milliseconds.
 
 ```ts
-import { Cache, Result, Schedule } from "modus-ts";
+import { Cache, Result, Schedule } from "modus.ts";
 
 const prices = Cache.make<string, number, string>({ capacity: 100, ttl: 60_000 });
 const policy = Schedule.jitter(Schedule.exponential(100, { retries: 3 }));
@@ -328,14 +328,14 @@ The third cache type parameter specifies the shared loader error type. Concurren
 requests for the same key share one load. Only successes are cached. Invalidating
 a key prevents a pending load from writing back after it finishes.
 
-Direct imports use `modus-ts/semaphore`, `modus-ts/deferred`, `modus-ts/schedule` and `modus-ts/cache`.
+Direct imports use `modus.ts/semaphore`, `modus.ts/deferred`, `modus.ts/schedule` and `modus.ts/cache`.
 
 ## Parsing and validating data
 
 `Json`, `Toml` and `Yaml` parse and validate in one call with `decode`:
 
 ```ts
-import { Json } from "modus-ts";
+import { Json } from "modus.ts";
 import { z } from "zod";
 
 const Config = z.object({ port: z.number().int().min(1).max(65535) });
@@ -347,7 +347,7 @@ To keep the two steps apart, parse first and validate with `Schema.parse`. This 
 raw value comes from somewhere else, or you want to log it before validating.
 
 ```ts
-import { Json, Result, Schema } from "modus-ts";
+import { Json, Result, Schema } from "modus.ts";
 
 const config = Result.gen(function* () {
   const raw = yield* Json.parse('{"port":8080}');
@@ -366,7 +366,7 @@ XML has no types, so `Xml.decode` works differently. See [XML](#xml) below.
 `Xml` is a strict XML 1.0 reader and a Canonical XML 1.0 writer.
 
 ```ts
-import { Result, Xml } from "modus-ts";
+import { Result, Xml } from "modus.ts";
 import { z } from "zod";
 
 const invoice = z.object({ total: z.number() });
@@ -403,12 +403,12 @@ synthetic document in our benchmarks. The W3C conformance suite has not been run
 
 ## HTTP
 
-Import from `modus-ts`, `modus-ts/http`, or one module such as `modus-ts/http/HttpBody`. The client takes
+Import from `modus.ts`, `modus.ts/http`, or one module such as `modus.ts/http/HttpBody`. The client takes
 native Fetch inputs and options. To use a framework's `fetch` (for relative URLs or request context),
 pass it as the `fetch` option.
 
 ```ts
-import { HttpBody, HttpClient, Result } from "modus-ts";
+import { HttpBody, HttpClient, Result } from "modus.ts";
 import * as z from "zod";
 
 const User = z.object({ id: z.number(), name: z.string() });
@@ -486,7 +486,7 @@ Use `Cookies.get` for one request cookie or `Cookies.parse` for all of them.
 Both accept a missing header. An empty cookie has the value `""`.
 
 ```ts
-import { Cookies } from "modus-ts";
+import { Cookies } from "modus.ts";
 
 Cookies.get("theme=dark; lang=en", "theme"); // "dark"
 Cookies.parse("city=New%20York; lang=en"); // { city: "New York", lang: "en" }
@@ -520,7 +520,7 @@ duplicates and how to convert strings into numbers or booleans.
 
 `Date`, `Time`, `DateTime` and `Instant` use native Temporal when the host has it and fall back to
 `temporal-polyfill/full` otherwise, without touching globals. Values are immutable `PlainDate`,
-`PlainTime`, `PlainDateTime` and `Instant` objects. Import `Temporal` from `modus-ts` for the same
+`PlainTime`, `PlainDateTime` and `Instant` objects. Import `Temporal` from `modus.ts` for the same
 constructors and `instanceof` checks.
 
 Use `Instant.fromEpochMilliseconds(ms)` with an injected clock. Format the result with
@@ -530,7 +530,7 @@ or use `Instant.toDate(v, timeZone)` for the local calendar date.
 `Date` shadows JavaScript's built-in, so import it under another name to keep both in scope:
 
 ```ts
-import { Date as CalendarDate, DateTime, Result, Time } from "modus-ts";
+import { Date as CalendarDate, DateTime, Result, Time } from "modus.ts";
 
 const meeting = Result.gen(function* () {
   const day = yield* CalendarDate.parse("2024-02-29");
@@ -555,7 +555,7 @@ const meeting = Result.gen(function* () {
 Use calendar arithmetic for months, years and local days across daylight saving changes.
 
 ```ts
-import { Duration } from "modus-ts"; // or import * as Duration from "modus-ts/duration"
+import { Duration } from "modus.ts"; // or import * as Duration from "modus.ts/duration"
 
 const wait = Duration.add(Duration.minutes(1), Duration.seconds(30));
 Duration.format(wait);                 // "1m 30s"
@@ -581,7 +581,7 @@ group or timer when the callback finishes, including when an async callback reje
 instance. A child inherits the threshold and destination, adds context, and leaves its parent unchanged.
 
 ```ts
-import { Logger } from "modus-ts";
+import { Logger } from "modus.ts";
 
 const app = Logger.create({
   logger: Logger.consoleJson,
@@ -600,7 +600,7 @@ if (request.isEnabled("Debug")) request.debug("diagnostics");
 - `Logger.consolePretty` has no colors by default in shared code. Pass `colors: true` for ANSI.
   The Node adapter detects the terminal for you.
 
-To write to a file, use `Logger.toFile` from [`@modus-ts/platform-node`](../platform-node/README.md#logging).
+To write to a file, use `Logger.toFile` from [`@modus.ts/platform-node`](../platform-node/README.md#logging).
 
 ## Platform entry points
 
@@ -608,12 +608,12 @@ Pick the host once, at the application boundary.
 
 | Import | You get |
 |---|---|
-| `modus-ts/platform` | Web `Crypto`, `Console`, `Logger`, `LogLevel`, the `FileSystem` interface and `FileSystemError`. Loads no Node built-ins. |
-| [`@modus-ts/platform-node`](../platform-node/README.md) | Node `FileSystem` and `Path`, synchronous SHA-2 and HMAC, terminal and file logging |
-| [`@modus-ts/platform-browser`](../platform-browser/README.md) | Reading and writing user-provided files, typed `localStorage` |
+| `modus.ts/platform` | Web `Crypto`, `Console`, `Logger`, `LogLevel`, the `FileSystem` interface and `FileSystemError`. Loads no Node built-ins. |
+| [`@modus.ts/platform-node`](../platform-node/README.md) | Node `FileSystem` and `Path`, synchronous SHA-2 and HMAC, terminal and file logging |
+| [`@modus.ts/platform-browser`](../platform-browser/README.md) | Reading and writing user-provided files, typed `localStorage` |
 
 ```ts
-import { Crypto, FileSystem, Path } from "@modus-ts/platform-node";
+import { Crypto, FileSystem, Path } from "@modus.ts/platform-node";
 
 const file = await FileSystem.readFile(Path.join("data", "invoice.xml"));
 const fingerprint = file.andThen(Crypto.sha256Hex);

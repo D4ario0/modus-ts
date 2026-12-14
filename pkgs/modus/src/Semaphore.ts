@@ -18,7 +18,7 @@
  *
  * @example
  * ```ts
- * import { HttpClient, Semaphore } from "modus-ts";
+ * import { HttpClient, Semaphore } from "modus.ts";
  *
  * const downloads = Semaphore.make(4);
  * const fetchAll = (urls: string[]) =>

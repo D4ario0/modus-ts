@@ -7,7 +7,7 @@
  *
  * @example
  * ```ts
- * import { UrlParams } from "modus-ts";
+ * import { UrlParams } from "modus.ts";
  *
  * const q = UrlParams.parse("?tag=a&tag=b&page=1");
  * UrlParams.get(q, "page"); // "1"

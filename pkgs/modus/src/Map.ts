@@ -15,11 +15,11 @@
  * become a `Panic`.
  *
  * `Map` shadows the global constructor. When you need both, import it under another name:
- * `import { Map as Maps } from "modus-ts"`.
+ * `import { Map as Maps } from "modus.ts"`.
  *
  * @example
  * ```ts
- * import { Map } from "modus-ts";
+ * import { Map } from "modus.ts";
  *
  * const stock = Map.make(["pear", 2], ["lime", 1]);
  * const restocked = stock
@@ -461,7 +461,7 @@ export function filter<K, V>(v: ReadonlyMap<K, V>, fn: (value: V, key: K) => boo
  *
  * @example
  * ```ts
- * import { Map, Num } from "modus-ts";
+ * import { Map, Num } from "modus.ts";
  *
  * const form = Map.make(["age", "42"], ["height", "tall"]);
  * form.filterMap(Num.parseInteger).toRecord(); // { age: 42 }

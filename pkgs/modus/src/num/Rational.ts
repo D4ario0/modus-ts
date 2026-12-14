@@ -3,7 +3,7 @@
  *
  * @example
  * ```ts
- * import { Rational } from "modus-ts";
+ * import { Rational } from "modus.ts";
  * Rational.parse("6/8").map(Rational.format).unwrap(); // "3/4"
  * ```
  * @module

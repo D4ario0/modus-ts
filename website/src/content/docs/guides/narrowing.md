@@ -10,7 +10,7 @@ When a Result reaches an edge of your application, you have two choices. You can
 Every Result has a `status` field that is `"ok"` or `"error"`. TypeScript narrows the type in each branch:
 
 ```ts
-import { Num, Result } from "modus-ts";
+import { Num, Result } from "modus.ts";
 
 function describe(result: Result<number, Num.ParseError>) {
   if (result.status === "ok") {
@@ -29,7 +29,7 @@ describe(Num.parseInteger("42")); // "42 items"
 Methods and static functions do the same check. Pick whichever reads better at the call site:
 
 ```ts
-import { Num, Result } from "modus-ts";
+import { Num, Result } from "modus.ts";
 
 const result = Num.parseInteger("42");
 
@@ -52,7 +52,7 @@ Use a guard for an early return, when only one case needs special handling. When
 Use `match` when both cases should produce the same kind of value. A form field, for example, always needs a label:
 
 ```ts
-import { Num, Result } from "modus-ts";
+import { Num, Result } from "modus.ts";
 
 const label = Num.parseInteger("42").match({
   ok: n => `Quantity: ${n}`,
@@ -78,7 +78,7 @@ const toLabel = Result.match({
 An HTTP handler for a signup form has two questions to answer. Did the request succeed? If not, what should the client fix? Here the body must be JSON, and the JSON must match a schema:
 
 ```ts
-import { Json, Result, Schema } from "modus-ts";
+import { Json, Result, Schema } from "modus.ts";
 import { z } from "zod";
 
 const Signup = z.object({

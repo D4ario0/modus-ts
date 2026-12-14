@@ -13,7 +13,7 @@
  *
  * @example
  * ```ts
- * import { Iter, Result, Xml } from "modus-ts";
+ * import { Iter, Result, Xml } from "modus.ts";
  *
  * const types = Iter.collectResult(
  *   Iter.mapOk(Xml.events("<a><b/></a>"), (e) => e.type),

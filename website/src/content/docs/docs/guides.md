@@ -31,7 +31,7 @@ Results come from [better-result](https://github.com/dmmulroy/better-result), a 
 Here is the same order reader written with Modus, using a Zod schema you might already have:
 
 ```ts
-import { Json, Result, Schema } from "modus-ts";
+import { Json, Result, Schema } from "modus.ts";
 import { z } from "zod";
 
 const Order = z.object({ id: z.string(), quantity: z.number().int().positive() });

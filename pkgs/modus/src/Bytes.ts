@@ -13,7 +13,7 @@
  *
  * @example
  * ```ts
- * import { Bytes, Utf8 } from "modus-ts";
+ * import { Bytes, Utf8 } from "modus.ts";
  *
  * const msg = Bytes.concat(Utf8.encode("id:"), Bytes.random(16));
  * const digest = await crypto.subtle.digest("SHA-256", msg); // no cast needed

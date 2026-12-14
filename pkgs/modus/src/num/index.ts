@@ -17,12 +17,12 @@
  * the unchecked `sum` and `product` return plain values.
  *
  * Decimal rounding and remainders use the shortest decimal spelling of each input, so
- * `0.1 + 0.2`-style surprises do not leak in. For scaled integers, see `@modus-ts/extras/FixedPoint`.
+ * `0.1 + 0.2`-style surprises do not leak in. For scaled integers, see `@modus.ts/extras/FixedPoint`.
  * For arbitrary precision, see `BigInt`, `BigDecimal` and `Rational`.
  *
  * @example
  * ```ts
- * import { Num } from "modus-ts";
+ * import { Num } from "modus.ts";
  *
  * Num.isBetween(3, { min: 1, max: 3 });   // true
  * Num.parseInteger("42");                 // Ok(42)

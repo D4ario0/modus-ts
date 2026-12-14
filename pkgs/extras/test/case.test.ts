@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Str, isPanic } from "modus-ts";
-import * as Case from "@modus-ts/extras/Case";
+import { Str, isPanic } from "modus.ts";
+import * as Case from "@modus.ts/extras/Case";
 
 test("case helpers compose with core strings", () => {
   const key: string = Case.snakeCase(Str.trim("  HTTPServer "));

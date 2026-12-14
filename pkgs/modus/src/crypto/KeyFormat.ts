@@ -3,7 +3,7 @@
  * keys or SPKI public keys. Export requires an extractable key.
  * @example
  * ```ts
- * import { KeyFormat, Signature } from "modus-ts";
+ * import { KeyFormat, Signature } from "modus.ts";
  * const keys = (await Signature.generateKey()).unwrap();
  * const pem = (await KeyFormat.encode(keys.publicKey, "pem")).unwrap();
  * const restored = await KeyFormat.decode(pem, "pem", { algorithm: "Ed25519", usages: ["verify"] });

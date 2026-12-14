@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Date as CalendarDate, Time, DateTime, Instant, Temporal } from "modus-ts";
-import * as date from "modus-ts/date";
-import * as time from "modus-ts/time";
-import * as datetime from "modus-ts/datetime";
-import * as instant from "modus-ts/instant";
+import { Date as CalendarDate, Time, DateTime, Instant, Temporal } from "modus.ts";
+import * as date from "modus.ts/date";
+import * as time from "modus.ts/time";
+import * as datetime from "modus.ts/datetime";
+import * as instant from "modus.ts/instant";
 
 test("root and subpaths use the same native-first constructors", () => {
   assert.equal(CalendarDate.parse, date.parse);

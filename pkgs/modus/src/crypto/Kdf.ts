@@ -3,7 +3,7 @@
  * for storing passwords. All output lengths are in bytes.
  * @example
  * ```ts
- * import { Kdf } from "modus-ts";
+ * import { Kdf } from "modus.ts";
  * const bytes = await Kdf.hkdf(secret, { salt, info: "app/v1" });
  * ```
  * @module

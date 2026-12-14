@@ -12,7 +12,7 @@ Modus lives in this repository's pnpm workspace. To use it from another workspac
 ```json title="package.json"
 {
   "dependencies": {
-    "modus-ts": "workspace:*"
+    "modus.ts": "workspace:*"
   }
 }
 ```
@@ -24,7 +24,7 @@ Then run `pnpm install` from the repository root. The package ships TypeScript s
 `Num.parseInteger` turns text into a number. Not every string is a number, so instead of returning `NaN` or throwing, it returns a `Result`:
 
 ```ts
-import { Num } from "modus-ts";
+import { Num } from "modus.ts";
 
 const good = Num.parseInteger("3");     // Ok(3)
 const bad = Num.parseInteger("three");  // Err(Num.ParseError)
@@ -51,7 +51,7 @@ MUG-07,3
 Adding up the quantities takes two steps that can fail: parsing the CSV and parsing each number. `Result.gen` lets you write those steps one after another:
 
 ```ts
-import { Csv, Num, Result, Str } from "modus-ts";
+import { Csv, Num, Result, Str } from "modus.ts";
 
 function totalQuantity(csv: string) {
   return Result.gen(function* () {
@@ -93,25 +93,25 @@ Each error has a `_tag`, such as `"Num.ParseError"`, which you can use to respon
 
 ## Import less
 
-The root `modus-ts` import is convenient. If you only need one module, you can import it by its subpath instead:
+The root `modus.ts` import is convenient. If you only need one module, you can import it by its subpath instead:
 
 ```ts
-import * as Str from "modus-ts/str";
+import * as Str from "modus.ts/str";
 
 Str.trim("  Invoice Number "); // "Invoice Number"
 ```
 
-YAML support is available only as `modus-ts/encoding/Yaml`, because it needs the optional `yaml` dependency.
+YAML support is available only as `modus.ts/encoding/Yaml`, because it needs the optional `yaml` dependency.
 
 ## Add the companion packages
 
-`modus-ts` runs on any JavaScript host. Add a companion package when you need more:
+`modus.ts` runs on any JavaScript host. Add a companion package when you need more:
 
-- `@modus-ts/platform-node` adds the file system, paths and file logging for Node.
-- `@modus-ts/platform-browser` adds user-selected files and typed `localStorage`.
-- `@modus-ts/extras` adds integer math, checksums, fixed-point numbers, case conversion and Base45.
+- `@modus.ts/platform-node` adds the file system, paths and file logging for Node.
+- `@modus.ts/platform-browser` adds user-selected files and typed `localStorage`.
+- `@modus.ts/extras` adds integer math, checksums, fixed-point numbers, case conversion and Base45.
 
-Install them the same way as `modus-ts`, with `"workspace:*"`. Each package lists its modules in the [API reference](/docs/references/).
+Install them the same way as `modus.ts`, with `"workspace:*"`. Each package lists its modules in the [API reference](/docs/references/).
 
 ## Next steps
 

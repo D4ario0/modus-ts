@@ -32,7 +32,7 @@ Keep the router, validator and runtime you already use. Modus fills the gaps bet
 import { Hono } from "hono";
 import { zValidator } from "@hono/zod-validator";
 import * as z from "zod";
-import { Csv, Result, Schema } from "modus-ts";
+import { Csv, Result, Schema } from "modus.ts";
 
 const Order = z.object({
   id: z.string(),

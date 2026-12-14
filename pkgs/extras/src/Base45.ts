@@ -5,7 +5,7 @@
  *
  * @example
  * ```ts
- * import * as Base45 from "@modus-ts/extras/Base45";
+ * import * as Base45 from "@modus.ts/extras/Base45";
  *
  * Base45.encode("Hello!!"); // "%69 VD92EX0"
  * Base45.decodeStr("%69 VD92EX0").unwrap(); // "Hello!!"
@@ -14,7 +14,7 @@
  * @module
  */
 
-import { Result, TaggedError, Utf8 } from "modus-ts";
+import { Result, TaggedError, Utf8 } from "modus.ts";
 
 /** The RFC 9285 alphabet, indexed by base45 digit value (0..44). */
 export const alphabet = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ $%*+-./:";

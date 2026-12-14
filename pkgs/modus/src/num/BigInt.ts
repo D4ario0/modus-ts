@@ -3,7 +3,7 @@
  *
  * @example
  * ```ts
- * import { BigInt } from "modus-ts";
+ * import { BigInt } from "modus.ts";
  * BigInt.sqrt(17n).unwrap(); // 4n
  * ```
  * @module

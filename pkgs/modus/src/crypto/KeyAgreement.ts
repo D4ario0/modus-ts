@@ -3,7 +3,7 @@
  * peer public key separately and derive application keys with Kdf.hkdf.
  * @example
  * ```ts
- * import { KeyAgreement } from "modus-ts";
+ * import { KeyAgreement } from "modus.ts";
  * const alice = (await KeyAgreement.generateKey()).unwrap();
  * const bob = (await KeyAgreement.generateKey()).unwrap();
  * const secret = await KeyAgreement.derive(alice.privateKey, bob.publicKey);

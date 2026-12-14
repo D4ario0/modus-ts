@@ -10,7 +10,7 @@ A log file, a socket or a `fetch` body arrives in chunks, and loading it all int
 A chunk boundary can fall in the middle of a character or a line. [TextStream.decode](/api/textstream/#decode) turns bytes into text and [TextStream.lines](/api/textstream/#lines) turns text into lines. Both handle splits anywhere, so you never stitch chunks back together yourself.
 
 ```ts
-import { AsyncIter, TextStream, Utf8 } from "modus-ts";
+import { AsyncIter, TextStream, Utf8 } from "modus.ts";
 
 const bytes = Utf8.encode("one\ntwo\nthree\n");
 const chunks = [bytes.slice(0, 5), bytes.slice(5)]; // cuts "two" in half
@@ -29,7 +29,7 @@ The source can be an array, a generator, a Node file stream or a `ReadableStream
 In a `for await` loop, the loop variable is already a `Result`. Yield it inside `Result.gen` to stop at the first failure.
 
 ```ts
-import { Result, TextStream } from "modus-ts";
+import { Result, TextStream } from "modus.ts";
 
 const count = await Result.gen(async function* () {
   let total = 0;
@@ -46,7 +46,7 @@ const count = await Result.gen(async function* () {
 [AsyncIter.andThen](/api/asynciter/#andthen) chains a fallible step onto each success. Because the stream stops at the first error, the first bad line ends the whole stream.
 
 ```ts
-import { AsyncIter, Json, TextStream, Utf8 } from "modus-ts";
+import { AsyncIter, Json, TextStream, Utf8 } from "modus.ts";
 
 const ndjson = '{"id":1}\n{"id":2}\nnot json\n{"id":4}\n';
 const lines = TextStream.lines(TextStream.decode([Utf8.encode(ndjson)]));
@@ -62,7 +62,7 @@ That is the right behavior when the whole file must be valid. When one bad recor
 [AsyncIter.partitionResult](/api/asynciter/#partitionresult) reads the whole stream and returns `[values, errors]`. Use it when an error belongs to one record rather than to the whole file. Map each line to its own `Result` first, so a bad line doesn't end the stream.
 
 ```ts
-import { AsyncIter, Json, TextStream } from "modus-ts";
+import { AsyncIter, Json, TextStream } from "modus.ts";
 
 const rows = AsyncIter.map(
   TextStream.lines(TextStream.decode(chunks)),
@@ -102,7 +102,7 @@ The same applies to `break`, `return` and a thrown error inside a `for await` lo
 | Read it all | [`collect`](/api/asynciter/#collect), [`reduce`](/api/asynciter/#reduce) |
 
 ```ts
-import { AsyncIter } from "modus-ts";
+import { AsyncIter } from "modus.ts";
 
 for await (const batch of AsyncIter.chunk(rows, 500)) {
   await saveAll(batch); // the last batch may be shorter
@@ -116,7 +116,7 @@ Callbacks may be async. They run one item at a time, in order. A callback that t
 [Iter](/api/iter/) offers the same Result-aware helpers for ordinary iterables. It leaves out what native iterator helpers already provide: `map`, `filter`, `take`, `drop`, `flatMap`, `reduce` and `toArray`.
 
 ```ts
-import { Iter, Json } from "modus-ts";
+import { Iter, Json } from "modus.ts";
 
 Iter.collectResult(Iter.andThen(Iter.ok(["1", "2", "x"]), s => Json.parse(s)));
 // Err(JsonError): stops at "x"

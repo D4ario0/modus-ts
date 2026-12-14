@@ -2,11 +2,11 @@
  * YAML parsing and serialization as `Result`s, over the `yaml` package.
  *
  * `yaml` is an optional peer dependency, so this module is imported by subpath and is not part
- * of the root export: `import * as Yaml from "modus-ts/encoding/Yaml"`.
+ * of the root export: `import * as Yaml from "modus.ts/encoding/Yaml"`.
  *
  * @example
  * ```ts
- * import * as Yaml from "modus-ts/encoding/Yaml";
+ * import * as Yaml from "modus.ts/encoding/Yaml";
  *
  * Yaml.parse("a: 1\nb: [x, y]").unwrap(); // { a: 1, b: ["x", "y"] }
  * Yaml.stringify({ a: [1, 2] }).unwrap(); // "a:\n  - 1\n  - 2\n"

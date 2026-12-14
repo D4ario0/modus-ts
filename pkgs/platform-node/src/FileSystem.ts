@@ -8,7 +8,7 @@
  *
  * @example
  * ```ts
- * import { FileSystem } from "@modus-ts/platform-node";
+ * import { FileSystem } from "@modus.ts/platform-node";
  *
  * const text = await FileSystem.readTextFile("notes.txt");
  * if (text.isErr() && text.error._tag === "FileSystem.Error" && text.error.code === "ENOENT") {
@@ -18,9 +18,9 @@
  * @module
  */
 import * as fs from "node:fs/promises";
-import { Result } from "modus-ts";
-import { io, textReader, type FileSystemError } from "modus-ts/platform/FileSystem";
-export { FileSystemError } from "modus-ts/platform/FileSystem";
+import { Result } from "modus.ts";
+import { io, textReader, type FileSystemError } from "modus.ts/platform/FileSystem";
+export { FileSystemError } from "modus.ts/platform/FileSystem";
 
 /** Node paths accept native path strings or file URLs. */
 export type Path = string | URL;

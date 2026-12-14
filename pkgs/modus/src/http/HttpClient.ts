@@ -17,7 +17,7 @@
  *
  * @example
  * ```ts
- * import { HttpClient } from "modus-ts";
+ * import { HttpClient } from "modus.ts";
  * import { z } from "zod";
  *
  * const User = z.object({ id: z.string(), name: z.string() });
@@ -86,7 +86,7 @@ export type Method =
 export type As = "json" | "text" | "bytes" | "response";
 
 /**
- * Request options: the native `RequestInit` plus `modus-ts` extensions.
+ * Request options: the native `RequestInit` plus `modus.ts` extensions.
  *
  * @category options
  */

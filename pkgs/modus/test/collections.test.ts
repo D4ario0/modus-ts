@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { Arr, Equal, Map as Maps, Set as Sets, Result, isPanic } from "modus-ts";
-import * as direct from "modus-ts/array";
+import { Arr, Equal, Map as Maps, Set as Sets, Result, isPanic } from "modus.ts";
+import * as direct from "modus.ts/array";
 
 test("array chains snapshot inputs and reuse ordered collection operations", () => {
   const source = ["Ada", "Al", "Lin", "Ada"];

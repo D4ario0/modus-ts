@@ -9,7 +9,7 @@
  *
  * @example
  * ```ts
- * import { Queue } from "modus-ts";
+ * import { Queue } from "modus.ts";
  *
  * const jobs = Queue.bounded<string>(1);
  * const batch = Queue.collect(jobs);
@@ -226,7 +226,7 @@ export function offerUnsafe<A, E>(v: Enqueue<A, E>, item: NoInfer<A>) {
  *
  * @example
  * ```ts
- * import { Queue } from "modus-ts";
+ * import { Queue } from "modus.ts";
  *
  * const jobs = Queue.dropping<number>(2);
  * await Queue.offerAll(jobs, [1, 2, 3]); // [3]

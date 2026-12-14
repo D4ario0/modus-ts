@@ -3,8 +3,8 @@
  * are safe integers and the modulus is positive.
  * @module
  */
-import { Result } from "modus-ts";
-import { type InvalidNumberError, isSafeInteger } from "modus-ts/num";
+import { Result } from "modus.ts";
+import { type InvalidNumberError, isSafeInteger } from "modus.ts/num";
 import { invalid } from "./internal/number.ts";
 
 /**

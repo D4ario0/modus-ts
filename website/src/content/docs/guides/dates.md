@@ -15,7 +15,7 @@ Modus has one module for each piece. [Instant](/api/instant/) holds moments. [Da
 A launch is scheduled for 16:00 UTC on 15 June 2025. Here is what the clocks in three offices show at that moment:
 
 ```ts
-import { Instant } from "modus-ts";
+import { Instant } from "modus.ts";
 
 const launch = Instant.fromEpochMilliseconds(Date.UTC(2025, 5, 15, 16, 0)).unwrap();
 
@@ -41,7 +41,7 @@ Without a `timeZone`, `Instant.format` writes UTC: `"2025-06-15T16:00:00Z"`.
 The Mexico City team holds its weekly call at 9:00 local time. Where does that land for colleagues in Paris and Tokyo? Build the local time, pin it to Mexico City to get an instant, then read that instant on the other clocks:
 
 ```ts
-import { Date as CalendarDate, DateTime, Result, Time } from "modus-ts";
+import { Date as CalendarDate, DateTime, Result, Time } from "modus.ts";
 
 const call = Result.gen(function* () {
   const day = yield* CalendarDate.parse("2025-03-14");
@@ -77,7 +77,7 @@ Paris moves its clocks twice a year, which makes some local times tricky:
 By default, Temporal quietly picks an answer: it moves a missing time forward and takes the first of two repeated times. When a guess could cause harm, such as for an alarm or a billing cut-off, pass `disambiguation: "reject"` to get an error instead:
 
 ```ts
-import { DateTime, Result } from "modus-ts";
+import { DateTime, Result } from "modus.ts";
 
 const reminder = Result.gen(function* () {
   const local = yield* DateTime.parse("2025-10-26T02:30");

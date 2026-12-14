@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Map as M, Result, isPanic } from "modus-ts";
-import * as direct from "modus-ts/map";
+import { Map as M, Result, isPanic } from "modus.ts";
+import * as direct from "modus.ts/map";
 
 test("constructors preserve native key identity and insertion order", () => {
   assert.equal(direct.make, M.make);

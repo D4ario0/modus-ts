@@ -2,12 +2,12 @@
  * HTTP status code constants (`HttpStatus.NotFound` is `404`) and tagged errors for non-2xx
  * responses. {@link fromResponse} maps a response to the error for its status, so callers can
  * match on `_tag` instead of comparing numbers. Every error is a better-result tagged error, so
- * `err.match({ ... })` is exhaustive and fully typed. Use `matchErrorPartial` (from `modus-ts`) to handle a few
+ * `err.match({ ... })` is exhaustive and fully typed. Use `matchErrorPartial` (from `modus.ts`) to handle a few
  * statuses and pass the rest through.
  *
  * @example
  * ```ts
- * import { HttpStatus } from "modus-ts";
+ * import { HttpStatus } from "modus.ts";
  *
  * res.status === HttpStatus.NotFound;
  * const err = HttpStatus.fromResponse(new Response(null, { status: 404 }));

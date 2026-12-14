@@ -16,7 +16,7 @@ importers:
       '@types/node':
         specifier: ^26.6.12
         version: 26.6.12
-      modus-ts:
+      modus.ts:
         specifier: workspace:*
         version: link:../modus
       typescript:
@@ -56,7 +56,7 @@ importers:
       '@types/node':
         specifier: ^26.6.12
         version: 26.6.12
-      modus-ts:
+      modus.ts:
         specifier: workspace:*
         version: link:../modus
       typescript:
@@ -68,7 +68,7 @@ importers:
       '@types/node':
         specifier: ^26.6.12
         version: 26.6.12
-      modus-ts:
+      modus.ts:
         specifier: workspace:*
         version: link:../modus
       typescript:

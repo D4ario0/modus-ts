@@ -1,9 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { BigInt as I, BigDecimal as D, Rational as R, type RoundingMode, isPanic } from "modus-ts";
-import * as integers from "modus-ts/num/BigInt";
-import * as decimals from "modus-ts/num/BigDecimal";
-import * as ratios from "modus-ts/num/Rational";
+import { BigInt as I, BigDecimal as D, Rational as R, type RoundingMode, isPanic } from "modus.ts";
+import * as integers from "modus.ts/num/BigInt";
+import * as decimals from "modus.ts/num/BigDecimal";
+import * as ratios from "modus.ts/num/Rational";
 
 const d = (s: string) => D.parse(s).unwrap();
 const r = (s: string) => R.parse(s).unwrap();

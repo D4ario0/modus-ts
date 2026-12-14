@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Console, Logger, LogLevel, Result, isPanic } from "modus-ts";
-import * as output from "modus-ts/console";
-import * as logger from "modus-ts/logger";
-import * as levels from "modus-ts/logger/LogLevel";
+import { Console, Logger, LogLevel, Result, isPanic } from "modus.ts";
+import * as output from "modus.ts/console";
+import * as logger from "modus.ts/logger";
+import * as levels from "modus.ts/logger/LogLevel";
 
 test("public imports, level ordering, direct and curried comparisons", () => {
   assert.equal(Console, output);

@@ -5,7 +5,7 @@
  *
  * @example
  * ```ts
- * import { Result, Schema } from "modus-ts";
+ * import { Result, Schema } from "modus.ts";
  * import * as z from "zod";
  *
  * const Port = z.number().int().min(1).max(65535);

@@ -10,7 +10,7 @@
  *
  * @example
  * ```ts
- * import { Base64 } from "modus-ts";
+ * import { Base64 } from "modus.ts";
  *
  * Base64.encode("hi?>"); // "aGk/Pg=="
  * Base64.encodeUrl("hi?>"); // "aGk_Pg"

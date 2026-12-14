@@ -7,14 +7,14 @@ A shopper types a quantity into a form. Both `"2"` and `"two"` are normal things
 
 A return type of `number` hides the failure: the caller can't tell from the signature what happens with `"two"`. A return type of `Result<number, Num.ParseError>` shows both outcomes, and each call returns exactly one of them.
 
-This page builds the quantity field step by step. Modus re-exports `Result` from [better-result](https://github.com/dmmulroy/better-result), so import it from `modus-ts` with everything else. There's nothing extra to install.
+This page builds the quantity field step by step. Modus re-exports `Result` from [better-result](https://github.com/dmmulroy/better-result), so import it from `modus.ts` with everything else. There's nothing extra to install.
 
 ## Read a Result
 
 Start with a parser that already returns a Result. Each example builds on the previous one, so keep the earlier code around if you are following along.
 
 ```ts
-import { Num, Result } from "modus-ts";
+import { Num, Result } from "modus.ts";
 
 function describeInput(text: string) {
   const parsed = Num.parseInteger(text);

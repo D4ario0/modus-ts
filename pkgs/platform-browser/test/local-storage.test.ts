@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { isPanic, Json, Schema, type StandardSchemaV1 } from "modus-ts";
-import { LocalStorage } from "@modus-ts/platform-browser";
-import * as direct from "@modus-ts/platform-browser/LocalStorage";
+import { isPanic, Json, Schema, type StandardSchemaV1 } from "modus.ts";
+import { LocalStorage } from "@modus.ts/platform-browser";
+import * as direct from "@modus.ts/platform-browser/LocalStorage";
 
 function schema<I, O = I>(validate: StandardSchemaV1<I, O>["~standard"]["validate"]): StandardSchemaV1<I, O> {
   return { "~standard": { version: 1, vendor: "test", validate } };

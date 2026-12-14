@@ -1,7 +1,7 @@
 import * as PriorityQueue from "/home/D4ario0/Projects/std/pkgs/extras/src/PriorityQueue.ts";
 import * as Graph from "/home/D4ario0/Projects/std/pkgs/extras/src/Graph.ts";
 import * as Trie from "/home/D4ario0/Projects/std/pkgs/extras/src/Trie.ts";
-import { Num } from "modus-ts";
+import { Num } from "modus.ts";
 
 
 declare const __check: (actual: unknown, expected: unknown, where: string) => void;

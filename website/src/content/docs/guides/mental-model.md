@@ -14,7 +14,7 @@ Modus uses [better-result](https://github.com/dmmulroy/better-result) for this. 
 A shop puts the quantity in its cart links: `https://shop.example/cart?sku=TEE-01&qty=2`. Reading it takes two steps that can fail. The link might not be a valid URL, and `qty` might not be a number.
 
 ```ts
-import { Num, Result, Url, UrlParams } from "modus-ts";
+import { Num, Result, Url, UrlParams } from "modus.ts";
 
 const readQuantity = (link: string) =>
   Result.gen(function* () {
@@ -61,7 +61,7 @@ Return a typed error when the caller can do something useful about it. A malform
 The same absence can mean different things to different callers. [Obj.get](/api/obj/#get) returns `undefined` for a missing key. A settings screen can fall back to a default. An importer that requires the key can give the absence a name:
 
 ```ts
-import { Num, Obj, Result, TaggedError } from "modus-ts";
+import { Num, Obj, Result, TaggedError } from "modus.ts";
 
 class MissingQuantity extends TaggedError("MissingQuantity")<{
   message: string;
@@ -104,7 +104,7 @@ Most methods work on one side of a Result and pass the other side through unchan
 An *edge* is the place where a Result leaves your logic: an HTTP handler, a CLI command, a UI component. That is where a failure becomes a status code, a printed message or a red field. Keep the Result intact until you get there.
 
 ```ts
-import { Num, Result } from "modus-ts";
+import { Num, Result } from "modus.ts";
 
 const quantityHint = (result: Result<number, Num.ParseError>) =>
   result.match({
@@ -123,7 +123,7 @@ quantityHint(Num.parseInteger("?"));  // "Enter a whole number"
 A Result is for failures you expect. A bug, such as a callback that throws or a broken invariant, is not something a caller can handle. Modus reports it as a `Panic`, which wraps the original exception and is kept out of the Result's error type.
 
 ```ts
-import { isPanic, Result } from "modus-ts";
+import { isPanic, Result } from "modus.ts";
 
 try {
   Result.ok(2).map(() => {

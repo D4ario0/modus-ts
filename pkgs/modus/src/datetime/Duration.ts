@@ -4,7 +4,7 @@
  *
  * @example
  * ```ts
- * import { Duration } from "modus-ts";
+ * import { Duration } from "modus.ts";
  * Duration.format(Duration.seconds(90)); // "1m 30s"
  * Duration.toMillis(Duration.parse("5 minutes").unwrap()); // 300000
  * ```

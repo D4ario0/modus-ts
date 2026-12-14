@@ -21,7 +21,7 @@
  *
  * @example
  * ```ts
- * import { Csv, Result } from "modus-ts";
+ * import { Csv, Result } from "modus.ts";
  *
  * const output = Result.gen(function* () {
  *   const rows = yield* Csv.parse('name,id,role\n"Lee, Jo",001,admin', { headers: true });

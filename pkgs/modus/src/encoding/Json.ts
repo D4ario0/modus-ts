@@ -11,7 +11,7 @@
  *
  * @example
  * ```ts
- * import { Json, Result } from "modus-ts";
+ * import { Json, Result } from "modus.ts";
  * import * as z from "zod";
  *
  * const Config = z.object({ port: z.number().int() });

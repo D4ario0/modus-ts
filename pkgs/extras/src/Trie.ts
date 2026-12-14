@@ -22,7 +22,7 @@
  *
  * @example
  * ```ts
- * import * as Trie from "@modus-ts/extras/Trie";
+ * import * as Trie from "@modus.ts/extras/Trie";
  *
  * const routes = Trie.make(["/", "home"], ["/users/", "users"], ["/users/me", "profile"]);
  *
@@ -32,7 +32,7 @@
  * ```
  * @module
  */
-import { isPanic, Map as Maps, Panic, type Result } from "modus-ts";
+import { isPanic, Map as Maps, Panic, type Result } from "modus.ts";
 
 type Entry<V> = readonly [string, V];
 interface Node<V> {
@@ -530,7 +530,7 @@ export function filter<V>(v: Trie<V>, fn: (value: V, key: string) => boolean): T
  *
  * @example
  * ```ts
- * import { Num } from "modus-ts";
+ * import { Num } from "modus.ts";
  *
  * const raw = Trie.make(["age", "42"], ["height", "tall"]);
  * raw.filterMap(Num.parseInteger).toEntries(); // [["age", 42]]

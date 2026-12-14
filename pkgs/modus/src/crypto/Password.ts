@@ -3,7 +3,7 @@
  * Verification accepts only this module's versioned format and bounded work factor.
  * @example
  * ```ts
- * import { Password } from "modus-ts";
+ * import { Password } from "modus.ts";
  * const record = (await Password.hash(password)).unwrap();
  * const matches = await Password.verify(candidate, record);
  * ```

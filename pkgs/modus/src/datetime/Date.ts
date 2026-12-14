@@ -12,7 +12,7 @@
  *
  * @example
  * ```ts
- * import { Date as CalendarDate } from "modus-ts";
+ * import { Date as CalendarDate } from "modus.ts";
  *
  * const day = CalendarDate.make({ year: 2024, month: 2, day: 29 }).unwrap();
  * CalendarDate.format(day).unwrap();              // "2024-02-29"

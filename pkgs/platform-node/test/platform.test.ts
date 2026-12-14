@@ -3,13 +3,13 @@ import { test } from "node:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { pathToFileURL } from "node:url";
-import { Console, Digest, Mac, Logger as SharedLogger, Utf8 } from "modus-ts";
-import * as Platform from "modus-ts/platform";
-import { Crypto, Logger, Path, FileSystem as FS } from "@modus-ts/platform-node";
-import * as DirectPath from "@modus-ts/platform-node/Path";
-import * as DirectCrypto from "@modus-ts/platform-node/Crypto";
-import * as DirectFS from "@modus-ts/platform-node/FileSystem";
-import { toFile } from "@modus-ts/platform-node/Logger";
+import { Console, Digest, Mac, Logger as SharedLogger, Utf8 } from "modus.ts";
+import * as Platform from "modus.ts/platform";
+import { Crypto, Logger, Path, FileSystem as FS } from "@modus.ts/platform-node";
+import * as DirectPath from "@modus.ts/platform-node/Path";
+import * as DirectCrypto from "@modus.ts/platform-node/Crypto";
+import * as DirectFS from "@modus.ts/platform-node/FileSystem";
+import { toFile } from "@modus.ts/platform-node/Logger";
 
 test("node imports share identities with the portable modules", () => {
   assert.equal(Platform.Console, Console);

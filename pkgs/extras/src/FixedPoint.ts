@@ -3,8 +3,8 @@
  * return a `Result` when the input or scaled value is invalid.
  * @module
  */
-import { Result } from "modus-ts";
-import { type InvalidNumberError, isSafeInteger, ParseError } from "modus-ts/num";
+import { Result } from "modus.ts";
+import { type InvalidNumberError, isSafeInteger, ParseError } from "modus.ts/num";
 import { invalid } from "./internal/number.ts";
 
 const malformed = (input: string, message: string) => Result.err(new ParseError({ input, message }));

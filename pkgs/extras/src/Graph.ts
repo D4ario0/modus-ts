@@ -21,7 +21,7 @@
  *
  * @example
  * ```ts
- * import * as Graph from "@modus-ts/extras/Graph";
+ * import * as Graph from "@modus.ts/extras/Graph";
  *
  * const routes = Graph.empty<string>(false)
  *   .addEdge("Port", "Park", 9)
@@ -36,7 +36,7 @@
  * ```
  * @module
  */
-import { Map as Maps, Num, Result, TaggedError } from "modus-ts";
+import { Map as Maps, Num, Result, TaggedError } from "modus.ts";
 import * as PriorityQueue from "./PriorityQueue.ts";
 
 const adjacency = Symbol("Graph.adjacency");

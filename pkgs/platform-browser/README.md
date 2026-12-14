@@ -1,20 +1,20 @@
-# @modus-ts/platform-browser
+# @modus.ts/platform-browser
 
-Browser capabilities for [`modus-ts`](../modus): reading and writing files the user gave you, and typed,
+Browser capabilities for [`modus.ts`](../modus): reading and writing files the user gave you, and typed,
 schema-validated `localStorage`. Importing this package never opens a file picker, asks for
 permission or touches storage. Everything happens inside the operation you call, so it is safe to
 import during server-side rendering.
 
 Expected failures come back as `Result` values with a typed error. See the
-[`modus-ts` conventions](../modus/README.md#conventions).
+[`modus.ts` conventions](../modus/README.md#conventions).
 
 ## Install
 
 ```sh
-pnpm add modus-ts @modus-ts/platform-browser
+pnpm add modus.ts @modus.ts/platform-browser
 ```
 
-`modus-ts` is a peer dependency. For typed storage you also need a
+`modus.ts` is a peer dependency. For typed storage you also need a
 [Standard Schema](https://standardschema.dev) library such as Zod, Valibot or ArkType.
 
 ## What is inside
@@ -23,9 +23,9 @@ pnpm add modus-ts @modus-ts/platform-browser
 |---|---|
 | `FileSystem` | Read a `Blob`, `File` or file handle. Write through a writable handle. |
 | `LocalStorage` | `make(schemas)` gives a store whose keys are validated on write and on read |
-| `Console`, `Crypto`, `Logger`, `LogLevel`, `FileSystemError` | The shared, host-neutral modules from `modus-ts/platform` |
+| `Console`, `Crypto`, `Logger`, `LogLevel`, `FileSystemError` | The shared, host-neutral modules from `modus.ts/platform` |
 
-Subpath imports work too: `@modus-ts/platform-browser/FileSystem` and `/LocalStorage`.
+Subpath imports work too: `@modus.ts/platform-browser/FileSystem` and `/LocalStorage`.
 
 ## Files
 
@@ -34,7 +34,7 @@ There are no paths in a browser. You read what the user gave you (a `File` from 
 Access API.
 
 ```ts
-import { FileSystem } from "@modus-ts/platform-browser";
+import { FileSystem } from "@modus.ts/platform-browser";
 
 input.addEventListener("change", async () => {
   const file = input.files?.[0];
@@ -66,7 +66,7 @@ the wrong type, is a compile error. Data that was valid when saved but is not an
 version of the app wrote it) is an `Err`, not a surprise.
 
 ```ts
-import { LocalStorage } from "@modus-ts/platform-browser";
+import { LocalStorage } from "@modus.ts/platform-browser";
 import * as z from "zod";
 
 const prefs = LocalStorage.make(

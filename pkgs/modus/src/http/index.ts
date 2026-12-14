@@ -13,7 +13,7 @@
  *
  * @example
  * ```ts
- * import { HttpClient, Url } from "modus-ts";
+ * import { HttpClient, Url } from "modus.ts";
  *
  * const url = Url.withQuery(new URL("https://api.example.com/search"), { q: "tea" });
  * const res = await HttpClient.fetch(url, { timeoutMs: 5000 });

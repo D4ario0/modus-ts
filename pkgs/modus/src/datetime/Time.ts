@@ -8,7 +8,7 @@
  *
  * @example
  * ```ts
- * import { Time } from "modus-ts";
+ * import { Time } from "modus.ts";
  *
  * const closing = Time.parse("23:30").unwrap();
  * Time.add(closing, { hours: 1 }).unwrap();  // 00:30:00, wrapped past midnight

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Duration as D, Temporal, isPanic } from "modus-ts";
-import * as duration from "modus-ts/duration";
+import { Duration as D, Temporal, isPanic } from "modus.ts";
+import * as duration from "modus.ts/duration";
 
 test("unit constructors and conversions share one immutable representation", () => {
   assert.equal(D.seconds, duration.seconds);

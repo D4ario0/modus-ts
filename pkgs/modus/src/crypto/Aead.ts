@@ -3,7 +3,7 @@
  * IV. Store it alongside the ciphertext, which includes the 16-byte tag.
  * @example
  * ```ts
- * import { Aead } from "modus-ts";
+ * import { Aead } from "modus.ts";
  * const key = (await Aead.generateKey()).unwrap();
  * const sealed = (await Aead.encrypt("hello", key, { additionalData: "v1" })).unwrap();
  * const opened = await Aead.decrypt(sealed, key, { additionalData: "v1" });

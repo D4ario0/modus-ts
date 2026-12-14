@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import { createHash, createHmac } from "node:crypto";
 import { test } from "node:test";
-import { Digest, Mac, SecureRandom, Hex } from "modus-ts";
-import * as group from "modus-ts/crypto";
-import * as digest from "modus-ts/crypto/Digest";
-import * as mac from "modus-ts/crypto/Mac";
-import * as secure from "modus-ts/crypto/SecureRandom";
+import { Digest, Mac, SecureRandom, Hex } from "modus.ts";
+import * as group from "modus.ts/crypto";
+import * as digest from "modus.ts/crypto/Digest";
+import * as mac from "modus.ts/crypto/Mac";
+import * as secure from "modus.ts/crypto/SecureRandom";
 import { uniformInt } from "../src/internal/uniformInt.ts";
 
 test("public exports and SHA-256 known answers", async () => {
@@ -136,7 +136,7 @@ test("SHA-1 is available only through Digest.sha1", async () => {
 });
 
 test("algorithm constants", async () => {
-  const { Digest, Mac, Signature, KeyAgreement, Cipher } = await import("modus-ts/crypto");
+  const { Digest, Mac, Signature, KeyAgreement, Cipher } = await import("modus.ts/crypto");
   assert.deepEqual([Digest.Algorithm.SHA256, Mac.Algorithm.SHA512], ["SHA-256", "SHA-512"]);
   assert.deepEqual([Signature.Algorithm.RsaPss, KeyAgreement.Algorithm.X25519, Cipher.Algorithm.AesCbc],
     ["RSA-PSS", "X25519", "AES-CBC"]);

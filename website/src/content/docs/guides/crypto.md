@@ -3,7 +3,7 @@ title: Cryptography
 description: Choose a crypto module, encrypt a message, verify a signature and store passwords with Web Crypto.
 ---
 
-Every module is built on Web Crypto, and operations that can fail return a `Result` instead of throwing. Import them from `modus-ts`, from `modus-ts/crypto`, or one at a time from paths such as `modus-ts/crypto/Aead`. The Node and browser packages also re-export them as `Crypto`.
+Every module is built on Web Crypto, and operations that can fail return a `Result` instead of throwing. Import them from `modus.ts`, from `modus.ts/crypto`, or one at a time from paths such as `modus.ts/crypto/Aead`. The Node and browser packages also re-export them as `Crypto`.
 
 Start with the task you have:
 
@@ -26,7 +26,7 @@ Start with the task you have:
 `Aead` uses [AES-GCM](https://developer.mozilla.org/en-US/docs/Web/API/AesGcmParams), which both encrypts a message and detects tampering. The optional *additional data* is not encrypted, but it is authenticated: decryption fails unless the recipient supplies exactly the same bytes. Use it to tie a ciphertext to its context, such as a record type and version.
 
 ```ts
-import { Aead, Base64, Result } from "modus-ts";
+import { Aead, Base64, Result } from "modus.ts";
 
 function seal(message: string, key: CryptoKey) {
   return Result.gen(async function* () {
@@ -42,7 +42,7 @@ function seal(message: string, key: CryptoKey) {
 Create a key with `await Aead.generateKey()`, or import existing key bytes with `await Aead.key(bytes)`, and store it apart from the data. Each call picks a fresh random 12-byte IV, which you store next to the ciphertext. The authentication tag is part of the ciphertext.
 
 ```ts
-import { Utf8 } from "modus-ts";
+import { Utf8 } from "modus.ts";
 
 function open(record: { iv: string; ciphertext: string }, key: CryptoKey) {
   return Result.gen(async function* () {
@@ -63,7 +63,7 @@ Reach for `Cipher` only when an existing protocol requires AES-CBC or AES-CTR. N
 The signer and the verifier must use exactly the same message bytes, and the public key must come from a source you trust. The default algorithm is Ed25519. ECDSA uses P-256 with SHA-256, and RSA-PSS uses SHA-256 with a 32-byte salt.
 
 ```ts
-import { Signature } from "modus-ts";
+import { Signature } from "modus.ts";
 
 async function check(data: Uint8Array, signature: Uint8Array, publicKey: CryptoKey) {
   const result = await Signature.verify(data, signature, publicKey);
@@ -79,7 +79,7 @@ async function check(data: Uint8Array, signature: Uint8Array, publicKey: CryptoK
 `Password.hash` returns a single string containing a version, a fresh 16-byte salt, the iteration count and a 32-byte hash. Store the whole string. It uses PBKDF2-HMAC-SHA-256, which every Web Crypto host supports, with 600,000 iterations by default. See the [OWASP password storage guidance](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html) when choosing a password storage scheme.
 
 ```ts
-import { Password } from "modus-ts";
+import { Password } from "modus.ts";
 
 async function matches(candidate: string, stored: string) {
   const result = await Password.verify(candidate, stored);

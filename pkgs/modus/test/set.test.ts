@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Set as S, Result, Equal, isPanic } from "modus-ts";
-import * as direct from "modus-ts/set";
+import { Set as S, Result, Equal, isPanic } from "modus.ts";
+import * as direct from "modus.ts/set";
 
 test("native sets and immutable updates preserve insertion order", () => {
   assert.equal(S.make, direct.make);

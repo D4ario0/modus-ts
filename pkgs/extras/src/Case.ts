@@ -10,7 +10,7 @@
  *
  * @example
  * ```ts
- * import * as Case from "@modus-ts/extras/Case";
+ * import * as Case from "@modus.ts/extras/Case";
  *
  * Case.camelCase("user_id"); // "userId"
  * Case.pascalCase("http-server"); // "HttpServer"
@@ -19,7 +19,7 @@
  *
  * @module
  */
-import { isPanic, Panic, Str } from "modus-ts";
+import { isPanic, Panic, Str } from "modus.ts";
 
 type Patterns = RegExp | readonly RegExp[];
 

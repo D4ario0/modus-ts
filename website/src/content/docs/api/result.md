@@ -4,19 +4,19 @@ description: Create, transform, and handle successes and recoverable errors. Ide
 ---
 
 ```ts
-import { Result } from "modus-ts";
+import { Result } from "modus.ts";
 ```
 
 `Result<T, E>` holds one of two outcomes. An `Ok` has `status: "ok"` and a `value` of type `T`. An `Err` has `status: "error"` and an `error` of type `E`. `Result` is both a TypeScript type and a runtime object with the functions below.
 
-Modus re-exports [better-result](https://github.com/dmmulroy/better-result). Both `modus-ts` and `modus-ts/result` export the same `Result`, `TaggedError`, `Panic` and `isPanic`, so there is nothing else to install or set up.
+Modus re-exports [better-result](https://github.com/dmmulroy/better-result). Both `modus.ts` and `modus.ts/result` export the same `Result`, `TaggedError`, `Panic` and `isPanic`, so there is nothing else to install or set up.
 
 ## Create and read a Result
 
 Return `Result.ok(value)` for success and `Result.err(error)` for a failure the caller can handle. A Result is a finished outcome: reading it again never re-runs the function that produced it.
 
 ```ts
-import { Result } from "modus-ts/result";
+import { Result } from "modus.ts/result";
 
 function firstLine(text: string): Result<string, "empty"> {
   if (text.length === 0) return Result.err("empty");
@@ -37,7 +37,7 @@ const heading = firstLine("Ada\nLin").match({
 Use `map` when the next step returns a plain value, and `andThen` when it returns another Result. Both skip their callback if the Result is already an `Err`.
 
 ```ts
-import { Num, Url } from "modus-ts";
+import { Num, Url } from "modus.ts";
 
 const describe = (link: string) =>
   Url.parse(link)
@@ -70,7 +70,7 @@ Observers (`tap` and friends) never change the outcome. For callbacks that retur
 Every Modus error has a literal `_tag`, so callers can tell failures apart even when several steps contribute to one error union. Define your own errors the same way.
 
 ```ts
-import { Num, Result, TaggedError } from "modus-ts";
+import { Num, Result, TaggedError } from "modus.ts";
 
 class InvalidQuantity extends TaggedError("InvalidQuantity")<{
   quantity: number;
@@ -104,7 +104,7 @@ See [Narrowing and matching](/guides/narrowing/) for handling every case.
 When you have many independent Results, decide whether one failure should reject the whole batch:
 
 ```ts
-import { Num, Result } from "modus-ts";
+import { Num, Result } from "modus.ts";
 
 const rows = ["12", "two", "3"].map(text => Num.parseInteger(text));
 const batch = Result.all(rows); // Err for "two"
@@ -121,7 +121,7 @@ console.log(values, errors.length); // [12, 3] 1
 Wrap code that throws with `Result.try` when one particular exception is an expected outcome. Use `Result.tryPromise` for a promise that can reject. The `catch` callback decides which error goes into the Result, and can rethrow anything it doesn't recognize.
 
 ```ts
-import { Result } from "modus-ts/result";
+import { Result } from "modus.ts/result";
 
 const decode = (text: string) => Result.try({
   try: () => decodeURIComponent(text),
@@ -140,7 +140,7 @@ decode("%").isErr();          // true
 A `map` callback that throws, a throw inside a generator, and `unwrap()` on an `Err` all raise a `Panic`. A panic is a bug, so it skips `match` and `mapError` entirely. At the edge of your application, use `isPanic` to read the original cause before reporting or rethrowing it.
 
 ```ts
-import { Result, isPanic } from "modus-ts/result";
+import { Result, isPanic } from "modus.ts/result";
 
 try {
   Result.ok(1).map(() => { throw new Error("Broken calculation"); });

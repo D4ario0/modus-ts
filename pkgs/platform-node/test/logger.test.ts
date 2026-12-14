@@ -3,8 +3,8 @@ import { test } from "node:test";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { Logger } from "modus-ts";
-import { toFile, FileError } from "@modus-ts/platform-node/Logger";
+import { Logger } from "modus.ts";
+import { toFile, FileError } from "@modus.ts/platform-node/Logger";
 
 const event = {
   message: 'hello "world"\nsecond line',

@@ -2,9 +2,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as z from "zod";
 import * as v from "valibot";
-import { HttpClient, HttpBody, Url, UrlParams, HttpStatus, Result, matchErrorPartial } from "modus-ts";
-import * as http from "modus-ts/http";
-import * as params from "modus-ts/http/UrlParams";
+import { HttpClient, HttpBody, Url, UrlParams, HttpStatus, Result, matchErrorPartial } from "modus.ts";
+import * as http from "modus.ts/http";
+import * as params from "modus.ts/http/UrlParams";
 
 test("public exports, relative references and origins", () => {
   assert.equal(http.Url, Url);

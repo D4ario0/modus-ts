@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import * as Graph from "@modus-ts/extras/Graph";
-import * as Trie from "@modus-ts/extras/Trie";
-import * as PriorityQueue from "@modus-ts/extras/PriorityQueue";
+import * as Graph from "@modus.ts/extras/Graph";
+import * as Trie from "@modus.ts/extras/Trie";
+import * as PriorityQueue from "@modus.ts/extras/PriorityQueue";
 
 test("trie chains retain earlier roots and prefix order", () => {
   const start = Trie.from(

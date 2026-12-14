@@ -4,7 +4,7 @@
  *
  * @example
  * ```ts
- * import { Digest, Hex } from "modus-ts";
+ * import { Digest, Hex } from "modus.ts";
  * const hex = (await Digest.sha256("abc")).map(Hex.encode).unwrap();
  * ```
  * @module

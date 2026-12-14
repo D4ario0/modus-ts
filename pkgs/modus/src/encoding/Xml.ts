@@ -27,7 +27,7 @@
  *
  * @example
  * ```ts
- * import { Xml } from "modus-ts";
+ * import { Xml } from "modus.ts";
  *
  * const doc = Xml.parse('<r xmlns="urn:x"><item id="1">hello</item></r>').unwrap();
  * doc.uri; // "urn:x"

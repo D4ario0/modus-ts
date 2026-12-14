@@ -1,5 +1,5 @@
 /**
- * Synchronous hashing and HMAC for Node, next to everything in `modus-ts/crypto`
+ * Synchronous hashing and HMAC for Node, next to everything in `modus.ts/crypto`
  * (including `Digest`, `Mac`, `SecureRandom` and `Aead`).
  *
  * Use the asynchronous `Digest` and `Mac` when code must also run in a browser.
@@ -9,7 +9,7 @@
  *
  * @example
  * ```ts
- * import { Crypto } from "@modus-ts/platform-node";
+ * import { Crypto } from "@modus.ts/platform-node";
  *
  * const hash = Crypto.sha256Hex("abc");
  * if (hash.isOk()) console.log(hash.value); // "ba7816bf…15ad"
@@ -17,10 +17,10 @@
  * @module
  */
 import { createHash, createHmac, timingSafeEqual as equal } from "node:crypto";
-import { Result } from "modus-ts";
-import { Algorithm, CryptoError, supported } from "modus-ts/crypto/internal";
+import { Result } from "modus.ts";
+import { Algorithm, CryptoError, supported } from "modus.ts/crypto/internal";
 
-export * from "modus-ts/crypto";
+export * from "modus.ts/crypto";
 export { Algorithm };
 
 /**

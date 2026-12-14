@@ -10,7 +10,7 @@
  *
  * @example
  * ```ts
- * import { Str } from "modus-ts";
+ * import { Str } from "modus.ts";
  *
  * Str.capitalize("hello"); // "Hello"
  * Str.at("abc", -1); // "c"

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import * as root from "modus-ts";
-import { Result, TaggedError, Panic, isPanic } from "modus-ts/result";
+import * as root from "modus.ts";
+import { Result, TaggedError, Panic, isPanic } from "modus.ts/result";
 
 test("the Result subpath shares the root runtime", () => {
   assert.equal(Result, root.Result);

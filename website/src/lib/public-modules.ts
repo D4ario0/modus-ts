@@ -26,9 +26,9 @@ const extras = JSON.parse(readFileSync(join(extrasRoot, 'package.json'), 'utf8')
 export const companionPackages = [
   { id: 'extras', name: extras.name, root: extrasRoot,
     files: Object.keys(extras.exports).map(key => key.slice(2)) },
-  { id: 'node', name: '@modus-ts/platform-node', label: 'Node', root: join(pkgs, 'platform-node/'),
+  { id: 'node', name: '@modus.ts/platform-node', label: 'Node', root: join(pkgs, 'platform-node/'),
     files: ['Crypto', 'FileSystem', 'Logger', 'Path'] },
-  { id: 'browser', name: '@modus-ts/platform-browser', label: 'Browser', root: join(pkgs, 'platform-browser/'),
+  { id: 'browser', name: '@modus.ts/platform-browser', label: 'Browser', root: join(pkgs, 'platform-browser/'),
     files: ['FileSystem', 'LocalStorage'] },
 ];
 
@@ -66,16 +66,16 @@ export function publicModules() {
     modules.set(join(src, statement.moduleSpecifier.text), {
       title, id: 'api/' + title.toLowerCase(), root: library,
       summary: typeof summary === 'string' ? summary : undefined,
-      statement: `import { ${title} } from "modus-ts";`,
+      statement: `import { ${title} } from "modus.ts";`,
     });
   }
   modules.set(join(src, 'crypto/CryptoError.ts'), {
     title: 'CryptoError', summary: 'Typed cryptographic failures.', id: 'api/cryptoerror', root: library,
-    statement: 'import { CryptoError, isCryptoError } from "modus-ts";',
+    statement: 'import { CryptoError, isCryptoError } from "modus.ts";',
   });
   modules.set(join(src, 'encoding/Yaml.ts'), {
     title: 'Yaml', summary: 'YAML parsing and serialization.', id: 'api/yaml', root: library,
-    statement: 'import * as Yaml from "modus-ts/encoding/Yaml";',
+    statement: 'import * as Yaml from "modus.ts/encoding/Yaml";',
   });
   return modules;
 }

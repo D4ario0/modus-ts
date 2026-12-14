@@ -10,7 +10,7 @@
  *
  * @example
  * ```ts
- * import { LogLevel } from "modus-ts";
+ * import { LogLevel } from "modus.ts";
  *
  * LogLevel.isEnabled("Debug", "Info");     // false: Debug is below the minimum
  * LogLevel.isEnabled("Error", "Info");     // true

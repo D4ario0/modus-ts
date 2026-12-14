@@ -8,15 +8,15 @@
  *
  * @example
  * ```ts
- * import { FileSystem } from "@modus-ts/platform-browser";
+ * import { FileSystem } from "@modus.ts/platform-browser";
  *
  * const text = await FileSystem.readTextFile(input.files![0]);
  * if (text.isOk()) console.log(text.value);
  * ```
  * @module
  */
-import { io, textReader } from "modus-ts/platform/FileSystem";
-export { FileSystemError } from "modus-ts/platform/FileSystem";
+import { io, textReader } from "modus.ts/platform/FileSystem";
+export { FileSystemError } from "modus.ts/platform/FileSystem";
 
 /** Minimal read interface implemented by FileSystemFileHandle. */
 export interface ReadHandle {
@@ -38,7 +38,7 @@ export interface WriteHandle {
  * @returns An independent byte array or FileSystemError.
  * @example
  * ```ts
- * import { FileSystem } from "@modus-ts/platform-browser";
+ * import { FileSystem } from "@modus.ts/platform-browser";
  * const bytes = await FileSystem.readFile(new Blob(["hello"]));
  * ```
  * @category reading

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Tuple, isPanic } from "modus-ts";
-import * as direct from "modus-ts/tuple";
+import { Tuple, isPanic } from "modus.ts";
+import * as direct from "modus.ts/tuple";
 
 test("tuple positions and literal types survive selection and concatenation", () => {
   const row = Object.freeze(direct.make("a", 1, true));

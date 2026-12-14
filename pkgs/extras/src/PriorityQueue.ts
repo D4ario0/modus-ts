@@ -21,7 +21,7 @@
  *
  * @example
  * ```ts
- * import * as PriorityQueue from "@modus-ts/extras/PriorityQueue";
+ * import * as PriorityQueue from "@modus.ts/extras/PriorityQueue";
  *
  * type Job = { name: string; priority: number };
  * const jobs = PriorityQueue.make<Job>(
@@ -38,7 +38,7 @@
  * ```
  * @module
  */
-import { flow, Num } from "modus-ts";
+import { flow, Num } from "modus.ts";
 
 interface Item<T> {
   readonly value: T;

@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Num, type Result } from "modus-ts";
-import * as Math from "@modus-ts/extras/Math";
-import * as Checksum from "@modus-ts/extras/Checksum";
-import * as FixedPoint from "@modus-ts/extras/FixedPoint";
+import { Num, type Result } from "modus.ts";
+import * as Math from "@modus.ts/extras/Math";
+import * as Checksum from "@modus.ts/extras/Checksum";
+import * as FixedPoint from "@modus.ts/extras/FixedPoint";
 
 const max = Number.MAX_SAFE_INTEGER;
 

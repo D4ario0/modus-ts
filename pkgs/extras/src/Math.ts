@@ -15,7 +15,7 @@
  *
  * @example
  * ```ts
- * import * as IntegerMath from "@modus-ts/extras/Math";
+ * import * as IntegerMath from "@modus.ts/extras/Math";
  *
  * // How many ways can we choose a team of three?
  * function teamCount(players: number) {
@@ -29,8 +29,8 @@
  *
  * @module
  */
-import { Result } from "modus-ts";
-import { type InvalidNumberError, isSafeInteger } from "modus-ts/num";
+import { Result } from "modus.ts";
+import { type InvalidNumberError, isSafeInteger } from "modus.ts/num";
 import { invalid } from "./internal/number.ts";
 
 /**
@@ -134,7 +134,7 @@ export const binomial = (n: number, k: number): Result<number, InvalidNumberErro
 
 /**
  * Find Bézout coefficients that express the greatest common divisor as a linear combination.
- * Use `Num.gcd` from `modus-ts` if you only need the divisor.
+ * Use `Num.gcd` from `modus.ts` if you only need the divisor.
  *
  * @param v - Integer multiplied by `x`.
  * @param other - Integer multiplied by `y`. Either argument can be negative or zero.

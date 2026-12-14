@@ -3,7 +3,7 @@
  *
  * @example
  * ```ts
- * import { Hex } from "modus-ts";
+ * import { Hex } from "modus.ts";
  *
  * Hex.encode("hi"); // "6869"
  * Hex.decodeStr("6869").unwrap(); // "hi"

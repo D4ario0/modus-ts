@@ -5,7 +5,7 @@
  *
  * @example
  * ```ts
- * import { Equal } from "modus-ts";
+ * import { Equal } from "modus.ts";
  * const saved = { email: true, topics: ["orders"] };
  * Equal.equals(saved, { topics: ["orders"], email: true }); // true
  * ```

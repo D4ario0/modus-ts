@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { BigDecimal, Duration, Equal, Rational, Temporal, isPanic } from "modus-ts";
-import * as equal from "modus-ts/equal";
+import { BigDecimal, Duration, Equal, Rational, Temporal, isPanic } from "modus.ts";
+import * as equal from "modus.ts/equal";
 
 test("root and subpath compare nested data independent of key order", () => {
   assert.equal(Equal.equals, equal.equals);

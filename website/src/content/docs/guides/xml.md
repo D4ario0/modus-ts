@@ -18,7 +18,7 @@ description: Decode XML with a schema, read it as a tree, process huge files rec
 XML has no numbers or arrays, only text and elements. `Xml.decode` reads the structure from your schema, then validates the result with that same schema.
 
 ```ts
-import { Xml } from "modus-ts";
+import { Xml } from "modus.ts";
 import * as z from "zod";
 
 const Order = z.object({
@@ -52,7 +52,7 @@ A wrong value is a schema error that names the path, such as `line.0.qty: expect
 `decode` caches what it learns from a schema. To fail once at startup instead of on each document, compile it yourself with `Xml.shape`.
 
 ```ts
-import { Result, Xml } from "modus-ts";
+import { Result, Xml } from "modus.ts";
 
 const totals = Result.gen(function* () {
   const shape = yield* Xml.shape(Order);
@@ -76,7 +76,7 @@ Xml.toValue("<o id='7'><i>a</i><i>b</i><note>x</note></o>");
 `Xml.parse` returns an `Element` and resolves namespaces. Use it when you need to look around, or when the namespace matters. Reading methods match by *local* name, so they do not depend on the prefix a sender chose.
 
 ```ts
-import { Xml } from "modus-ts";
+import { Xml } from "modus.ts";
 
 const doc = Xml.parse(`
   <inv:lote xmlns:inv="urn:inv">
@@ -115,7 +115,7 @@ Xml.parse("<!DOCTYPE a [<!ENTITY x 'y'>]><a>&x;</a>");
 Do not load a 500 MB export into memory. [Xml.elements](/api/xml/#elements) reads chunks and yields one matching record at a time. Memory holds one record, not the document.
 
 ```ts
-import { Result, Xml } from "modus-ts";
+import { Result, Xml } from "modus.ts";
 
 const total = await Result.gen(async function* () {
   let sum = 0;
@@ -158,7 +158,7 @@ for (const result of Xml.events("<a><b/>hi</a>")) {
 Canonical XML 1.0 is the byte-exact form that XML signatures digest. Build elements with the chainable methods and call `canonical()`.
 
 ```ts
-import { Xml } from "modus-ts";
+import { Xml } from "modus.ts";
 
 const order = new Xml.Element("order")
   .attr("id", "7")

@@ -7,7 +7,7 @@
  *
  * @example
  * ```ts
- * import { HttpBody } from "modus-ts";
+ * import { HttpBody } from "modus.ts";
  *
  * const res = await fetch("https://example.com/data.json");
  * const data = await HttpBody.json(res); // Result<unknown, ReadError | JsonError>

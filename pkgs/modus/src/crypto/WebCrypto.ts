@@ -3,7 +3,7 @@
  * No global configuration or fallback source of randomness is installed.
  * @example
  * ```ts
- * import { WebCrypto } from "modus-ts";
+ * import { WebCrypto } from "modus.ts";
  * const available = WebCrypto.get().isOk();
  * ```
  * @module

@@ -4,8 +4,8 @@
  *
  * @example
  * ```ts
- * import { Result } from "modus-ts";
- * import { Mac, SecureRandom } from "modus-ts/crypto";
+ * import { Result } from "modus.ts";
+ * import { Mac, SecureRandom } from "modus.ts/crypto";
  *
  * const check = await Result.gen(async function* () {
  *   const nonce = yield* SecureRandom.randomBytes(32);

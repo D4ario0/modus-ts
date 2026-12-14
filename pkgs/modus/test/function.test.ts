@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Arr, Num, flow, pipe, isPanic } from "modus-ts";
-import * as direct from "modus-ts/function";
+import { Arr, Num, flow, pipe, isPanic } from "modus.ts";
+import * as direct from "modus.ts/function";
 
 test("pipe passes each result directly to the next step", () => {
   assert.equal(pipe, direct.pipe);

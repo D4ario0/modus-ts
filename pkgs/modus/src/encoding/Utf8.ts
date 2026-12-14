@@ -7,7 +7,7 @@
  *
  * @example
  * ```ts
- * import { Utf8 } from "modus-ts";
+ * import { Utf8 } from "modus.ts";
  *
  * Utf8.encode("hé"); // Uint8Array [104, 195, 169]
  * Utf8.decode(new Uint8Array([104, 195, 169])).unwrap(); // "hé"

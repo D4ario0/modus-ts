@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Bool, isPanic } from "modus-ts";
-import * as direct from "modus-ts/bool";
+import { Bool, isPanic } from "modus.ts";
+import * as direct from "modus.ts/bool";
 
 test("Boolean guards, coercion and ordering", () => {
   assert.equal(Bool.isBoolean, direct.isBoolean);

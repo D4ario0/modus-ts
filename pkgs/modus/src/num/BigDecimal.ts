@@ -3,7 +3,7 @@
  *
  * @example
  * ```ts
- * import { BigDecimal } from "modus-ts";
+ * import { BigDecimal } from "modus.ts";
  * const third = BigDecimal.divide(BigDecimal.fromBigInt(1n), BigDecimal.fromBigInt(3n),
  *   { scale: 2, roundingMode: "halfEven" }).unwrap();
  * BigDecimal.format(third); // "0.33"

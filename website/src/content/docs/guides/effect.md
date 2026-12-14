@@ -28,7 +28,7 @@ const order = await Effect.runPromise(readOrder(body));
 In Modus:
 
 ```ts
-import { Json, Result, Schema } from "modus-ts";
+import { Json, Result, Schema } from "modus.ts";
 
 const readOrder = (body: string) =>
   Result.gen(function* () {
@@ -82,7 +82,7 @@ The two work together. Modus functions are synchronous or return promises, so yo
 
 ```ts
 import { Effect } from "effect";
-import { Csv, type Result } from "modus-ts";
+import { Csv, type Result } from "modus.ts";
 
 const fromResult = <T, E>(result: Result<T, E>): Effect.Effect<T, E> =>
   result.isOk() ? Effect.succeed(result.value) : Effect.fail(result.error);

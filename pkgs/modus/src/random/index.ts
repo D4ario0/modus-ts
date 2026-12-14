@@ -4,7 +4,7 @@
  *
  * @example
  * ```ts
- * import { Random } from "modus-ts";
+ * import { Random } from "modus.ts";
  * const dice = Random.withSeed("game");
  * dice.nextIntBetween(1, 6).unwrap();
  * Random.choice(["red", "blue"]);

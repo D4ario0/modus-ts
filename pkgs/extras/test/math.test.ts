@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Num } from "modus-ts";
-import * as M from "@modus-ts/extras/Math";
+import { Num } from "modus.ts";
+import * as M from "@modus.ts/extras/Math";
 
 const max = Number.MAX_SAFE_INTEGER;
 

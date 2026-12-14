@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Random } from "modus-ts";
-import * as direct from "modus-ts/random";
+import { Random } from "modus.ts";
+import * as direct from "modus.ts/random";
 
 test("random generators replay independently with string and numeric seeds", () => {
   assert.equal(direct.withSeed, Random.withSeed);

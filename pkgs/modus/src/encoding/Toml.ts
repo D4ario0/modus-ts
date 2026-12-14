@@ -3,7 +3,7 @@
  *
  * @example
  * ```ts
- * import { Toml } from "modus-ts";
+ * import { Toml } from "modus.ts";
  *
  * const config = Toml.parse(`
  * title = "x"

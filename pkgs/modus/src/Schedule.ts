@@ -9,7 +9,7 @@
  *
  * @example
  * ```ts
- * import { Result, Schedule } from "modus-ts";
+ * import { Result, Schedule } from "modus.ts";
  *
  * const policy = Schedule.whileError(
  *   Schedule.exponential(100, { retries: 3, maxDelay: 250 }),
@@ -97,7 +97,7 @@ export function whileError<E>(schedule: Schedule<E>, predicate: (error: E) => bo
  *
  * @example
  * ```ts
- * import { Result, Schedule } from "modus-ts";
+ * import { Result, Schedule } from "modus.ts";
  *
  * const waits: number[] = [];
  * const result = await Schedule.retry(

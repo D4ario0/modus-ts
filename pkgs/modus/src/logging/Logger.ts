@@ -11,11 +11,11 @@
  *
  * Instances share nothing. Each `create` call has its own threshold, destination and context,
  * and a `child` inherits them without changing its parent. Formatters do not redact secrets, so log
- * only fields you are willing to store. For file output on Node see `@modus-ts/platform-node`.
+ * only fields you are willing to store. For file output on Node see `@modus.ts/platform-node`.
  *
  * @example
  * ```ts
- * import { Logger } from "modus-ts";
+ * import { Logger } from "modus.ts";
  *
  * const app = Logger.create({
  *   logger: Logger.consoleJson,

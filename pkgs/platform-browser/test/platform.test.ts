@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { spawnSync } from "node:child_process";
-import { Console, Digest, Logger as SharedLogger, Utf8 } from "modus-ts";
-import * as Platform from "modus-ts/platform";
-import * as Browser from "@modus-ts/platform-browser";
-import * as BrowserFS from "@modus-ts/platform-browser/FileSystem";
+import { Console, Digest, Logger as SharedLogger, Utf8 } from "modus.ts";
+import * as Platform from "modus.ts/platform";
+import * as Browser from "@modus.ts/platform-browser";
+import * as BrowserFS from "@modus.ts/platform-browser/FileSystem";
 
 test("browser entry shares identities and exposes only host capabilities", () => {
   assert.equal(Platform.Console, Console);
@@ -23,7 +23,7 @@ test("shared and browser import graphs do not resolve Node built-ins", () => {
         return next(id, context);
       }
     });
-    for (const id of ["modus-ts", "modus-ts/platform", "@modus-ts/platform-browser"]) await import(id);
+    for (const id of ["modus.ts", "modus.ts/platform", "@modus.ts/platform-browser"]) await import(id);
   `], { cwd: new URL("../", import.meta.url), encoding: "utf8" });
   assert.equal(result.status, 0, result.stderr);
 });

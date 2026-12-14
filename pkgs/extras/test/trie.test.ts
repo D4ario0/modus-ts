@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { isPanic, Result } from "modus-ts";
-import * as Trie from "@modus-ts/extras/Trie";
+import { isPanic, Result } from "modus.ts";
+import * as Trie from "@modus.ts/extras/Trie";
 
 test("persistent updates preserve shared prefixes and count distinct keys", () => {
   const original = Trie.make(["apple", 1], ["app", 2], ["apply", 3], ["app", 4]);

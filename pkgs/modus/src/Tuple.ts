@@ -18,7 +18,7 @@
  *
  * @example
  * ```ts
- * import { Tuple } from "modus-ts";
+ * import { Tuple } from "modus.ts";
  *
  * const row = Tuple.make("Ada", 36, true);         // [string, number, boolean]
  * Tuple.pick(row, [1, 0]);                         // [36, "Ada"]: [number, string]

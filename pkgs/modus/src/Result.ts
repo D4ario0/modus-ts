@@ -3,7 +3,7 @@
  * Both import paths share the same better-result runtime.
  *
  * ```ts
- * import { Result } from "modus-ts/result";
+ * import { Result } from "modus.ts/result";
  *
  * const double = (n: Result<number, string>) => n.map(value => value * 2);
  * double(Result.ok(3)).unwrapOr(0); // 6

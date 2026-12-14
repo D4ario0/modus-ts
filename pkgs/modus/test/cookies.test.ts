@@ -1,8 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { Cookies } from "modus-ts";
-import * as http from "modus-ts/http";
-import * as cookies from "modus-ts/http/Cookies";
+import { Cookies } from "modus.ts";
+import * as http from "modus.ts/http";
+import * as cookies from "modus.ts/http/Cookies";
 
 test("Cookies exports and request header parsing", () => {
   assert.equal(Cookies, http.Cookies);

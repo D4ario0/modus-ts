@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Str } from "modus-ts";
-import * as direct from "modus-ts/str";
+import { Str } from "modus.ts";
+import * as direct from "modus.ts/str";
 
 test("package exports and plain composition", () => {
   assert.equal(direct.trim, Str.trim);

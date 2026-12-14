@@ -16,7 +16,7 @@ For the full list of constructors and methods, see the [Result reference](/api/r
 This function reads the quantity from a cart link such as `https://shop.example/cart?sku=TEE-01&qty=2`:
 
 ```ts
-import { Num, Result, Url, UrlParams } from "modus-ts";
+import { Num, Result, Url, UrlParams } from "modus.ts";
 
 const readQuantity = (link: string) =>
   Result.gen(function* () {
@@ -44,7 +44,7 @@ Always return a Result from the generator, usually `Result.ok(value)` or `Result
 [Json.parse](/api/json/#parse) returns `unknown`, because JSON can hold anything. Pass it to [Schema.parse](/api/schema/#parse) to check its shape with any Standard Schema library, such as Zod:
 
 ```ts
-import { Json, Result, Schema } from "modus-ts";
+import { Json, Result, Schema } from "modus.ts";
 import { z } from "zod";
 
 const Config = z.object({ port: z.number().int().min(1).max(65535) });
@@ -63,7 +63,7 @@ const config = Result.gen(function* () {
 Sometimes a value is well formed but breaks a business rule. Say a team plan allows at most 50 seats. A `TaggedError` can be yielded directly, which reads like a guard clause:
 
 ```ts
-import { Num, Result, TaggedError } from "modus-ts";
+import { Num, Result, TaggedError } from "modus.ts";
 
 class SeatLimit extends TaggedError("SeatLimit")<{
   seats: number;
@@ -91,7 +91,7 @@ readSeats("12");  // Ok(12)
 For steps that return `Promise<Result<T, E>>`, use an async generator. Wrap each promise in `Result.await`, then `await` the whole workflow:
 
 ```ts
-import { Base64, Mac, Result } from "modus-ts";
+import { Base64, Mac, Result } from "modus.ts";
 
 const signed = await Result.gen(async function* () {
   const key = yield* Result.await(Mac.generateKey());
@@ -111,7 +111,7 @@ Write `yield* Result.await(step())`, not `yield* await step()`. `Result.await` m
 When an error stops the generator early, `Result.gen` still closes it properly, so `finally` blocks run:
 
 ```ts
-import { Num, Result } from "modus-ts";
+import { Num, Result } from "modus.ts";
 
 let closed = false;
 const result = Result.gen(function* () {
@@ -133,7 +133,7 @@ Resources declared with `using` or `await using` are disposed the same way. If t
 Keep separate error types while callers handle them differently. When a caller only needs to know that the import failed, wrap the whole union in one error with `mapError`, and keep the original as `cause` for logs:
 
 ```ts
-import { Num, Result, TaggedError, Url } from "modus-ts";
+import { Num, Result, TaggedError, Url } from "modus.ts";
 
 class ImportFailed extends TaggedError("ImportFailed")<{
   cause: Url.ParseError | Num.ParseError;

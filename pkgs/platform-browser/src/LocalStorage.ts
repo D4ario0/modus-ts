@@ -4,7 +4,7 @@
  *
  * @example
  * ```ts
- * import { LocalStorage } from "@modus-ts/platform-browser";
+ * import { LocalStorage } from "@modus.ts/platform-browser";
  * import * as z from "zod";
  *
  * const prefs = LocalStorage.make({
@@ -16,7 +16,7 @@
  * ```
  * @module
  */
-import { Json, Result, TaggedError, type Schema, type StandardSchemaV1 } from "modus-ts";
+import { Json, Result, TaggedError, type Schema, type StandardSchemaV1 } from "modus.ts";
 
 type Backend = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 

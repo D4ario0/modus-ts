@@ -10,7 +10,7 @@ description: Fetch JSON with typed failures, validate responses, define named ro
 Pass a schema as `output`, and the call succeeds only for a 2xx response whose body matches it. Any Standard Schema library works.
 
 ```ts
-import { HttpClient } from "modus-ts";
+import { HttpClient } from "modus.ts";
 import * as z from "zod";
 
 const User = z.object({ id: z.number(), name: z.string() });
@@ -48,7 +48,7 @@ const page = await HttpClient.fetch("https://example.com/", { as: "text" });
 With `as: "response"`, every HTTP status counts as `Ok`, and only transport failures are errors. Add [checkStatus](/api/httpclient/#checkstatus) when you want to accept only 2xx. Status errors keep the response, so you can still read the error body.
 
 ```ts
-import { HttpBody, HttpClient, Result } from "modus-ts";
+import { HttpBody, HttpClient, Result } from "modus.ts";
 
 const readText = (url: URL) =>
   Result.gen(async function* () {
@@ -100,7 +100,7 @@ Each route gets its own argument and result types. An `input` schema validates `
 Pass `request.headers.get("cookie")` straight to `Cookies.get`; a missing header is fine. A missing cookie returns `undefined`, so `??` supplies a default, while a cookie set to an empty string is kept.
 
 ```ts
-import { Cookies } from "modus-ts";
+import { Cookies } from "modus.ts";
 
 function readTheme(request: Request) {
   return Cookies.get(request.headers.get("cookie"), "theme") ?? "light";
@@ -120,7 +120,7 @@ cookies.city;  // "New York"
 This handler saves a theme for one hour and clears an outdated cookie. `Result.all` combines both cookies into one Result, so a single `match` decides the response. Use `headers.append` for each cookie, because `set` would replace the earlier one. To expire a cookie, use the same path and domain it was set with.
 
 ```ts
-import { Cookies, Result } from "modus-ts";
+import { Cookies, Result } from "modus.ts";
 
 function saveTheme(theme: "dark" | "light") {
   const scope = { path: "/" };
@@ -145,7 +145,7 @@ function saveTheme(theme: "dark" | "light") {
 Pass raw values to `stringify`; it encodes each one and joins them into a single header. `stringify`, `serialize` and `remove` all return a `Result`. On failure, `error.reason._tag` names the problem, such as `InvalidCookieName` for a name that contains a space.
 
 ```ts
-import { Cookies, HttpClient, Result } from "modus-ts";
+import { Cookies, HttpClient, Result } from "modus.ts";
 
 const response = await Result.gen(async function* () {
   const cookie = yield* Cookies.stringify({ city: "New York", theme: "dark" });

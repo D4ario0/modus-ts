@@ -4,7 +4,7 @@
  *
  * @example
  * ```ts
- * import { Cookies } from "modus-ts";
+ * import { Cookies } from "modus.ts";
  *
  * Cookies.parse("theme=dark; lang=en").theme; // "dark"
  * Cookies.serialize("theme", "dark", { path: "/", secure: true });

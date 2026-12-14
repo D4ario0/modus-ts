@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Cache, Deferred, Result, Schedule, Semaphore } from "modus-ts";
-import * as directCache from "modus-ts/cache";
-import * as directDeferred from "modus-ts/deferred";
-import * as directSchedule from "modus-ts/schedule";
-import * as directSemaphore from "modus-ts/semaphore";
+import { Cache, Deferred, Result, Schedule, Semaphore } from "modus.ts";
+import * as directCache from "modus.ts/cache";
+import * as directDeferred from "modus.ts/deferred";
+import * as directSchedule from "modus.ts/schedule";
+import * as directSemaphore from "modus.ts/semaphore";
 
 test("concurrent callers share one retry sequence and release all permits", async () => {
   const cache = directCache.make<string, number, string>({ capacity: 4 });

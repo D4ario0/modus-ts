@@ -3,7 +3,7 @@
  * key can stay non-extractable. Both sides must agree on the key format.
  * @example
  * ```ts
- * import { Aead, KeyWrap } from "modus-ts";
+ * import { Aead, KeyWrap } from "modus.ts";
  * const wrapping = (await KeyWrap.generateKey()).unwrap();
  * const key = (await Aead.generateKey({ extractable: true })).unwrap();
  * const bytes = (await KeyWrap.wrap(key, wrapping)).unwrap();

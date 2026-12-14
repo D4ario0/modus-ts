@@ -6,10 +6,10 @@ test("the fallback works without installing a global Temporal", async () => {
   const native = Object.getOwnPropertyDescriptor(globalThis, "Temporal");
   try {
     Reflect.deleteProperty(globalThis, "Temporal");
-    const date = await import("modus-ts/date");
-    const time = await import("modus-ts/time");
-    const dt = await import("modus-ts/datetime");
-    const { Duration, Instant, Temporal } = await import("modus-ts");
+    const date = await import("modus.ts/date");
+    const time = await import("modus.ts/time");
+    const dt = await import("modus.ts/datetime");
+    const { Duration, Instant, Temporal } = await import("modus.ts");
     const span = Duration.toTemporal(Duration.nanos(-1000000001n)).unwrap();
     assert.equal(Duration.toNanos(Duration.fromTemporal(span).unwrap()), -1000000001n);
     const v = Instant.fromEpochMilliseconds(0).unwrap();

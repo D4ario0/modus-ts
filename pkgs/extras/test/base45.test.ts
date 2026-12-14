@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { Result } from "modus-ts";
+import { Result } from "modus.ts";
 import * as Base45 from "../src/Base45.ts";
 
 // RFC 9285 section 4.3 examples.

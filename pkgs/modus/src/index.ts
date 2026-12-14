@@ -1,9 +1,9 @@
 /**
- * `modus-ts` returns plain values for ordinary transformations and `Result` for
+ * `modus.ts` returns plain values for ordinary transformations and `Result` for
  * recoverable failures. Import a module from the root or by subpath.
  *
  * ```ts
- * import { Base64, Num, Result, Str } from "modus-ts";
+ * import { Base64, Num, Result, Str } from "modus.ts";
  *
  * const count = Result.gen(function* () {
  *   const text = yield* Base64.decodeStr("NDI=");
@@ -32,7 +32,7 @@
  */
 export type { StandardSchemaV1 } from "better-result";
 
-/** `Result`, `TaggedError`, `matchError`/`matchErrorPartial` for tagged-error unions, and the defect type `Panic` (with `isPanic`). Also available from `modus-ts/result`. */
+/** `Result`, `TaggedError`, `matchError`/`matchErrorPartial` for tagged-error unions, and the defect type `Panic` (with `isPanic`). Also available from `modus.ts/result`. */
 export { Result, TaggedError, Panic, isPanic, matchError, matchErrorPartial } from "./Result.ts";
 export { pipe, flow } from "./Function.ts";
 /** Structural equality for records, arrays and value types. */

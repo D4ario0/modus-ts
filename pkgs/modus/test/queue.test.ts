@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Queue, Result } from "modus-ts";
-import * as direct from "modus-ts/queue";
+import { Queue, Result } from "modus.ts";
+import * as direct from "modus.ts/queue";
 
 test("bounded queues resume producers in order and drain on end", async () => {
   const q = direct.bounded<number>(2);

@@ -4,7 +4,7 @@
  *
  * @example
  * ```ts
- * import { Base64, Mac, Result } from "modus-ts";
+ * import { Base64, Mac, Result } from "modus.ts";
  *
  * const signed = await Result.gen(async function* () {
  *   const key = yield* Result.await(Mac.generateKey());

@@ -10,7 +10,7 @@
  *
  * @example
  * ```ts
- * import { Date as CalendarDate, DateTime, Result, Time } from "modus-ts";
+ * import { Date as CalendarDate, DateTime, Result, Time } from "modus.ts";
  *
  * const meeting = Result.gen(function* () {
  *   const day = yield* CalendarDate.parse("2024-02-29");

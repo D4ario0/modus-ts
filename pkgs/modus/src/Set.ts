@@ -14,11 +14,11 @@
  * left-hand set's order first. Callbacks that throw become a `Panic`.
  *
  * `Set` shadows the global constructor. When you need both, import it under another name:
- * `import { Set as Sets } from "modus-ts"`.
+ * `import { Set as Sets } from "modus.ts"`.
  *
  * @example
  * ```ts
- * import { Set } from "modus-ts";
+ * import { Set } from "modus.ts";
  *
  * const granted = Set.make("read", "write");
  * const effective = granted.add("admin").difference(Set.make("write"));
@@ -486,7 +486,7 @@ export function filter<A>(v: Input<A>, fn: (value: A) => boolean): ReadonlySet<A
  *
  * @example
  * ```ts
- * import { Num, Set } from "modus-ts";
+ * import { Num, Set } from "modus.ts";
  *
  * Set.make("1", "x", "01", "2").filterMap(Num.parseInteger).toArray(); // [1, 2]
  * ```

@@ -4,7 +4,7 @@
  *
  * @example
  * ```ts
- * import { Instant } from "modus-ts";
+ * import { Instant } from "modus.ts";
  *
  * const v = Instant.fromEpochMilliseconds(54_000_000).unwrap();
  * Instant.format(v, { timeZone: "Asia/Tokyo", smallestUnit: "second" })

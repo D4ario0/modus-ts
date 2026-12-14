@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Obj, isPanic } from "modus-ts";
-import * as direct from "modus-ts/object";
-import * as short from "modus-ts/obj";
+import { Obj, isPanic } from "modus.ts";
+import * as direct from "modus.ts/object";
+import * as short from "modus.ts/obj";
 
 test("object predicates distinguish records, instances and null", () => {
   assert.equal(direct.get, Obj.get);
