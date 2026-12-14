@@ -2,6 +2,9 @@
   "name": "modus-workspace",
   "version": "0.1.0",
   "scripts": {
-
+    "publish:core": "pnpm --filter modus-ts --fail-if-no-match publish --access public",
+    "publish:extras": "pnpm --filter @modus-ts/extras --fail-if-no-match publish --access public",
+    "publish:platform-node": "pnpm --filter @modus-ts/platform-node --fail-if-no-match publish --access public",
+    "publish:platform-browser": "pnpm --filter @modus-ts/platform-browser --fail-if-no-match publish --access public"
   }
 }

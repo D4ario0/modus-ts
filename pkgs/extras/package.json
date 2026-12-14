@@ -1,5 +1,6 @@
 {
   "name": "@modus-ts/extras",
+  "version": "0.1.0",
   "type": "module",
   "exports": {
     "./Base45": "./src/Base45.ts",
