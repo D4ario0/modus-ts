@@ -29,7 +29,7 @@ signature instead of guessing (see "Looking things up").
 Don't invent function names or options. In order of preference:
 
 - The installed source: `node_modules/modus/src/` (and `node_modules/@modus/*/src/`) is TypeScript with JSDoc on every export. Grep for the module, e.g. `node_modules/modus/src/http/HttpClient.ts`.
-- The docs site, which has Markdown for agents: `https://d4ario0.github.io/modus/llms.txt` lists every page, and each API page is at `https://d4ario0.github.io/modus/api/<module>.md` (lowercase, e.g. `api/httpclient.md`).
+- The docs site, which has Markdown for agents: `https://d4ario0.github.io/modus-ts/llms.txt` lists every page, and each API page is at `https://d4ario0.github.io/modus-ts/api/<module>.md` (lowercase, e.g. `api/httpclient.md`).
 - The reference files in this skill (listed at the end) for the main workflows.
 
 ## Conventions

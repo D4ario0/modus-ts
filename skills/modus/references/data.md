@@ -32,7 +32,7 @@ const config = Result.gen(function* () {
 ## CSV
 
 `Csv` keeps every cell as a string exactly as written (leading zeros and spaces survive); converting
-cells is up to you. Full API: `https://d4ario0.github.io/modus/api/csv.md`.
+cells is up to you. Full API: `https://d4ario0.github.io/modus-ts/api/csv.md`.
 
 - `Csv.parse(text, { headers: true, delimiter: ";" })` → rows as objects keyed by the header, or `Csv.CsvError` for duplicate column names or wrong cell counts.
 - `Csv.decode(byteChunks, opts)` / `Csv.decodeString(textChunks, opts)` stream records as an async iterable of Results. Chunk boundaries may fall anywhere, even inside a quoted field or multi-byte character. `maxRecordSize` (UTF-16 units, default 1,048,576) guards against huge records.

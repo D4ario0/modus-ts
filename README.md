@@ -45,13 +45,13 @@ errors, where to decide at the edge) and the main workflows for HTTP, data forma
 and concurrency.
 
 ```sh
-npx skills add D4ario0/modus                 # Claude Code, Cursor, Codex and other agents
+npx skills add D4ario0/modus-ts                 # Claude Code, Cursor, Codex and other agents
 ```
 
 In Claude Code you can also install it as a plugin:
 
 ```
-/plugin marketplace add D4ario0/modus
+/plugin marketplace add D4ario0/modus-ts
 /plugin install modus@modus
 ```
 

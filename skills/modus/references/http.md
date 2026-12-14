@@ -2,7 +2,7 @@
 
 Modules: `HttpClient`, `HttpBody`, `HttpStatus`, `Cookies`, `Url`, `UrlParams`. Import from `modus`,
 `modus/http`, or one module such as `modus/http/HttpClient`. Full API:
-`https://d4ario0.github.io/modus/api/httpclient.md` (and `httpbody.md`, `httpstatus.md`, `cookies.md`, `url.md`, `urlparams.md`).
+`https://d4ario0.github.io/modus-ts/api/httpclient.md` (and `httpbody.md`, `httpstatus.md`, `cookies.md`, `url.md`, `urlparams.md`).
 
 ## HttpClient.fetch
 

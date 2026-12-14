@@ -68,4 +68,4 @@ counts outside 600,000–2,000,000 before doing expensive work.
 - Every operation can fail with `CryptoError`. Inspect `error.operation` and `error.reason._tag` to tell an unsupported algorithm from an invalid key or failed decryption. Algorithm support depends on the host; `WebCrypto.get()` finds the provider.
 - Compare secrets with `Bytes.equalsConstantTime`, never `===` on strings.
 
-Full API: `https://d4ario0.github.io/modus/api/<module>.md`, e.g. `api/aead.md`, `api/password.md`.
+Full API: `https://d4ario0.github.io/modus-ts/api/<module>.md`, e.g. `api/aead.md`, `api/password.md`.

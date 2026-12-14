@@ -67,4 +67,4 @@ Duration.make(count, "ms");     // Result, for dynamic input
 - Multiplication and division take integer factors and return a `Result`. Fractional nanoseconds are rejected.
 - `toNanos` is exact; other numeric conversions can round. `toTemporal`/`fromTemporal` convert to clock-only Temporal durations (`fromTemporal` rejects months and years).
 
-Full API: `https://d4ario0.github.io/modus/api/{date,time,datetime,instant,duration}.md`.
+Full API: `https://d4ario0.github.io/modus-ts/api/{date,time,datetime,instant,duration}.md`.

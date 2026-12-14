@@ -9,8 +9,8 @@ import { library, packageModules, companionPackages, publicModules } from './src
 import tailwindcss from '@tailwindcss/vite';
 import { baseLinks } from './src/lib/base-links.ts';
 
-// Served from GitHub Pages at https://d4ario0.github.io/modus/.
-const base = '/modus';
+// Served from GitHub Pages at https://d4ario0.github.io/modus-ts/.
+const base = '/modus-ts';
 
 // TypeDoc pages are virtual. Link by collection ID so navigation never depends on disk paths.
 const publicIndex = join(library, 'src/index.ts');
