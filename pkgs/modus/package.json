@@ -1,5 +1,6 @@
 {
   "name": "modus-ts",
+  "version": "0.1.0",
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
@@ -79,5 +80,9 @@
     "yaml": {
       "optional": true
     }
-  }
+  },
+  "files": [
+    "src",
+    "NOTICE"
+  ]
 }
