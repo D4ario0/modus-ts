@@ -1,0 +1,48 @@
+---
+import PageTitle from '@astrojs/starlight/components/PageTitle.astro';
+
+const markdown = Astro.url.pathname.replace(/\/$/, '') + '.md';
+---
+<div class="title-row">
+  <PageTitle />
+  {Astro.response.status !== 404 && (
+    <button type="button" data-markdown={markdown} title="Copy link to this page as Markdown" data-llms-ignore data-pagefind-ignore>
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+        <rect x="8" y="8" width="13" height="13" rx="2" />
+        <path d="M15 5V4a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h1" />
+      </svg>
+      <span aria-live="polite">Copy Markdown link</span>
+    </button>
+  )}
+</div>
+
+<style>
+  .title-row {display:flex;align-items:center;flex-wrap:wrap;gap:.75rem 1rem;margin-top:1rem}
+  .title-row :global(h1) {margin:0}
+  button {margin-inline-start:auto}
+  button {
+    display:inline-flex;align-items:center;justify-content:center;gap:.45rem;
+    padding:.4rem .7rem;min-width:11.5rem;border:1px solid var(--sl-color-gray-5);
+    border-radius:.45rem;background:transparent;color:var(--sl-color-gray-2);
+    font:500 .875rem/1.4 var(--sl-font);cursor:pointer;
+  }
+  button:hover,button:focus-visible {background:var(--sl-color-gray-6);color:var(--sl-color-white)}
+</style>
+
+<script>
+  const button = document.querySelector<HTMLButtonElement>('[data-markdown]');
+  if (button) {
+    const label = button.querySelector('span')!;
+    let timer: number;
+    button.addEventListener('click', async () => {
+      clearTimeout(timer);
+      try {
+        await navigator.clipboard.writeText(new URL(button.dataset.markdown!, location.href).href);
+        label.textContent = 'Link copied!';
+      } catch {
+        label.textContent = 'Copy failed';
+      }
+      timer = window.setTimeout(() => { label.textContent = 'Copy Markdown link'; }, 2000);
+    });
+  }
+</script>

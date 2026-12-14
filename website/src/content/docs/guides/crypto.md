@@ -1,0 +1,105 @@
+---
+title: Cryptography
+description: Choose a crypto module, encrypt a message, verify a signature and store passwords with Web Crypto.
+---
+
+Every module is built on Web Crypto, and operations that can fail return a `Result` instead of throwing. Import them from `modus-ts`, from `modus-ts/crypto`, or one at a time from paths such as `modus-ts/crypto/Aead`. The Node and browser packages also re-export them as `Crypto`.
+
+Start with the task you have:
+
+| Task | Module |
+| --- | --- |
+| Compute a SHA-2 fingerprint | [Digest](/api/digest/) |
+| Authenticate messages using a shared key | [Mac](/api/mac/) |
+| Generate random bytes or identifiers | [SecureRandom](/api/securerandom/) |
+| Encrypt and authenticate a message | [Aead](/api/aead/) |
+| Sign with a private key and verify with a public key | [Signature](/api/signature/) |
+| Store and check a password | [Password](/api/password/) |
+| Derive key material from a secret | [Kdf](/api/kdf/) |
+| Establish a shared secret with a peer | [KeyAgreement](/api/keyagreement/) |
+| Import or export a key | [KeyFormat](/api/keyformat/) |
+| Protect an extractable key for transport | [KeyWrap](/api/keywrap/) |
+| Interoperate with AES-CTR or AES-CBC protocols | [Cipher](/api/cipher/) |
+
+## Encrypt a message
+
+`Aead` uses [AES-GCM](https://developer.mozilla.org/en-US/docs/Web/API/AesGcmParams), which both encrypts a message and detects tampering. The optional *additional data* is not encrypted, but it is authenticated: decryption fails unless the recipient supplies exactly the same bytes. Use it to tie a ciphertext to its context, such as a record type and version.
+
+```ts
+import { Aead, Base64, Result } from "modus-ts";
+
+function seal(message: string, key: CryptoKey) {
+  return Result.gen(async function* () {
+    const sealed = yield* Result.await(Aead.encrypt(message, key, { additionalData: "notes/v1" }));
+    return Result.ok({
+      iv: Base64.encodeUrl(sealed.iv),
+      ciphertext: Base64.encodeUrl(sealed.ciphertext),
+    });
+  });
+}
+```
+
+Create a key with `await Aead.generateKey()`, or import existing key bytes with `await Aead.key(bytes)`, and store it apart from the data. Each call picks a fresh random 12-byte IV, which you store next to the ciphertext. The authentication tag is part of the ciphertext.
+
+```ts
+import { Utf8 } from "modus-ts";
+
+function open(record: { iv: string; ciphertext: string }, key: CryptoKey) {
+  return Result.gen(async function* () {
+    const iv = yield* Base64.decodeUrl(record.iv);
+    const ciphertext = yield* Base64.decodeUrl(record.ciphertext);
+    const bytes = yield* Result.await(Aead.decrypt({ iv, ciphertext }, key, {
+      additionalData: "notes/v1",
+    }));
+    return Utf8.decode(bytes);
+  });
+}
+```
+
+Reach for `Cipher` only when an existing protocol requires AES-CBC or AES-CTR. Neither mode detects tampering, so verify the protocol's own authentication tag over the IV and ciphertext before you decrypt.
+
+## Verify a signature
+
+The signer and the verifier must use exactly the same message bytes, and the public key must come from a source you trust. The default algorithm is Ed25519. ECDSA uses P-256 with SHA-256, and RSA-PSS uses SHA-256 with a 32-byte salt.
+
+```ts
+import { Signature } from "modus-ts";
+
+async function check(data: Uint8Array, signature: Uint8Array, publicKey: CryptoKey) {
+  const result = await Signature.verify(data, signature, publicKey);
+  return result.match({
+    ok: valid => valid ? "verified" : "mismatch",
+    err: error => error.reason._tag,
+  });
+}
+```
+
+## Store a password
+
+`Password.hash` returns a single string containing a version, a fresh 16-byte salt, the iteration count and a 32-byte hash. Store the whole string. It uses PBKDF2-HMAC-SHA-256, which every Web Crypto host supports, with 600,000 iterations by default. See the [OWASP password storage guidance](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html) when choosing a password storage scheme.
+
+```ts
+import { Password } from "modus-ts";
+
+async function matches(candidate: string, stored: string) {
+  const result = await Password.verify(candidate, stored);
+  return result.match({
+    ok: matched => matched ? "match" : "mismatch",
+    err: error => error.reason._tag,
+  });
+}
+```
+
+Before doing any expensive work, `Password.verify` rejects malformed records and iteration counts outside 600,000 to 2,000,000. It only accepts records created by `Password.hash`.
+
+## Manage keys
+
+Secret and private keys are non-extractable by default, so they can't leak through an export. To export or wrap a key, set `extractable: true` when you create or import it. Unwrapped keys are non-extractable again by default.
+
+- `KeyFormat` reads and writes raw bytes, JWK, SPKI, PKCS#8 and unencrypted PEM. Specify the algorithm and allowed usages on import.
+- `KeyWrap` supports AES-KW and RSA-OAEP with SHA-256. Raw format is the default for symmetric keys.
+- `KeyAgreement` derives a 32-byte shared secret using X25519 or P-256 ECDH. Authenticate the peer's public key separately. Use `Kdf.hkdf` with a distinct context string for each purpose.
+
+## Handle runtime differences
+
+[WebCrypto.get()](/api/webcrypto/) looks for a Web Crypto provider each time it is called, and which algorithms are available depends on the host. Every operation can return a [CryptoError](/api/cryptoerror/). Check `error.operation` and `error.reason._tag` to tell an unsupported algorithm from an invalid key or a failed decryption.

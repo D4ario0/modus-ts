@@ -1,0 +1,71 @@
+# Crypto
+
+Every module is built on Web Crypto and returns `Promise<Result<…, CryptoError>>` (compose with
+`yield* Result.await(...)`). Import from `modus`, `modus/crypto`, or one module like
+`modus/crypto/Aead`. `@modus/platform-node` and `@modus/platform-browser` re-export them as `Crypto`.
+
+| Task | Module |
+|---|---|
+| SHA-2 fingerprint (and `Digest.sha1` for legacy formats only) | `Digest` |
+| Authenticate messages with a shared key | `Mac` (HMAC) |
+| Random bytes, integers, shuffles, identifiers | `SecureRandom` (not `Random`, which is non-cryptographic) |
+| Encrypt and authenticate | `Aead` (AES-GCM) |
+| Sign / verify with a key pair | `Signature` (Ed25519 default; ECDSA P-256; RSA-PSS; RSASSA-PKCS1-v1_5) |
+| Store and check passwords | `Password` |
+| Derive keys from a secret | `Kdf` (HKDF, PBKDF2) |
+| Shared secret with a peer | `KeyAgreement` (X25519, P-256 ECDH) |
+| Import/export keys (raw, JWK, SPKI, PKCS#8, PEM) | `KeyFormat` |
+| Wrap keys for transport | `KeyWrap` (AES-KW, RSA-OAEP) |
+| AES-CTR / AES-CBC for an existing protocol | `Cipher`. These don't detect tampering; verify the protocol's MAC first. |
+
+Need synchronous SHA-2/HMAC in Node? Use `Crypto.sha256Hex`, `Crypto.hmacHex`, `Crypto.digest`, `Crypto.hmac` and `Crypto.timingSafeEqual` from `@modus/platform-node`.
+
+## Encrypt and decrypt
+
+```ts
+import { Aead, Base64, Result, Utf8 } from "modus";
+
+const seal = (message: string, key: CryptoKey) =>
+  Result.gen(async function* () {
+    const sealed = yield* Result.await(Aead.encrypt(message, key, { additionalData: "notes/v1" }));
+    return Result.ok({ iv: Base64.encodeUrl(sealed.iv), ciphertext: Base64.encodeUrl(sealed.ciphertext) });
+  });
+
+const open = (record: { iv: string; ciphertext: string }, key: CryptoKey) =>
+  Result.gen(async function* () {
+    const iv = yield* Base64.decodeUrl(record.iv);
+    const ciphertext = yield* Base64.decodeUrl(record.ciphertext);
+    const bytes = yield* Result.await(Aead.decrypt({ iv, ciphertext }, key, { additionalData: "notes/v1" }));
+    return Utf8.decode(bytes);
+  });
+```
+
+Create keys with `Aead.generateKey()` or import bytes with `Aead.key(bytes)`; store them apart from
+the data. Each call picks a fresh 12-byte IV; store it beside the ciphertext. Additional data is
+authenticated but not encrypted: use it to bind ciphertext to its context (record type, version).
+
+## Sign and verify
+
+```ts
+const result = await Signature.verify(data, signature, publicKey);
+result.match({ ok: valid => (valid ? "verified" : "mismatch"), err: e => e.reason._tag });
+```
+
+Signer and verifier must use the exact same bytes. `Ok(false)` means a mismatch; `Err` means the
+operation itself failed (bad key, unsupported algorithm).
+
+## Passwords
+
+`Password.hash(password)` returns one string (version, 16-byte salt, iterations, 32-byte hash) using
+PBKDF2-HMAC-SHA-256 with 600,000 iterations by default. Store the whole string.
+`Password.verify(candidate, stored)` → `Ok(true | false)`; it rejects malformed records and iteration
+counts outside 600,000–2,000,000 before doing expensive work.
+
+## Keys and errors
+
+- Secret and private keys are non-extractable by default. Pass `extractable: true` at creation or import to export or wrap them.
+- `KeyAgreement` gives 32 bytes of shared secret: authenticate the peer's public key separately and run it through `Kdf.hkdf` with a distinct context string per purpose.
+- Every operation can fail with `CryptoError`. Inspect `error.operation` and `error.reason._tag` to tell an unsupported algorithm from an invalid key or failed decryption. Algorithm support depends on the host; `WebCrypto.get()` finds the provider.
+- Compare secrets with `Bytes.equalsConstantTime`, never `===` on strings.
+
+Full API: `https://d4ario0.github.io/modus/api/<module>.md`, e.g. `api/aead.md`, `api/password.md`.

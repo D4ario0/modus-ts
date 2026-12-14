@@ -1,0 +1,39 @@
+diff --git a/dist/index.js b/dist/index.js
+index 910212f38c30c3a48e9af4cf5b04066c0fbd6c88..109dda2d00a20b058e4d856d4c1182d2dd2f8745 100644
+--- a/dist/index.js
++++ b/dist/index.js
+@@ -235,7 +235,7 @@ function addBlockInLinkRule(turndownService) {
+ }
+ export async function processHtml(html, llmsConfig) {
+     const root = parse(html);
+-    const title = getTitle(root, llmsConfig?.title_selector);
++    const title = getTitle(root, llmsConfig?.title_selector).replace(/\s+/g, " ");
+     const metaDescription = root.querySelector('meta[name="description"]');
+     const description = metaDescription?.getAttribute("content") || "";
+     const contentElement = getContentElement(root, llmsConfig?.content_selector);
+@@ -248,6 +248,16 @@ export async function processHtml(html, llmsConfig) {
+         contentElement
+             .querySelectorAll(selectors.join(", "))
+             .forEach((el) => el.remove());
++        // Expressive Code wraps each source line in a div instead of using newlines.
++        for (const pre of contentElement.querySelectorAll("pre[data-language]")) {
++            const lines = parse(pre.innerHTML).querySelectorAll(".ec-line .code");
++            if (lines.length) {
++                const code = parse("<code></code>").firstChild;
++                code.setAttribute("class", "language-" + pre.getAttribute("data-language"));
++                code.set_content(lines.map(line => line.rawText).join("\n"));
++                pre.set_content(code);
++            }
++        }
+         const turndownService = new TurndownService({
+             headingStyle: "atx",
+             codeBlockStyle: "fenced",
+@@ -597,7 +607,7 @@ export async function generateLlmsFiles(options) {
+     for (const file of htmlFiles) {
+         try {
+             const urlPath = fileToUrlPath(file, clientDir);
+-            if (isApiRoute(urlPath)) {
++            if (isApiRoute(urlPath) && !urlPath.startsWith("/api/")) {
+                 log(`   ⤷ Skipping API route: ${urlPath}`);
+                 continue;
+             }

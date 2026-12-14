@@ -1,0 +1,32 @@
+---
+import Search from '@astrojs/starlight/components/Search.astro';
+import ThemeSelect from '@astrojs/starlight/components/ThemeSelect.astro';
+
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+const path = Astro.url.pathname.slice(base.length);
+---
+<div class="bar">
+  <a href={`${base}/`} class="brand"><img src={`${base}/favicon.svg`} width="34" height="34" alt=""/>Modus</a>
+  <nav aria-label="Documentation">
+    <a href={`${base}/docs/guides/`} aria-current={/^\/(docs\/)?guides(\/|$)/.test(path) ? 'location' : undefined}>Guides</a>
+    <a href={`${base}/docs/references/`} aria-current={/^\/(docs\/references|api)(\/|$)/.test(path) ? 'location' : undefined}>References</a>
+  </nav>
+  <div class="search"><Search /></div>
+  <div class="theme"><ThemeSelect /></div>
+</div>
+<style>
+  .bar,.brand,nav {display:flex;align-items:center}
+  .bar {height:100%;gap:2.5rem;max-width:86rem;margin:auto}
+  a {text-decoration:none;color:var(--sl-color-text);font-weight:500}
+  .brand {font-size:1.47rem;font-weight:740;letter-spacing:-.05em;gap:.6rem;color:var(--sl-color-white)}
+  nav {gap:1.8rem;font-size:.94rem}
+  nav a:hover,nav [aria-current]{color:var(--sl-color-text-accent)}
+  .search {margin-left:auto;width:min(22vw,19rem)}
+  .theme {border-left:1px solid var(--sl-color-gray-5);padding-left:1.2rem;margin-left:-1rem}
+  @media(max-width:49.99rem){
+    .bar{gap:1rem}
+    .search{width:auto}
+    nav,.theme{display:none}
+    :global([data-has-hero]) .theme{display:block;margin:0;padding-left:.6rem}
+  }
+</style>

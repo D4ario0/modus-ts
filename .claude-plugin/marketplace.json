@@ -1,0 +1,13 @@
+{
+  "name": "modus",
+  "owner": { "name": "D4ario0" },
+  "plugins": [
+    {
+      "name": "modus",
+      "source": "./",
+      "description": "Agent skill for writing TypeScript with Modus: typed Results, HTTP, data formats, dates, crypto and concurrency.",
+      "strict": false,
+      "skills": ["./skills/modus"]
+    }
+  ]
+}

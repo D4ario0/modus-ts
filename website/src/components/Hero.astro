@@ -1,0 +1,78 @@
+---
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+// Starlight also renders this hero on its 404 page.
+const notFound = Astro.locals.starlightRoute.entry.id === '404';
+const managers = [
+  { id: 'npm', command: 'npm install modus' },
+  { id: 'pnpm', command: 'pnpm add modus' },
+  { id: 'yarn', command: 'yarn add modus' },
+  { id: 'bun', command: 'bun add modus' },
+];
+---
+{notFound ? (
+<section class="intro not-found">
+  <span class="code">404</span>
+  <h1 id="_top">This page is <em>Err.</em></h1>
+  <p>Nothing lives at this address. Try the search above, or start from one of these.</p>
+  <div class="actions mt-8 flex flex-wrap gap-4">
+    <a href={`${base}/`}>Back to home <span>→</span></a>
+    <a class="secondary" href={`${base}/docs/guides/`}>Guides</a>
+    <a class="secondary" href={`${base}/docs/references/`}>API reference</a>
+  </div>
+</section>
+) : (
+<section class="intro">
+  <h1 id="_top">Your TypeScript’s<br/><em>modus operandi.</em></h1>
+  <p>A standard library everyone can read. Plain values for the easy parts, typed Results for the rest.</p>
+
+  <div class="install" data-install>
+    <div class="tabs" role="tablist" aria-label="Package manager">
+      {managers.map((m, i) => <button role="tab" type="button" data-id={m.id} data-command={m.command} aria-selected={i === 0}>{m.id}</button>)}
+    </div>
+    <div class="line">
+      <span class="prompt">$</span>
+      <code data-output>{managers[0]!.command}</code>
+      <button type="button" class="copy" data-copy aria-label="Copy install command">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg>
+        <span data-label>Copy</span>
+      </button>
+    </div>
+  </div>
+
+  <div class="actions mt-8 flex flex-wrap gap-4">
+    <a href={`${base}/guides/start/`}>Get started <span>→</span></a>
+    <a class="secondary" href={`${base}/docs/guides/`}>Why Modus?</a>
+  </div>
+</section>
+)}
+
+<script>
+  const root = document.querySelector<HTMLElement>('[data-install]');
+  if (root) {
+    const tabs = [...root.querySelectorAll<HTMLButtonElement>('[role=tab]')];
+    const output = root.querySelector<HTMLElement>('[data-output]')!;
+    const copy = root.querySelector<HTMLButtonElement>('[data-copy]')!;
+    const label = root.querySelector<HTMLElement>('[data-label]')!;
+    const key = 'modus-package-manager';
+
+    const select = (id: string) => {
+      const tab = tabs.find(t => t.dataset.id === id) ?? tabs[0]!;
+      tabs.forEach(t => t.setAttribute('aria-selected', String(t === tab)));
+      output.textContent = tab.dataset.command!;
+    };
+    try { select(localStorage.getItem(key) ?? 'npm'); } catch { select('npm'); }
+
+    tabs.forEach(t => t.addEventListener('click', () => {
+      select(t.dataset.id!);
+      try { localStorage.setItem(key, t.dataset.id!); } catch {}
+    }));
+
+    let timer: number | undefined;
+    copy.addEventListener('click', async () => {
+      try { await navigator.clipboard.writeText(output.textContent ?? ''); label.textContent = 'Copied'; }
+      catch { label.textContent = 'Press Ctrl+C'; }
+      clearTimeout(timer);
+      timer = window.setTimeout(() => (label.textContent = 'Copy'), 1600);
+    });
+  }
+</script>

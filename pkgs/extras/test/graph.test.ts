@@ -1,0 +1,96 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import * as G from "@modus-ts/extras/Graph";
+
+test("weighted directed graphs traverse and find shortest paths", () => {
+  let g = G.empty<string>();
+  for (const [a, b, w] of [
+    ["a", "b", 5],
+    ["a", "c", 1],
+    ["c", "b", 1],
+    ["b", "d", 2],
+    ["c", "d", 9],
+  ] as const)
+    g = G.addEdge(g, a, b, w).unwrap();
+  assert.deepEqual(G.bfs(g, "a"), ["a", "b", "c", "d"]);
+  assert.deepEqual(G.dfs(g, "a"), ["a", "b", "d", "c"]);
+  assert.deepEqual(G.shortestPath(g, "a", "d").unwrap(), { path: ["a", "c", "b", "d"], distance: 4 });
+  assert.equal(G.shortestPath(g, "d", "a").isErr(), true);
+  assert.equal(G.shortestPath(g, "missing", "a").isErr(), true);
+  assert.equal(G.addEdge(g, "a", "b", -1).isErr(), true);
+  assert.equal(G.addEdge(g, "a", "b", Infinity).isErr(), true);
+  assert.deepEqual(G.topologicalSort(g).unwrap(), ["a", "c", "b", "d"]);
+  assert.equal(G.topologicalSort(G.addEdge(g, "d", "a").unwrap()).isErr(), true);
+});
+
+test("undirected edges, self loops and immutable removal", () => {
+  let g = G.addEdge(G.empty<string>(false), "a", "b", 2).unwrap();
+  g = G.addEdge(g, "a", "a", 0).unwrap();
+  assert.deepEqual([...G.neighbors(g, "b")], [["a", 2]]);
+  assert.deepEqual(G.shortestPath(g, "b", "a").unwrap(), { path: ["b", "a"], distance: 2 });
+  assert.equal(G.topologicalSort(g).isErr(), true);
+  const removed = G.removeVertex(g, "a");
+  assert.deepEqual([...G.neighbors(removed, "b")], []);
+  assert.deepEqual([...G.neighbors(g, "b")], [["a", 2]]);
+  assert.deepEqual([...G.neighbors(G.removeEdge(g, "a", "a"), "a")], [["b", 2]]);
+  assert.deepEqual(G.bfs(g, "missing"), []);
+});
+
+test("overflow only fails when every route to the destination overflows", () => {
+  let g = G.addEdge(G.empty<string>(), "s", "x", Number.MAX_VALUE).unwrap();
+  g = G.addEdge(g, "x", "overflow", Number.MAX_VALUE).unwrap();
+  g = G.addEdge(g, "s", "safe", Number.MAX_VALUE).unwrap();
+  assert.deepEqual(G.shortestPath(g, "s", "safe").unwrap(), {
+    path: ["s", "safe"],
+    distance: Number.MAX_VALUE,
+  });
+  const result = G.shortestPath(g, "s", "overflow");
+  assert.equal(result.isErr(), true);
+  if (result.isErr()) assert.equal(result.error.code, "DistanceOverflow");
+  g = G.addEdge(g, "s", "overflow", 3).unwrap();
+  assert.equal(G.shortestPath(g, "s", "overflow").unwrap().distance, 3);
+});
+
+test("shortest paths agree with Floyd-Warshall for all pairs, including disconnected vertices", () => {
+  const n = 12;
+  let graph = G.empty<number>();
+  const distances = Array.from({ length: n }, (_, i) =>
+    Array.from({ length: n }, (_, j) => (i === j ? 0 : Infinity)),
+  );
+  for (let i = 0; i < n; i++) {
+    graph = G.addVertex(graph, i);
+    for (let j = 0; j < n - 1; j++) {
+      if (i !== j && (i * 23 + j * 13) % 9 < 3) {
+        const weight = (i * 7 + j) % 5;
+        graph = G.addEdge(graph, i, j, weight).unwrap();
+        distances[i][j] = weight;
+      }
+    }
+  }
+  for (let k = 0; k < n; k++) {
+    for (let i = 0; i < n; i++) {
+      for (let j = 0; j < n; j++) {
+        distances[i][j] = Math.min(distances[i][j], distances[i][k] + distances[k][j]);
+      }
+    }
+  }
+  for (let i = 0; i < n; i++) {
+    for (let j = 0; j < n; j++) {
+      const route = G.shortestPath(graph, i, j);
+      if (route.isErr()) {
+        assert.equal(route.error.code, "Unreachable");
+        assert.equal(distances[i][j], Infinity);
+      } else {
+        const { path, distance } = route.value;
+        assert.equal(distance, distances[i][j]);
+        assert.equal(path[0], i);
+        assert.equal(path.at(-1), j);
+        let weight = 0;
+        for (let p = 1; p < path.length; p++) {
+          weight += new Map(G.neighbors(graph, path[p - 1])).get(path[p])!;
+        }
+        assert.equal(weight, distance);
+      }
+    }
+  }
+});

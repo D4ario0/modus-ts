@@ -1,0 +1,79 @@
+---
+title: Your TypeScript’s modus operandi
+description: Explore Modus’s TypeScript modules for data conversion, precise arithmetic, dates, streams and typed errors.
+template: splash
+hero:
+  title: Modus
+---
+
+import ModuleDirectory from '../../components/ModuleDirectory.astro';
+
+<section class="example">
+<div class="example-text">
+
+<span class="eyebrow">In practice</span>
+
+## Mix and match with your tools, not against them
+
+Keep the router, validator and runtime you already use. Modus fills the gaps between them and turns every step that can fail into a `Result`, so the code reads top to bottom.
+
+<ol class="steps">
+  <li><strong>Validate at the door.</strong> Your framework checks the request before your code runs, as usual.</li>
+  <li><strong>Parse and check.</strong> <code>Csv.parse</code> reads the upload and <code>Schema.parse</code> runs any Standard Schema, returning a <code>Result</code> instead of throwing.</li>
+  <li><strong>Answer once.</strong> <code>match</code> is the one place that decides the response, with the error's tag in the body.</li>
+</ol>
+
+<a class="more" href="/api/schema/">Bring any Standard Schema →</a>
+
+</div>
+<div class="example-code">
+
+```ts title="routes/orders.ts"
+import { Hono } from "hono";
+import { zValidator } from "@hono/zod-validator";
+import * as z from "zod";
+import { Csv, Result, Schema } from "modus-ts";
+
+const Order = z.object({
+  id: z.string(),
+  customer: z.string(),
+  total: z.coerce.number().nonnegative(),
+});
+
+const app = new Hono();
+
+app.post(
+  "/orders/large",
+  zValidator("query", z.object({ min: z.coerce.number().default(100) })),
+  async (c) => {
+    const { min } = c.req.valid("query");
+    const body = await c.req.text();
+
+    const report = Result.gen(function* () {
+      const rows = yield* Csv.parse(body, { headers: true });
+      const orders = yield* Schema.parse(z.array(Order), rows);
+      const large = orders
+        .filter((order) => order.total >= min)
+        .map((order) => ({ ...order, total: order.total.toFixed(2) }));
+      const csv = yield* Csv.stringify(large, {
+        columns: ["id", "customer", "total"],
+        headers: true,
+      });
+      return Result.ok(csv);
+    });
+
+    return report.match({
+      ok: (csv) => c.text(csv, 200, { "Content-Type": "text/csv" }),
+      err: (error) => c.json({ error: error._tag, message: error.message }, 400),
+    });
+  },
+);
+```
+
+</div>
+</section>
+
+<section class="explore">
+<div class="heading"><h2>Everything in one place</h2><a href="/docs/references/">Full API reference →</a></div>
+<ModuleDirectory compact />
+</section>

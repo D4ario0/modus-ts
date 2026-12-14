@@ -1,0 +1,83 @@
+{
+  "name": "modus-ts",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./result": "./src/Result.ts",
+    "./function": "./src/Function.ts",
+    "./equal": "./src/Equal.ts",
+    "./Bytes": "./src/Bytes.ts",
+    "./console": "./src/logging/Console.ts",
+    "./logger": "./src/logging/Logger.ts",
+    "./logger/LogLevel": "./src/logging/LogLevel.ts",
+    "./platform": "./src/platform/index.ts",
+    "./platform/FileSystem": "./src/platform/FileSystem.ts",
+    "./array": "./src/array/index.ts",
+    "./map": "./src/Map.ts",
+    "./set": "./src/Set.ts",
+    "./tuple": "./src/Tuple.ts",
+    "./queue": "./src/Queue.ts",
+    "./semaphore": "./src/Semaphore.ts",
+    "./deferred": "./src/Deferred.ts",
+    "./schedule": "./src/Schedule.ts",
+    "./cache": "./src/Cache.ts",
+    "./str": "./src/str/index.ts",
+    "./num": "./src/num/index.ts",
+    "./bool": "./src/bool/index.ts",
+    "./random": "./src/random/index.ts",
+    "./http": "./src/http/index.ts",
+    "./http/*": "./src/http/*.ts",
+    "./crypto": "./src/crypto/index.ts",
+    "./crypto/Aead": "./src/crypto/Aead.ts",
+    "./crypto/Cipher": "./src/crypto/Cipher.ts",
+    "./crypto/CryptoError": "./src/crypto/CryptoError.ts",
+    "./crypto/Kdf": "./src/crypto/Kdf.ts",
+    "./crypto/KeyAgreement": "./src/crypto/KeyAgreement.ts",
+    "./crypto/KeyFormat": "./src/crypto/KeyFormat.ts",
+    "./crypto/KeyWrap": "./src/crypto/KeyWrap.ts",
+    "./crypto/Password": "./src/crypto/Password.ts",
+    "./crypto/Signature": "./src/crypto/Signature.ts",
+    "./crypto/WebCrypto": "./src/crypto/WebCrypto.ts",
+    "./crypto/Digest": "./src/crypto/Digest.ts",
+    "./crypto/Mac": "./src/crypto/Mac.ts",
+    "./crypto/SecureRandom": "./src/crypto/SecureRandom.ts",
+    "./crypto/internal": "./src/crypto/internal.ts",
+    "./date": "./src/datetime/Date.ts",
+    "./time": "./src/datetime/Time.ts",
+    "./datetime": "./src/datetime/DateTime.ts",
+    "./instant": "./src/datetime/Instant.ts",
+    "./duration": "./src/datetime/Duration.ts",
+    "./num/BigInt": "./src/num/BigInt.ts",
+    "./num/BigDecimal": "./src/num/BigDecimal.ts",
+    "./num/Rational": "./src/num/Rational.ts",
+    "./obj": "./src/obj/index.ts",
+    "./object": "./src/obj/index.ts",
+    "./Schema": "./src/Schema.ts",
+    "./encoding/*": "./src/encoding/*.ts",
+    "./stream/*": "./src/stream/*.ts"
+  },
+  "scripts": {
+    "test": "node --test test/",
+    "typecheck": "tsc -p . && tsc -p tsconfig.browser.json"
+  },
+  "dependencies": {
+    "better-result": "^3.0.1",
+    "temporal-polyfill": "^1.0.9"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "tsdown": "^0.23.10",
+    "typescript": "^7.0.2",
+    "valibot": "^1.6.0",
+    "yaml": "^2.9.1",
+    "zod": "^4.6.7"
+  },
+  "peerDependencies": {
+    "yaml": "^2"
+  },
+  "peerDependenciesMeta": {
+    "yaml": {
+      "optional": true
+    }
+  }
+}

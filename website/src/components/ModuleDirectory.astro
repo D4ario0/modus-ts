@@ -1,0 +1,48 @@
+---
+import { getCollection } from 'astro:content';
+import { groupForId, moduleGroups } from '../lib/module-groups';
+
+interface Props { compact?: boolean }
+const { compact = false } = Astro.props;
+const modules = (await getCollection('docs', entry => entry.id.startsWith('api/')))
+  .sort((a, b) => a.data.title.localeCompare(b.data.title));
+const groups = moduleGroups.map(group => ({
+  ...group,
+  entries: modules.filter(entry => groupForId(entry.id, entry.data.title).id === group.id),
+})).filter(group => group.entries.length > 0);
+---
+
+{compact ? (
+  <div class="groups grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+    {groups.map(({ label, icon, entries }) => (
+      <section>
+        <h3>
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+            <path d={icon} />
+          </svg>
+          {label}
+          <small>{entries.length}</small>
+        </h3>
+        <div>
+          {entries.map(entry => <a href={`/${entry.id}/`}>{entry.data.title}</a>)}
+        </div>
+      </section>
+    ))}
+  </div>
+) : (
+  <div class="module-directory">
+    <nav aria-label="Module groups" class="flex flex-wrap gap-x-5 gap-y-2">
+      {groups.map(({ id, label }) => <a href={`#${id}`}>{label}</a>)}
+    </nav>
+    {groups.map(({ id, label, entries }) => (
+      <section aria-labelledby={id}>
+        <h2 id={id}>{label}</h2>
+        <div class="module-list">
+          {entries.map(({ id, data }) => (
+            <a href={`/${id}/`}><strong>{data.title}</strong><span>{data.description}</span></a>
+          ))}
+        </div>
+      </section>
+    ))}
+  </div>
+)}

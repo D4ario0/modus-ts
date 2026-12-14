@@ -1,0 +1,26 @@
+{
+  "name": "@modus-ts/extras",
+  "type": "module",
+  "exports": {
+    "./Base45": "./src/Base45.ts",
+    "./Case": "./src/Case.ts",
+    "./Checksum": "./src/Checksum.ts",
+    "./FixedPoint": "./src/FixedPoint.ts",
+    "./Trie": "./src/Trie.ts",
+    "./Graph": "./src/Graph.ts",
+    "./PriorityQueue": "./src/PriorityQueue.ts",
+    "./Math": "./src/Math.ts"
+  },
+  "scripts": {
+    "test": "node --test test/",
+    "typecheck": "tsc -p ."
+  },
+  "devDependencies": {
+    "modus-ts": "workspace:*",
+    "@types/node": "^26.6.12",
+    "typescript": "^7.0.2"
+  },
+  "peerDependencies": {
+    "modus-ts": "workspace:^"
+  }
+}

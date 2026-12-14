@@ -1,0 +1,7 @@
+packages:
+  - pkgs/*
+  - website
+allowBuilds:
+  workerd: true
+patchedDependencies:
+  astro-llms-md@3.0.4: patches/astro-llms-md@3.0.4.patch
