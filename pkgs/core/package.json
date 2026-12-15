@@ -1,0 +1,58 @@
+{
+  "name": "@modus.ts/core",
+  "version": "0.1.0",
+  "files": [
+    "src",
+    "NOTICE",
+    "LICENSE.md"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts",
+    "./Result": "./src/Result/Result.ts",
+    "./Service": "./src/Service/Service.ts",
+    "./Function": "./src/Function/Function.ts",
+    "./Deferred": "./src/Deferred/Deferred.ts",
+    "./Console": "./src/Console/Console.ts",
+    "./Clock": "./src/Clock/Clock.ts",
+    "./Cache": "./src/Cache/Cache.ts",
+    "./Schedule": "./src/Schedule/Schedule.ts",
+    "./Cron": "./src/Cron/Cron.ts",
+    "./Alarm": "./src/Alarm/Alarm.ts",
+    "./Semaphore": "./src/Semaphore/Semaphore.ts",
+    "./Ref": "./src/Ref/Ref.ts",
+    "./TaggedError": "./src/Errors/TaggedError.ts",
+    "./Data": "./src/Data/Data.ts",
+    "./Equal": "./src/Equal/Equal.ts",
+    "./Hash": "./src/Hash/Hash.ts",
+    "./Match": "./src/Match/Match.ts",
+    "./Arr": "./src/Arr/Arr.ts",
+    "./Obj": "./src/Obj/Obj.ts",
+    "./Bool": "./src/Bool/Bool.ts",
+    "./Temporal": "./src/Temporal/Temporal.ts",
+    "./DateTime": "./src/Temporal/DateTime.ts",
+    "./Bytes": "./src/Bytes/Bytes.ts",
+    "./Num": "./src/Num/Num.ts",
+    "./Random": "./src/Random/Random.ts",
+    "./Str": "./src/Str/Str.ts",
+    "./Stream": "./src/Stream/Stream.ts",
+    "./Stream/Iter": "./src/Stream/Iter.ts",
+    "./Stream/AsyncIter": "./src/Stream/AsyncIter.ts",
+    "./Stream/TextStream": "./src/Stream/TextStream.ts",
+    "./Schema": "./src/Schema/Schema.ts"
+  },
+  "scripts": {
+    "test": "vp test run",
+    "typecheck": "tsc -p ."
+  },
+  "dependencies": {
+    "temporal-polyfill": "^1.0.9"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "typescript": "^7.0.2",
+    "valibot": "^1.6.0",
+    "zod": "^4.6.7"
+  }
+}

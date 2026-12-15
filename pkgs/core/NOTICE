@@ -1,0 +1,3 @@
+Result, AsyncResult, the matcher, helpers and associated tests are adapted
+from typescript-result 3.5.2 by Erik Verweij (MIT, see LICENSE.md).
+https://github.com/everweij/typescript-result/tree/26e86ac5cf36176b3f5f23e4f7cccc937149a739/src

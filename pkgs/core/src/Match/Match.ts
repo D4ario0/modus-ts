@@ -1,0 +1,85 @@
+import { Panic } from "../Errors/Panic.ts";
+
+/** A value discriminated by a string tag. */
+export type Tagged = { readonly _tag: string };
+/** Exhaustive handlers with a narrowed argument per tag. */
+export type Handlers<E extends Tagged> = {
+  [K in E["_tag"]]: (error: Extract<E, { _tag: K }>) => unknown;
+};
+type HandlerMap = Record<string, (error: never) => unknown>;
+type Input<H extends HandlerMap> = {
+  [K in keyof H]: { readonly _tag: K } & (Parameters<H[K]> extends []
+    ? unknown
+    : Parameters<H[K]>[0]);
+}[keyof H];
+/** Union of all handler return types. */
+export type Output<H> = H[keyof H] extends (...args: never[]) => infer R ? R : never;
+
+function dispatch(error: Tagged, handlers: HandlerMap) {
+  try {
+    if (!Object.hasOwn(handlers, error._tag)) {
+      throw new TypeError(`Missing handler for ${error._tag}`);
+    }
+    // The public signatures correlate each key with its handler's argument.
+    return handlers[error._tag]!(error as never);
+  } catch (cause) {
+    throw new Panic(`Handler for ${error._tag} failed`, cause);
+  }
+}
+
+/**
+ * Dispatch a tagged value to the handler named by its `_tag`.
+ * Plain objects work as well as tagged classes and errors.
+ *
+ * @param error - The value to match.
+ * @param handlers - One handler for every possible tag in the union.
+ * @returns The selected handler's return value.
+ * @throws {@link Panic} if the handler throws synchronously or the tag has no handler.
+ *
+ * @example
+ * ```ts
+ * import { Match } from "@modus.ts/core";
+ *
+ * type Failure = { _tag: "Missing"; id: string } | { _tag: "Denied" };
+ * function describe(error: Failure) {
+ *   return Match.match(error, {
+ *     Missing: e => `No item ${e.id}`,
+ *     Denied: () => "Access denied",
+ *   });
+ * }
+ * ```
+ */
+export function match<E extends Tagged, H extends Handlers<E>>(
+  error: E,
+  handlers: H,
+): Output<H>;
+/**
+ * Build a reusable matcher from typed handlers. Each handler's parameter
+ * determines which payload fields callers must provide.
+ *
+ * @example
+ * ```ts
+ * import { Match } from "@modus.ts/core";
+ *
+ * const describe = Match.match({
+ *   Missing: (e: { id: string }) => `No item ${e.id}`,
+ *   Denied: () => "Access denied",
+ * });
+ * describe({ _tag: "Missing", id: "42" }); // "No item 42"
+ * ```
+ */
+export function match<H extends HandlerMap>(handlers: H): (error: Input<H>) => Output<H>;
+/**
+ * Build an exhaustive matcher with an explicit error union and return type.
+ *
+ * @typeParam E - The union of tagged values the matcher accepts.
+ * @typeParam R - The return type required of every handler.
+ */
+export function match<E extends Tagged, R>(handlers: {
+  [K in E["_tag"]]: (error: Extract<E, { _tag: K }>) => R;
+}): (error: E) => R;
+export function match(first: Tagged | HandlerMap, handlers?: HandlerMap): unknown {
+  if (handlers) return dispatch(first as Tagged, handlers);
+  return (error: Tagged) => dispatch(error, first as HandlerMap);
+}
+

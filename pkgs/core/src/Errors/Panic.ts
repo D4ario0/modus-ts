@@ -1,0 +1,25 @@
+/** A defect thrown by a callback, outside the expected failure channel. */
+export class Panic extends Error {
+  /** The native error name used in stack traces. */
+  override readonly name = "Panic";
+  /** The literal discriminant for a panic. */
+  readonly _tag = "Panic";
+
+  /**
+   * Create a panic that retains the original thrown value.
+   *
+   * @param message - Description of the failed operation.
+   * @param cause - The original thrown value or rejection reason.
+   */
+  constructor(message: string, cause: unknown) {
+    super(message, { cause });
+  }
+
+  /** Narrow an unknown value to a {@link Panic} with an instance check. */
+  static is(value: unknown): value is Panic {
+    return value instanceof Panic;
+  }
+}
+
+/** Standalone form of {@link Panic.is} for use in catch blocks and predicates. */
+export const isPanic = Panic.is;

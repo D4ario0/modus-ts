@@ -1,0 +1,50 @@
+import { Value } from "./Class.ts";
+import { match, type Tagged, type Handlers, type Output } from "../Match/Match.ts";
+import { defineFields, type Args } from "../internal/fields.ts";
+
+class TaggedValue<Tag extends string> extends Value {
+  /** The literal name of this variant. */
+  declare readonly _tag: Tag;
+
+  constructor(tag: Tag, props?: object) {
+    super();
+    Object.defineProperty(this, "_tag", { value: tag, enumerable: true, writable: false, configurable: false });
+    if (props) defineFields(this, props);
+  }
+
+  /** Select the handler for this tag. The handler map must cover every variant. */
+  match<E extends Tagged, H extends Handlers<E>>(this: E, handlers: H): Output<H> {
+    return match(this, handlers);
+  }
+}
+
+/** Constructor for a discriminated data class. The tag and match method are reserved. */
+export interface TaggedClassConstructor<Tag extends string> {
+  /** Supply the fields for this variant. */
+  new <P extends object & { [K in keyof P]: K extends keyof TaggedValue<Tag> ? never : unknown } = {}>(
+    ...args: Args<P>
+  ): TaggedValue<Tag> & Readonly<P>;
+  /** Check whether a value is an instance of this class. */
+  is: typeof Value.is;
+}
+
+/**
+ * Create a data class with a literal discriminant and exhaustive matching.
+ *
+ * @example
+ * ```ts
+ * import { Data } from "@modus.ts/core";
+ * class Added extends Data.TaggedClass("Added")<{ id: number }> {}
+ * class Cleared extends Data.TaggedClass("Cleared") {}
+ * function describe(event: Added | Cleared) {
+ *   return event.match({ Added: e => String(e.id), Cleared: () => "empty" });
+ * }
+ * ```
+ */
+export function TaggedClass<Tag extends string>(tag: Tag): TaggedClassConstructor<Tag> {
+  return class extends TaggedValue<Tag> {
+    constructor(props?: object) {
+      super(tag, props);
+    }
+  } as TaggedClassConstructor<Tag>;
+}
