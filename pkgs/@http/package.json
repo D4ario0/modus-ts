@@ -1,0 +1,37 @@
+{
+  "name": "@modus.ts/http",
+  "version": "0.1.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./HttpError": "./src/HttpError.ts",
+    "./HttpClient": "./src/HttpClient.ts",
+    "./MediaType": "./src/MediaType.ts",
+    "./HttpBody": "./src/HttpBody.ts",
+    "./FormData": "./src/FormData.ts",
+    "./HttpStatus": "./src/HttpStatus.ts",
+    "./Cookies": "./src/Cookies.ts",
+    "./Url": "./src/Url.ts"
+  },
+  "scripts": {
+    "test": "node --test test/",
+    "typecheck": "tsc -p . && tsc -p tsconfig.browser.json"
+  },
+  "dependencies": {
+    "@modus.ts/encoding": "workspace:^"
+  },
+  "devDependencies": {
+    "modus.ts": "workspace:*",
+    "@types/node": "^26.6.12",
+    "typescript": "^7.0.2",
+    "valibot": "^1.6.0",
+    "zod": "^4.6.7"
+  },
+  "peerDependencies": {
+    "modus.ts": "workspace:^"
+  },
+  "files": [
+    "src",
+    "!src/HttpSessions.ts"
+  ]
+}

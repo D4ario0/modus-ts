@@ -1,0 +1,28 @@
+{
+  "name": "@modus.ts/i18n",
+  "version": "0.2.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./Locale": "./src/Locale.ts",
+    "./Format": "./src/Format.ts",
+    "./Translations": "./src/Translations.ts"
+  },
+  "scripts": {
+    "test": "node --test test/",
+    "typecheck": "tsc -p . && tsc -p tsconfig.browser.json"
+  },
+  "devDependencies": {
+    "@modus.ts/data-structures": "workspace:*",
+    "modus.ts": "workspace:*",
+    "@types/node": "^26.6.12",
+    "typescript": "^7.0.2"
+  },
+  "peerDependencies": {
+    "@modus.ts/data-structures": "workspace:^",
+    "modus.ts": "workspace:^"
+  },
+  "files": [
+    "src"
+  ]
+}

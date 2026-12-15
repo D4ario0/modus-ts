@@ -1,0 +1,32 @@
+{
+  "name": "@modus.ts/data-structures",
+  "version": "0.2.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./Map": "./src/Map.ts",
+    "./Set": "./src/Set.ts",
+    "./Tuple": "./src/Tuple.ts",
+    "./NamedTuple": "./src/NamedTuple.ts",
+    "./Queue": "./src/Queue.ts",
+    "./PriorityQueue": "./src/PriorityQueue.ts",
+    "./Graph": "./src/Graph.ts",
+    "./Trie": "./src/Trie.ts"
+  },
+  "scripts": {
+    "test": "node --test test/",
+    "typecheck": "tsc -p . && tsc -p tsconfig.browser.json"
+  },
+  "devDependencies": {
+    "modus.ts": "workspace:*",
+    "@types/node": "^26.6.12",
+    "typescript": "^7.0.2"
+  },
+  "peerDependencies": {
+    "modus.ts": "workspace:^"
+  },
+  "files": [
+    "src",
+    "NOTICE"
+  ]
+}

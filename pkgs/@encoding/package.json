@@ -1,0 +1,36 @@
+{
+  "name": "@modus.ts/encoding",
+  "version": "0.2.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./EncodingError": "./src/EncodingError.ts",
+    "./Base45": "./src/Base45.ts",
+    "./Base64": "./src/Base64.ts",
+    "./Csv": "./src/Csv.ts",
+    "./Hex": "./src/Hex.ts",
+    "./Json": "./src/Json.ts",
+    "./Toml": "./src/Toml.ts",
+    "./Utf8": "./src/Utf8.ts",
+    "./Xml": "./src/Xml.ts",
+    "./Yaml": "./src/Yaml.ts"
+  },
+  "scripts": {
+    "test": "node --test test/",
+    "typecheck": "tsc -p . && tsc -p tsconfig.browser.json"
+  },
+  "devDependencies": {
+    "modus.ts": "workspace:*",
+    "@types/node": "^26.6.12",
+    "typescript": "^7.0.2",
+    "valibot": "^1.6.0",
+    "zod": "^4.6.7"
+  },
+  "peerDependencies": {
+    "modus.ts": "workspace:^"
+  },
+  "files": [
+    "src",
+    "NOTICE"
+  ]
+}
