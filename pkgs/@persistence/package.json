@@ -1,0 +1,33 @@
+{
+  "name": "@modus.ts/persistence",
+  "version": "0.2.0",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts",
+    "./PersistenceError": "./src/PersistenceError.ts",
+    "./KeyValueStore": "./src/KeyValueStore/KeyValueStore.ts",
+    "./Key": "./src/Key/Key.ts",
+    "./CacheCodec": "./src/KeyValueStore/CacheCodec.ts",
+    "./CacheAside": "./src/KeyValueStore/CacheAside.ts",
+    "./TypedCache": "./src/KeyValueStore/TypedCache.ts",
+    "./BlobStorage": "./src/BlobStorage/BlobStorage.ts",
+    "./RateLimiter": "./src/RateLimit/RateLimiter.ts"
+  },
+  "scripts": {
+    "test": "node --test test/",
+    "typecheck": "tsc -p . && tsc -p tsconfig.browser.json"
+  },
+  "devDependencies": {
+    "modus.ts": "workspace:*",
+    "@types/node": "^26.6.12",
+    "typescript": "^7.0.2",
+    "valibot": "^1.6.0"
+  },
+  "peerDependencies": {
+    "modus.ts": "workspace:^"
+  },
+  "files": [
+    "src"
+  ]
+}
