@@ -1,6 +1,6 @@
 {
   "name": "@modus.ts/persistence",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "Store keyed values and blobs, cache loader results and enforce request quotas.",
   "repository": {
     "type": "git",
