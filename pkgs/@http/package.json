@@ -1,6 +1,6 @@
 {
   "name": "@modus.ts/http",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Typed fetch clients, body readers, URLs, cookies, media types and status errors for the native Fetch API.",
   "repository": {
     "type": "git",
@@ -29,16 +29,16 @@
     "typecheck": "tsc -p . && tsc -p tsconfig.browser.json"
   },
   "devDependencies": {
-    "modus.ts": "workspace:*",
+    "@modus.ts/persistence": "workspace:*",
     "@types/node": "^26.6.12",
+    "modus.ts": "workspace:*",
     "typescript": "^7.0.2",
     "valibot": "^1.6.0",
-    "zod": "^4.6.7",
-    "@modus.ts/persistence": "workspace:*"
+    "zod": "^4.6.7"
   },
   "peerDependencies": {
-    "modus.ts": "workspace:^",
-    "@modus.ts/persistence": "workspace:^"
+    "@modus.ts/persistence": "workspace:^",
+    "modus.ts": "workspace:^"
   },
   "files": [
     "src"
