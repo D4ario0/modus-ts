@@ -1,0 +1,34 @@
+---
+title: Ocsp
+---
+
+`Ocsp.request` builds a DER request for one certificate. Supply its actual issuer, not necessarily the root. The caller handles transport. For HTTP POST use `application/ocsp-request` and expect `application/ocsp-response`. Treat `cert.authorityInfoAccess?.ocsp` as untrusted input, not permission to fetch arbitrary URLs.
+
+```ts
+import { Ocsp, X509 } from "@modus.ts/pki";
+
+async function check(cert: X509.Certificate, issuer: X509.Certificate,
+  send: (body: Uint8Array) => Promise<Uint8Array>) {
+  const nonce = crypto.getRandomValues(new Uint8Array(16));
+  const request = Ocsp.request(cert, issuer, { nonce });
+  if (!request.ok) return request.error;
+  const response = Ocsp.parse(await send(request.value));
+  if (!response.ok) return response.error;
+  const verified = await Ocsp.verify(response.value, cert, issuer, { nonce });
+  return verified.ok ? verified.value.status : verified.error;
+}
+```
+
+The default CertID uses SHA-256. For responders requiring SHA-1 identifiers, pass `{ hash: "SHA-1" }`. This does not enable SHA-1 signatures. Nonces are optional. For a live request, generate 16 to 32 random bytes and require the same nonce during verification. Omit the nonce for cacheable responses.
+
+## What verification establishes
+
+`parse` accepts a DER OCSPResponse carrying a BasicOCSPResponse. Protocol errors return `ResponderError`, not an authenticated `unknown` status. Keep the parsed response and its underlying bytes unchanged.
+
+`verify` matches exactly one CertID by issuer name hash, issuer public key hash and serial number. It checks the responder ID, signature, `producedAt` and the status update interval. `now` and `maxAge` use seconds. Without `nextUpdate`, the default maximum age is 24 hours. `nextUpdate` is exclusive.
+
+The issuer can sign directly or authorize a responder with a directly issued certificate, OCSP signing extended usage and digital signature permission when KeyUsage is present. Supply extra candidates with `responders` if the response omits them. A responder certificate is not a trust anchor. Standalone verification assumes you already authenticated the certificate and issuer. It does not fetch or recursively check responder revocation.
+
+`provider`, `allowSha1`, `ecdsa` and `cache` work as in `X509.verify`. The signature of a response that carries a nonce is never cached.
+
+A successful result contains `good`, `revoked` or `unknown` in `status`. Only `good` establishes a positive status. A revoked entry includes `revokedAt` and may include `reason`. To check the whole path, pass parsed responses to `Chain.validate` in `revocation: { responses }`.

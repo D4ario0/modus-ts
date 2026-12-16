@@ -1,0 +1,61 @@
+---
+title: Cms
+---
+
+CMS SignedData (RFC 5652, the successor of PKCS#7) carries signatures over content, the signers' certificates and optional CRLs. `.p7s` files hold detached signatures, `.p7m` files hold the content too, and `.p7b` files are certificate bundles without signers. `Cms.parse` reads all three from DER, BER (including OpenSSL's streamed output) or a `CMS`/`PKCS7` PEM block.
+
+## Verify a signature
+
+```ts
+import { Chain, Cms, X509 } from "@modus.ts/pki";
+
+async function check(p7s: Uint8Array, file: Uint8Array, trustAnchors: X509.Certificate[]) {
+  const signed = Cms.parse(p7s);
+  if (!signed.ok) return signed;
+  const signers = await Cms.verify(signed.value, { content: file, cades: true });
+  if (!signers.ok) return signers;
+  for (const signer of signers.value) {
+    const chain = await Chain.validate(signer.certificate, { trustAnchors, intermediates: signed.value.certificates });
+    if (!chain.ok) return chain;
+  }
+  return signers;
+}
+```
+
+For each signer, `verify` finds the certificate named by issuer and serial number or subject key identifier, among the bundled certificates and `options.certificates`. It then checks:
+- the certificate's KeyUsage allows signing,
+- the `contentType` and `messageDigest` signed attributes match the content,
+- an ESS `signingCertificate` or `signingCertificateV2` attribute, when present, names that exact certificate,
+- the signature, over the signed attributes or over the content when there are none.
+
+Every signer must pass. `cades: true` also requires the ESS attribute, as CAdES-BES does. Pass detached content with `content`. Supplying content for an attached signature, or omitting it for a detached one, returns `InvalidArgument`. SHA-1 is rejected unless `allowSha1` is set.
+
+`verify` does not establish trust. Validate each `signer.certificate` with `Chain.validate`, and check ExtendedKeyUsage for your purpose. `signingTime` is the signer's claim; use an RFC 3161 timestamp when time must be proven.
+
+## Sign
+
+```ts
+import { Cms, X509 } from "@modus.ts/pki";
+
+const p7s = await Cms.sign(file, { key, certificate: X509.parse(certPem).getOrThrow() }, {
+  detached: true,
+  certificates: [intermediate],
+});
+```
+
+`Cms.sign` writes CAdES-BES signed attributes: `contentType`, `messageDigest`, `signingTime` (now by default; pass Unix seconds or `false`) and `signingCertificateV2` with the SHA-256 hash of the signer's certificate. Signers are identified by issuer and serial number, and their certificates are bundled with any extra `certificates`. Pass several signers as an array. Digest and signature defaults follow each key, as in `X509.create`: Ed25519 uses SHA-512 digests (RFC 8419), and `signature: { hash, pss }` changes RSA and ECDSA. The output is DER and is verified before it is returned. OpenSSL `cms -verify -cades` accepts it.
+
+## Certificate bundles
+
+```ts
+import { Cms, Pem } from "@modus.ts/pki";
+
+const p7b = Cms.bundle([leaf, intermediate]).flatMap(der => Pem.encode("PKCS7", der));
+const chain = Cms.parse(p7bText).map(bundle => bundle.certificates);
+```
+
+`bundle` writes certificates and optional DER CRLs with no signers, like `openssl crl2pkcs7`. DER sorts the certificate SET, so do not rely on order. Parsed `crls` are DER bytes for `Crl.parse`.
+
+## Limits
+
+Input is limited to 64 MiB and 16 signers. Attribute certificates and other certificate formats in a bundle are skipped. EnvelopedData (encryption), counter-signatures and timestamp tokens in unsigned attributes are not interpreted; `unsignedAttributes` keeps their DER.

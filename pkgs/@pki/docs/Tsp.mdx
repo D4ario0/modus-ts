@@ -1,0 +1,74 @@
+---
+title: Tsp
+---
+
+An RFC 3161 time-stamp token is CMS SignedData from a time-stamping authority (TSA) over a `TSTInfo`: a hash of your data, the time, a policy OID and a serial number. It proves the data existed at that time, as far as you trust the TSA. `Tsp` builds requests, reads and verifies responses and tokens, runs a small TSA, and adds tokens to CMS signatures (CAdES-T).
+
+## Request and verify a time-stamp
+
+```ts
+import { Chain, Tsp, X509 } from "@modus.ts/pki";
+
+async function timestamp(data: Uint8Array, tsaUrl: string, trustAnchors: X509.Certificate[]) {
+  const request = Tsp.request(data).getOrThrow();
+  const reply = await fetch(tsaUrl, {
+    method: "POST", body: request.der, headers: { "content-type": "application/timestamp-query" },
+  });
+  const response = Tsp.parseResponse(new Uint8Array(await reply.arrayBuffer())).getOrThrow();
+  const stamp = (await Tsp.verifyResponse(response, request)).getOrThrow();
+  const chain = await Chain.validate(stamp.certificate, {
+    trustAnchors, intermediates: response.token!.signed.certificates, now: stamp.time,
+  });
+  return chain.map(() => stamp);
+}
+```
+
+`request` hashes the data with SHA-256 (or `hash: "SHA-384" | "SHA-512"`), adds a random 64-bit nonce and asks for the TSA certificate. Pass `prehashed: true` to supply a digest, `nonce: false` for no nonce, `policy` to ask for a policy, or `certReq: false`.
+
+`verifyResponse` requires a granted status. A refusal returns `Rejected` with the TSA's status text and failure names, also available on `response.failInfo`. It then checks:
+- the imprint hash, nonce and requested policy match the request,
+- the TSA certificate is included exactly when it was requested,
+- everything `verify` checks.
+
+`verify(token, { data } | { digest })` checks the imprint and the CMS signature with its ESS signing certificate attribute. It also requires the TSA certificate to have a critical ExtendedKeyUsage of timeStamping only and to be valid at the stated time. Pass `certificates` when the token does not include them.
+
+A verified `Timestamp` has `time` (Unix seconds, including any fraction the TSA wrote), `accuracy` in seconds, `serialNumber`, `policy`, the TSA `certificate` and the full `info`. Validate the certificate with `Chain.validate`, as in the example.
+
+## Long-term signatures (CAdES-T)
+
+A signature time-stamp covers a signer's signature value. It proves the signature existed before the time, so the signer's certificate can be checked at that time even after it expires.
+
+```ts
+import { Chain, Cms, Tsp } from "@modus.ts/pki";
+
+// Signing side: sign, time-stamp the signature, attach the token.
+const p7s = (await Cms.sign(file, { key, certificate }, { detached: true })).getOrThrow();
+const request = Tsp.request(Cms.parse(p7s).getOrThrow().signers[0].signature).getOrThrow();
+// ...send request.der to the TSA and parse the response...
+const cadesT = Tsp.attach(p7s, response.token!.bytes).getOrThrow();
+
+// Verifying side.
+const signed = Cms.parse(cadesT).getOrThrow();
+const [signer] = (await Cms.verify(signed, { content: file, cades: true })).getOrThrow();
+const [token] = Tsp.signatureTimestamps(signer.info).getOrThrow();
+const stamp = (await Tsp.verify(token, { data: signer.info.signature })).getOrThrow();
+await Chain.validate(signer.certificate, { trustAnchors, intermediates: signed.certificates, now: stamp.time });
+```
+
+`attach` copies the signed parts unchanged and appends the token to the signer's unsigned attributes. It needs DER input, which `Cms.sign` produces. Revocation evidence for archival (CAdES-LT and later) is not collected for you: pass CRLs or OCSP responses to `Chain.validate` yourself.
+
+## Run a small TSA
+
+```ts
+import { Tsp } from "@modus.ts/pki";
+
+const answer = await Tsp.respond(requestDer, { key, certificate: tsaCertificate, policy: "1.2.3.4.1", certificates: [intermediate] });
+```
+
+`respond` answers one DER request with a granted DER response, signed through `Cms.sign`. It includes certificates only when the request asks for them, and copies the nonce. You supply the clock (`time`, default now), serial numbers (`serialNumber`, default 64 random bits) and an optional whole-second `accuracy`. It refuses an unaccepted policy with `Policy`, unsupported requests with `Unsupported`, and certificates without a critical timeStamping ExtendedKeyUsage or outside their validity with `TsaCertificate`. Answering refusals with a rejection response is left to the caller.
+
+`X509.create` writes ExtendedKeyUsage as non-critical. For a TSA certificate, pass it in `extra`, for example `{ oid: "2.5.29.37", critical: true, value: Der.encode(Asn1.sequence(Asn1.oid(X509.Purpose.timeStamping))).getOrThrow() }`.
+
+## Limits
+
+Responses are limited to 16 MiB. Request extensions are refused. TSTInfo extensions are skipped. SHA-1 imprints are accepted only with `allowSha1`.

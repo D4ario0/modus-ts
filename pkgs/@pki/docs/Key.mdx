@@ -1,0 +1,65 @@
+---
+title: Key
+---
+
+## Generate a key
+
+```ts
+import { Key } from "@modus.ts/pki";
+
+const ec = await Key.generate({ type: "EC", curve: "P-256" });
+const rsa = await Key.generate({ type: "RSA", bits: 3072 });
+```
+
+`Key.generate` returns an `AsyncResult<PrivateKey, CryptoError>`. EC, Ed25519 and X25519 keys come from `@modus.ts/crypto/Sync` with secure randomness. RSA keys (2048, 3072 by default, or 4096 bits, exponent 65537) come from Web Crypto; pass `provider` to supply one. For an RSA-PSS key, generate RSA and set `publicKey.type` to `"RSA-PSS"`.
+
+## Match a private key to a certificate
+
+```ts
+import { Key, X509 } from "@modus.ts/pki";
+
+function matchesCertificate(pem: string, password: string, certificate: string) {
+  return X509.parse(certificate).flatMap(cert =>
+    Key.readPrivate(pem, { password }).map(key => {
+      const matches = cert.publicKey !== undefined && Key.matches(key.publicKey, cert.publicKey);
+      key.secret.fill(0);
+      return matches;
+    }),
+  );
+}
+```
+
+`Key.matches` compares public values, not containers. RSA and RSA-PSS keys with the same modulus and exponent match even if their signature restrictions differ. A match says nothing about certificate trust.
+
+## Read DER bytes or PEM text
+
+`Key.readPublic(input)` accepts SubjectPublicKeyInfo (SPKI) or PKCS#1 RSA public keys. `Key.readPrivate(input, { password })` accepts PKCS#8, encrypted PKCS#8, PKCS#1 RSA and SEC1 EC private keys. Omit the options for plaintext. A missing password returns `InvalidArgument`; a cipher failure returns `DecryptionFailed`.
+
+A private key contains `publicKey` and `secret`. Narrow on `publicKey.type`:
+
+| Type | Public fields | Secret bytes |
+|---|---|---|
+| `RSA`, `RSA-PSS` | `modulus`, `exponent`, optional `parameters` for PSS | DER RSAPrivateKey |
+| `EC` | `curve` (P-256, P-384 or P-521), uncompressed `point` | Padded scalar |
+| `Ed25519`, `X25519` | `key` | 32-byte seed |
+
+The reader checks EC points, expands compressed points and checks any embedded public key against the private key.
+
+## Export keys
+
+`Key.toSpki(publicKey)` and `Key.toPkcs8(privateKey)` return DER bytes in a `Result`. PKCS#8 output is plaintext. To protect it with a password, use `Key.encryptPkcs8` instead:
+
+```ts
+import { Key, Pem } from "@modus.ts/pki";
+
+function exportEncrypted(key: Key.PrivateKey, password: string) {
+  return Key.encryptPkcs8(key, password)
+    .flatMap(der => Pem.encode("ENCRYPTED PRIVATE KEY", der));
+}
+```
+
+Encryption uses PBES2 with PBKDF2-HMAC-SHA256, a random salt and AES-256-CBC with a random IV. Derivation runs synchronously. The optional third argument `{ iterations }` accepts 1,000 to 2,000,000 iterations and defaults to 600,000. Clear secret bytes and plaintext exports after use.
+
+## Asynchronous password derivation
+
+`Key.readPrivateAsync(input, { password, provider })` and `Key.encryptPkcs8Async(key, password, { iterations, provider })` run PBKDF2 on Web Crypto. They read and write the same formats as the synchronous functions, with the same iteration limits. At 600,000 iterations, local workerd took about 0.1 s instead of 0.8 s. Web Crypto work still counts toward a Worker's CPU time. The PKCS#12 SHA-1 schemes have no Web Crypto equivalent and stay in TypeScript.

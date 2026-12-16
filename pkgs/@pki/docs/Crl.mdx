@@ -1,0 +1,29 @@
+---
+title: Crl
+---
+
+A certificate revocation list (CRL) lists revoked serial numbers for a particular issuer and scope. `Crl.parse` accepts DER bytes or one `X509 CRL` PEM block. Parsing does not authenticate the list.
+
+```ts
+import { Crl, X509 } from "@modus.ts/pki";
+
+async function inspect(bytes: Uint8Array, cert: X509.Certificate, issuer: X509.Certificate) {
+  const parsed = Crl.parse(bytes);
+  if (!parsed.ok) return parsed.error;
+  const list = parsed.value;
+  const verified = await Crl.verify(list, issuer);
+  if (!verified.ok) return verified.error;
+  if (!verified.value || !Crl.appliesTo(list, cert)) return "unusable";
+  return Crl.lookup(list, cert.serialNumber) ?? "not listed";
+}
+```
+
+Use an independently authenticated issuer. `verify` checks its name, `cRLSign` when KeyUsage is present, freshness and signature. A signature mismatch can return `Ok(false)`. `appliesTo` checks the certificate issuer, certificate type and distribution point, not the signature. `lookup` alone only reads the decimal serial number. An entry contains `revokedAt` in Unix seconds and an optional numeric `reason`.
+
+For a path, prefer `Chain.validate(leaf, { trustAnchors, intermediates, revocation: { crls } })`. It also handles rollover keys and directly certified self-issued CRL signing keys with independent status evidence.
+
+## Scope and freshness
+
+- Direct lists can cover all certificates, only CAs or only end entities. Named issuing distribution points support URI and directory names, including relative RDNs. Delta, indirect, attribute-only and reason-partitioned lists are unsupported. Do not treat unsupported evidence as an empty list.
+- `thisUpdate` is inclusive and `nextUpdate` exclusive. Without `nextUpdate`, the default maximum age is 86,400 seconds. Pass `{ now, maxAge }` in seconds to verify at a specific time or set an age limit. An explicit expiry still takes precedence.
+- `provider`, `allowSha1`, `ecdsa` and `cache` work as in `X509.verify`. Keep parsed objects and their underlying bytes unchanged.

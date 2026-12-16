@@ -1,0 +1,81 @@
+---
+title: Chain
+---
+
+`X509.verify` checks one signature. `Chain.validate` finds a path to a CA you trust and validates each link. It never downloads certificates or reads the operating system trust store.
+
+```ts
+import { Chain, X509 } from "@modus.ts/pki";
+
+async function check(leaf: X509.Certificate, peerChain: X509.Certificate[], root: X509.Certificate) {
+  const result = await Chain.validate(leaf, {
+    trustAnchors: [root],
+    intermediates: peerChain,
+  });
+  if (!result.ok) return { reason: result.error.reason, depth: result.error.depth };
+  return result.value.map(cert => cert.subject);
+}
+```
+
+Use unmodified certificates from `X509.parse`. Load `trustAnchors` from your own configuration. Never trust a root just because the peer sent it. The returned path starts with the target and ends with the selected anchor. An unordered `intermediates` list supplies candidates, not trust.
+
+## What gets checked
+
+- Issuer and subject distinguished names must match. The search tries anchors first, then intermediates, and tries other paths if a candidate fails.
+- Every non-anchor certificate needs a valid signature and must be in date at `now` (Unix seconds, inclusive, defaults to the current time). `provider` and `allowSha1` work as in `X509.verify`. Leave SHA-1 disabled for new work.
+- Intermediates need `CA:true` and, if KeyUsage is present, `keyCertSign`. Path length counts non-self-issued intermediate CAs, not the target.
+- The anchor supplies a trusted issuer name and public key. Its dates and self-signature are not checked. Explicit CA, KeyUsage, path length and name restrictions still apply.
+- Each CA's NameConstraints apply to the target and all non-self-issued intermediates below it. DNS, IP, email, URI host and directory subtrees are supported. Exclusions override permissions. Unsupported constraint forms fail closed.
+- Unknown critical extensions and critical certificate policies, QC statements or CRL distribution points fail validation.
+
+A valid path does not authenticate a hostname or check intended use, or certificate policies. Check the target identity and applicable KeyUsage and extended key usage restrictions separately.
+
+## Require revocation evidence
+
+```ts
+import { Chain, Crl, Ocsp, X509 } from "@modus.ts/pki";
+
+function validate(leaf: X509.Certificate, issuer: X509.Certificate, root: X509.Certificate,
+  leafStatus: Ocsp.Response, issuerList: Crl.List) {
+  return Chain.validate(leaf, {
+    intermediates: [issuer],
+    trustAnchors: [root],
+    revocation: { responses: [leafStatus], crls: [issuerList] },
+  });
+}
+```
+
+Here the issuer signs the leaf's OCSP response and the root signs the CRL covering the issuer. Supply parsed evidence, not status booleans. Fetch it yourself using trusted endpoints, timeouts and size limits. The validator never contacts a URL from a certificate.
+
+| Option | Missing, unknown, stale or unverifiable evidence | Fresh authenticated revocation |
+|---|---|---|
+| Omit `revocation` | Not checked | Not checked |
+| `revocation: { crls, responses }` | `RevocationUnknown` unless other evidence establishes good status | `Revoked` |
+| `revocation: { mode: "soft-fail", crls, responses }` | Accepted | `Revoked` |
+
+The default mode when `revocation` is present is `"hard-fail"`. Check every non-anchor on the selected path. A verified revocation outweighs conflicting good evidence. Prefer hard fail when an attacker could suppress responses. Set `maxAge` in seconds to shorten the freshness window. `nonce` requires the same echo on all OCSP responses; omit it for cached evidence.
+
+## Failures
+
+`Chain.ValidationError` gives a `reason` and a zero-based `depth` from the target on a failed path. `Untrusted` means no path reached an anchor. `Signature` covers both a mismatch and a verification error; inspect `cause` for the latter. `SearchLimit` bounds work to 16 certificates per path, 256 candidate visits and a shared budget of 100,000 name constraint comparisons. Supply only relevant intermediates.
+
+## Reuse across requests
+
+On Workers, build long-lived state once per isolate, outside the request handler:
+
+```ts
+import { Chain, X509 } from "@modus.ts/pki";
+
+const store = Chain.trustStore(roots);               // anchors indexed by subject once
+const cache = X509.signatureCache({ maxEntries: 4096 });
+
+export default {
+  async fetch(request: Request) {
+    const leaf = X509.parse(await request.text()).getOrThrow();
+    const path = await Chain.validate(leaf, { trustAnchors: store, intermediates: [], cache, ecdsa: "web" });
+    return new Response(path.ok ? "ok" : path.error.reason);
+  },
+};
+```
+
+A `TrustStore` copies and freezes its anchors. Build a new one when they change. Intermediates stay local to each call. `cache` remembers only valid signatures, keyed by a hash of the signed bytes, signature, algorithm and signer key. It drops the least recently used entry when full. Validity dates, KeyUsage, name constraints, CRL and OCSP freshness and nonces are checked on every call. OCSP responses with a nonce are never cached. `ecdsa: "web"` verifies ECDSA through Web Crypto, which is native. See the README for measured effects.
