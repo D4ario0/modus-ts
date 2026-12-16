@@ -11,7 +11,7 @@ export function* filterMap<T, U, E>(
   let i = 0;
   for (const item of v) {
     const result = guard(operation, () => f(item, i++));
-    if (result.isOk()) yield result.getOrThrow();
+    if (result.ok) yield result.value;
   }
 }
 

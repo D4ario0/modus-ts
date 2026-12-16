@@ -1,3 +1,4 @@
+import { assertError } from "modus.ts/testing";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Hash, Legacy } from "@modus.ts/crypto/Sync";
@@ -11,7 +12,7 @@ test("PKCS#12 derivation matches SHA-1 vectors and distinguishes null and empty 
   const iv = Pkcs12.deriveKey(Legacy.Hash.sha1, "smeg", { ...options, purpose: "iv", length: 8 });
   assert.equal(iv.getOrThrow().toHex(), "79993dfe048d3b76");
   assert.notDeepEqual(derive(null), derive(""));
-  assert.ok(Pkcs12.deriveKey(Legacy.Hash.sha1, "", { ...options, iterations: 0 }).isError());
+  assertError(Pkcs12.deriveKey(Legacy.Hash.sha1, "", { ...options, iterations: 0 }));
   assert.equal(salt.toString("hex"), "0a58cf64530d823f");
 });
 

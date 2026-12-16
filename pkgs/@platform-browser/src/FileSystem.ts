@@ -11,7 +11,7 @@
  * import { FileSystem } from "@modus.ts/browser";
  *
  * const text = await FileSystem.readTextFile(input.files![0]);
- * if (text.isOk()) console.log(text.value);
+ * if (text.ok) console.log(text.value);
  * ```
  * @module
  */

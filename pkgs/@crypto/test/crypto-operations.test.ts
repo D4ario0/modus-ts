@@ -1,3 +1,4 @@
+import { assertError } from "modus.ts/testing";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { pbkdf2Sync, createCipheriv } from "node:crypto";
@@ -8,7 +9,7 @@ import * as WebCrypto from "@modus.ts/crypto/WebCrypto";
 import type { Reason } from "@modus.ts/crypto/CryptoError";
 
 function failure<T>(result: Result<T, CryptoError>, reason: Reason) {
-  assert.ok(result.isError());
+  assertError(result);
   assert.ok(isCryptoError(result.error));
   assert.equal(result.error.reason._tag, reason);
 }

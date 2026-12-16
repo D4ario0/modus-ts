@@ -1,3 +1,4 @@
+import { assertError, unwrapError } from "modus.ts/testing";
 import assert from "node:assert/strict";
 import { test } from "vite-plus/test";
 import { Arr, Num, Result, isPanic } from "modus.ts";
@@ -60,7 +61,7 @@ test("sorting and single-pass selection use stable precedence", () => {
 
 test("batching, splitting and pairing retain boundaries", () => {
   assert.deepEqual(Arr.chunk([1, 2, 3], 2).getOrThrow(), [[1, 2], [3]]);
-  assert.ok(Arr.chunk([], 0).isError());
+  assertError(Arr.chunk([], 0));
   assert.deepEqual(Arr.splitWhen([1, 2], x => x === 2), [[1], [2]]);
   assert.deepEqual(Arr.splitWhen([1], () => false), [[1], []]);
   assert.deepEqual(Arr.zip([1, 2], ["a"]), [[1, "a"]]);
@@ -94,7 +95,7 @@ test("traverse preserves order and stops at the first error", () => {
     return Num.parseInteger(text);
   });
   assert.deepEqual(seen, [0, 1]);
-  assert.ok(result.isError() && result.error.input === "invalid");
+  assert.equal(unwrapError(result).input, "invalid");
   assert.throws(() => Arr.traverse([1], fail), isPanic);
 });
 

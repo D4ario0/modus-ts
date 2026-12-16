@@ -1,3 +1,4 @@
+import { assertError, unwrapError } from "modus.ts/testing";
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import * as z from "zod";
@@ -42,13 +43,14 @@ describe("Xml.decode", () => {
 
   test("validation errors come from the schema, with paths", () => {
     const r = Xml.decode(Invoice, DOC.replace("10.50", "abc"));
-    assert.equal(r.isError() && r.error._tag, "SchemaError");
-    assert.match(String((r as any).error.message), /total/);
+    assertError(r);
+    assert.equal(r.error._tag, "SchemaError");
+    assert.match(r.error.message, /total/);
   });
 
   test("malformed XML is a ParseError, including in skipped parts", () => {
     const r = Xml.decode(Invoice, "<inv><junk><b></junk></inv>");
-    assert.equal(r.isError() && r.error._tag, "Xml.ParseError");
+    assert.equal(unwrapError(r)._tag, "Xml.ParseError");
   });
 
   test("Valibot works through the shape option", () => {
@@ -56,7 +58,7 @@ describe("Xml.decode", () => {
     const shape = { type: "object", properties: { n: { type: "number" }, tags: { type: "array", items: { type: "string" } } }, required: ["n", "tags"] };
     assert.deepEqual(Xml.decode(S, "<r><n>3</n><tags>a</tags><tags>b</tags></r>", { json: shape }).getOrThrow(), { n: 3, tags: ["a", "b"] });
     const bad = Xml.decode(S, "<r><n>0</n></r>", { json: shape });
-    assert.equal(bad.isError() && bad.error._tag, "SchemaError");
+    assert.equal(unwrapError(bad)._tag, "SchemaError");
   });
 
   test("a schema with no JSON Schema is decoded generically and still validated", () => {
@@ -69,13 +71,13 @@ describe("Xml.decode", () => {
     assert.deepEqual(Xml.decode(S, xml, { arrays: ["tag"] }).getOrThrow(), { "@id": 7, tag: ["a", "b"], note: "x" });
     // a single <tag> is only an array when named in `arrays`
     const one = '<r id="7"><tag>a</tag><note>x</note></r>';
-    assert.equal(Xml.decode(S, one).isError(), true);
+    assertError(Xml.decode(S, one));
     assert.deepEqual(Xml.decode(S, one, { arrays: ["tag"] }).getOrThrow().tag, ["a"]);
   });
 
   test("a choice between shapes stays a ShapeError that points at toValue", () => {
     const r = Xml.decode(z.object({ a: z.union([z.string(), z.object({ b: z.string() })]) }), "<r><a>x</a></r>");
-    assert.equal(r.isError() && r.error._tag, "Xml.ShapeError");
+    assert.equal(unwrapError(r)._tag, "Xml.ShapeError");
   });
 
   test("matches by local name; namespaces are not resolved", () => {
@@ -110,7 +112,7 @@ describe("Xml.shape", () => {
 
   test("a choice between shapes is a ShapeError", () => {
     const r = Xml.shape(z.object({ a: z.union([z.string(), z.object({ b: z.string() })]) }));
-    assert.equal(r.isError() && r.error._tag, "Xml.ShapeError");
+    assert.equal(unwrapError(r)._tag, "Xml.ShapeError");
   });
 });
 
@@ -144,6 +146,6 @@ describe("Xml.toValue", () => {
     }
     for (const n of [1, 3, 100]) assert.deepEqual((await Xml.toValueAsync(chunks(n))).getOrThrow(), Xml.toValue(xml).getOrThrow());
     const bad = Xml.toValue("<a><b></a>");
-    assert.equal(bad.isError() && bad.error._tag, "Xml.ParseError");
+    assert.equal(unwrapError(bad)._tag, "Xml.ParseError");
   });
 });

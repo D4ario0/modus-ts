@@ -1,3 +1,4 @@
+import { assertError } from "modus.ts/testing";
 import { expect, test } from "vite-plus/test";
 import { Cron, Equal, Hash, Temporal } from "modus.ts";
 import * as direct from "modus.ts/Cron";
@@ -59,7 +60,7 @@ test("rejects malformed, empty and impossible schedules", () => {
   ]) {
     expect(Cron.isCronParseError(Cron.parse(s).errorOrNull())).toBe(true);
   }
-  expect(Cron.parse("* * * * *", { timeZone: "No/Such" }).isError()).toBe(true);
+  assertError(Cron.parse("* * * * *", { timeZone: "No/Such" }));
 });
 
 test("skips spring gaps and resolves both directions of a fall overlap", () => {

@@ -36,7 +36,7 @@ test("every self-signed Node root verifies", async () => {
     const cert = X509.parse(pem).getOrThrow();
     if (!Buffer.from(cert.issuerDer).equals(Buffer.from(cert.subjectDer))) continue;
     const result = await X509.verify(cert, cert, { allowSha1: true });
-    if (result.isError() && result.error.reason._tag === "UnsupportedAlgorithm") continue;
+    if (!result.ok && result.error.reason._tag === "UnsupportedAlgorithm") continue;
     assert.equal(result.getOrThrow(), new X509Certificate(pem).verify(new X509Certificate(pem).publicKey), cert.subject);
     verified++;
   }

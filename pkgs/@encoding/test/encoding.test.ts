@@ -1,3 +1,4 @@
+import { assertError, unwrap, unwrapError } from "modus.ts/testing";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Toml } from "@modus.ts/encoding";
@@ -17,8 +18,7 @@ id = 1
 [[items]]
 id = 2
 `);
-  assert.ok(r.isOk());
-  const t = r.getOrThrow() as any;
+  const t = unwrap(r) as any;
   assert.equal(t.port, 8080);
   assert.ok(t.d instanceof Date);
   assert.equal(t.local, "07:32:00");
@@ -29,11 +29,12 @@ id = 2
 
 test("toml errors carry position", () => {
   const r = Toml.parse("a = 1\nb = ");
-  assert.ok(r.isError() && r.error._tag === "Toml.ParseError");
-  if (r.isError()) assert.match(r.error.message, /line 2/);
-  assert.ok(Toml.parse("a = 1\na = 2").isError());
-  assert.ok(Toml.parse("[t]\n[t]").isError());
-  assert.ok(Toml.parse("n = 9007199254740993").isError());
+  assertError(r);
+  assert.equal(r.error._tag, "Toml.ParseError");
+  assert.match(r.error.message, /line 2/);
+  assertError(Toml.parse("a = 1\na = 2"));
+  assertError(Toml.parse("[t]\n[t]"));
+  assertError(Toml.parse("n = 9007199254740993"));
 });
 
 import * as Yaml from "@modus.ts/encoding/Yaml";
@@ -41,10 +42,10 @@ import * as Yaml from "@modus.ts/encoding/Yaml";
 test("yaml", () => {
   assert.deepEqual(Yaml.parse("a: 1\nb: [x, y]").getOrThrow(), { a: 1, b: ["x", "y"] });
   const bad = Yaml.parse("a: [1,");
-  assert.ok(bad.isError() && bad.error._tag === "Yaml.ParseError");
-  assert.ok(Yaml.parse("a: 1\n---\nb: 2").isError());
+  assert.equal(unwrapError(bad)._tag, "Yaml.ParseError");
+  assertError(Yaml.parse("a: 1\n---\nb: 2"));
   assert.deepEqual(Yaml.parseAll("a: 1\n---\nb: 2").getOrThrow(), [{ a: 1 }, { b: 2 }]);
-  assert.ok(Yaml.parseAll("a: [1,").isError());
+  assertError(Yaml.parseAll("a: [1,"));
   assert.equal(Yaml.stringify({ a: [1, 2] }).getOrThrow(), "a:\n  - 1\n  - 2\n");
   assert.equal(Yaml.parse("").getOrThrow(), null);
 });
@@ -59,14 +60,16 @@ test("Yaml.decode validates parsed YAML with any Standard Schema", async () => {
   assert.deepEqual(Yaml.decode(V, "port: 1").getOrThrow(), { port: 1 });
 
   const wrong = Yaml.decode(Z, "port: high\nhosts: []");
-  assert.ok(wrong.isError() && wrong.error._tag === "SchemaError" && /port/.test(wrong.error.message));
+  assertError(wrong);
+  assert.equal(wrong.error._tag, "SchemaError");
+  assert.match(wrong.error.message, /port/);
   const broken = Yaml.decode(Z, "port: [");
-  assert.ok(broken.isError() && broken.error._tag === "Yaml.ParseError");
+  assert.equal(unwrapError(broken)._tag, "Yaml.ParseError");
 
   assert.deepEqual((await Yaml.decodeAsync(Z, "port: 2\nhosts: []")).getOrThrow(), { port: 2, hosts: [] });
   assert.deepEqual(Yaml.decodeAll(vYaml.object({ n: vYaml.number() }), "n: 1\n---\nn: 2").getOrThrow(), [{ n: 1 }, { n: 2 }]);
   const second = Yaml.decodeAll(vYaml.object({ n: vYaml.number() }), "n: 1\n---\nn: x");
-  assert.ok(second.isError() && second.error._tag === "SchemaError");
+  assert.equal(unwrapError(second)._tag, "SchemaError");
 });
 
 import * as JsonDecode from "modus.ts/Json";
@@ -81,20 +84,22 @@ test("Json.decode and Toml.decode validate with any Standard Schema", async () =
   assert.deepEqual((await TomlDecode.decodeAsync(Z, "port = 2")).getOrThrow(), { port: 2 });
 
   const badJson = JsonDecode.decode(Z, "{");
-  assert.ok(badJson.isError() && badJson.error._tag === "Json.JsonError");
+  assert.equal(unwrapError(badJson)._tag, "Json.JsonError");
   const badToml = TomlDecode.decode(Z, "port =");
-  assert.ok(badToml.isError() && badToml.error._tag === "Toml.ParseError");
+  assert.equal(unwrapError(badToml)._tag, "Toml.ParseError");
   const rejected = JsonDecode.decode(Z, '{"port":"x"}');
-  assert.ok(rejected.isError() && rejected.error._tag === "SchemaError" && /port/.test(rejected.error.message));
+  assertError(rejected);
+  assert.equal(rejected.error._tag, "SchemaError");
+  assert.match(rejected.error.message, /port/);
   const rejectedToml = TomlDecode.decode(V, 'port = "x"');
-  assert.ok(rejectedToml.isError() && rejectedToml.error._tag === "SchemaError");
+  assert.equal(unwrapError(rejectedToml)._tag, "SchemaError");
 });
 
 test("YAML streams round-trip and unsupported values return tagged errors", () => {
   const docs = [{ version: "1" }, ["true", false]];
   assert.deepEqual(Yaml.parseAll(Yaml.stringifyAll(docs).getOrThrow()).getOrThrow(), docs);
   const bad = Yaml.stringify({ id: 1n });
-  assert.ok(bad.isError() && bad.error._tag === "Yaml.StringifyError");
-  assert.ok(Yaml.parse("port: !custom 8080").isError());
+  assert.equal(unwrapError(bad)._tag, "Yaml.StringifyError");
+  assertError(Yaml.parse("port: !custom 8080"));
   assert.deepEqual(Yaml.parse("port: !!str 8080").getOrThrow(), { port: "8080" });
 });

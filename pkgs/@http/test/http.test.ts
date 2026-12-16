@@ -1,3 +1,4 @@
+import { assertOk, assertError, unwrapError } from "modus.ts/testing";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as z from "zod";
@@ -11,7 +12,7 @@ test("public exports, relative references and origins", () => {
   assert.equal(http.Url, Url);
   assert.equal(urlModule.UrlParams, Url.UrlParams);
   assert.equal("UrlParams" in http, false);
-  assert.equal(Url.parse("/abc").isError(), true);
+  assertError(Url.parse("/abc"));
   const url = Url.parse("../abc", "https://example.org/a/b").getOrThrow();
   assert.equal(url.href, "https://example.org/abc");
   assert.ok(Url.isSameOrigin(url, new URL("https://example.org:443")));
@@ -75,17 +76,17 @@ test("fetch preserves non-success responses and checkStatus leaves them readable
   });
   assert.equal(r.getOrThrow(), res);
   const checked = HttpClient.checkStatus(res);
-  assert.ok(checked.isError());
+  assertError(checked);
   assert.equal(await checked.error.response.text(), "missing");
-  assert.ok(HttpClient.checkStatus(new Response()).isOk());
+  assertOk(HttpClient.checkStatus(new Response()));
 });
 
 test("network failures, caller cancellation and timeout are distinct", async () => {
   const failed = await HttpClient.fetch("/", { fetch: async () => { throw new TypeError(); } });
-  assert.ok(failed.isError() && failed.error instanceof HttpClient.FetchError);
+  assert.ok(unwrapError(failed) instanceof HttpClient.FetchError);
   const request = new Request("data:,ok", { signal: AbortSignal.abort() });
   const aborted = await HttpClient.fetch(request, { timeoutMs: 1000 });
-  assert.ok(aborted.isError() && aborted.error instanceof HttpClient.AbortError);
+  assert.ok(unwrapError(aborted) instanceof HttpClient.AbortError);
   const timeout = await HttpClient.fetch("/", {
     timeoutMs: 1,
     fetch: (_, init) => new Promise((resolve, reject) => {
@@ -96,7 +97,7 @@ test("network failures, caller cancellation and timeout are distinct", async () 
       });
     }),
   });
-  assert.ok(timeout.isError() && timeout.error instanceof HttpClient.TimeoutError);
+  assert.ok(unwrapError(timeout) instanceof HttpClient.TimeoutError);
 });
 
 test("JSON decoding composes in Result.gen and separates read, syntax and validation", async () => {
@@ -108,11 +109,11 @@ test("JSON decoding composes in Result.gen and separates read, syntax and valida
   });
   assert.equal(result.getOrThrow(), 5);
   const used = await HttpBody.json(response);
-  assert.ok(used.isError() && used.error instanceof HttpBody.ReadError);
+  assert.ok(unwrapError(used) instanceof HttpBody.ReadError);
   const bad = await HttpBody.decode(schema, new Response("?!"));
-  assert.ok(bad.isError() && bad.error._tag === "Json.JsonError");
+  assert.equal(unwrapError(bad)._tag, "Json.JsonError");
   const invalid = await HttpBody.decode(schema, new Response("42"));
-  assert.ok(invalid.isError() && invalid.error._tag === "SchemaError");
+  assert.equal(unwrapError(invalid)._tag, "SchemaError");
   const request = new Request("https://example.org", { method: "POST", body: "a" });
   assert.deepEqual((await HttpBody.bytes(request)).getOrThrow(), new Uint8Array([97]));
 });
@@ -132,7 +133,7 @@ test("streams cancel on early exit and report one terminal read failure", async 
   const broken = new Response(new ReadableStream({ start(c) { c.error(new Error()); } }));
   const chunks = await Array.fromAsync(HttpBody.stream(broken));
   assert.equal(chunks.length, 1);
-  assert.ok(chunks[0].isError());
+  assertError(chunks[0]);
   assert.deepEqual(await Array.fromAsync(HttpBody.stream(new Response())), []);
 });
 
@@ -158,14 +159,15 @@ test("JSON client distinguishes status, syntax, validation and transport failure
     output: v.number(),
     fetch: async () => new Response("missing", { status: 404 }),
   });
-  assert.ok(rejected.isError() && rejected.error instanceof HttpStatus.NotFoundError);
+  assertError(rejected);
+  assert.ok(rejected.error instanceof HttpStatus.NotFoundError);
   assert.equal(await rejected.error.response.text(), "missing");
   const empty = await HttpClient.fetch("/", { fetch: async () => new Response(null, { status: 204 }) });
-  assert.ok(empty.isError() && empty.error._tag === "Json.JsonError");
+  assert.equal(unwrapError(empty)._tag, "Json.JsonError");
   const invalid = await HttpClient.fetch("data:application/json,42", { output: v.string() });
-  assert.ok(invalid.isError() && invalid.error._tag === "SchemaError");
+  assert.equal(unwrapError(invalid)._tag, "SchemaError");
   const aborted = await HttpClient.fetch("data:,42", { signal: AbortSignal.abort() });
-  assert.ok(aborted.isError() && aborted.error instanceof HttpClient.AbortError);
+  assert.ok(unwrapError(aborted) instanceof HttpClient.AbortError);
 });
 
 test("request encoding and response validation work independently", async () => {
@@ -217,7 +219,7 @@ test("serialization errors prevent dispatch", async () => {
     method: "POST", body: { id: 1n },
     fetch: async () => { called = true; return new Response(); },
   });
-  assert.ok(failed.isError() && failed.error._tag === "Json.JsonError");
+  assert.equal(unwrapError(failed)._tag, "Json.JsonError");
   assert.equal(called, false);
 });
 
@@ -264,8 +266,8 @@ test("one client shares defaults and infers each named route independently", asy
   assert.equal(response.status, 200);
   assert.equal(calls[1].url, calls[2].url);
   const invalid = await api.createUser({ body: { id: "" } });
-  assert.ok(invalid.isError() && invalid.error._tag === "SchemaError");
-  assert.ok((await api.getUser({ params: { id: ".." } })).isError());
+  assert.equal(unwrapError(invalid)._tag, "SchemaError");
+  assertError(await api.getUser({ params: { id: ".." } }));
   assert.equal(calls.length, 3);
 });
 

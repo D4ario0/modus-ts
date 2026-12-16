@@ -31,7 +31,7 @@
  *   return text;
  * });
  *
- * if (output.isOk()) console.log(output.value); // 'name,id\r\n"Lee, Jo",001'
+ * if (output.ok) console.log(output.value); // 'name,id\r\n"Lee, Jo",001'
  * ```
  * @module
  */
@@ -88,7 +88,7 @@ export interface EncodeOptions {
  * @example
  * ```ts
  * const failed = Csv.parse("a,b\n\"unterminated");
- * if (failed.isError() && Csv.isCsvError(failed.error)) console.log(failed.error.line);
+ * if (!failed.ok && Csv.isCsvError(failed.error)) console.log(failed.error.line);
  * ```
  * @category guards
  */
@@ -230,7 +230,7 @@ async function* records(
   try {
     const feed = parser(options, stripBom);
     for await (const chunk of chunks) {
-      if (typeof chunk !== "string" && chunk.isError()) return yield Result.error(chunk.error);
+      if (typeof chunk !== "string" && !chunk.ok) return yield Result.error(chunk.error);
       for (const item of feed(typeof chunk === "string" ? chunk : chunk.value)) yield Result.ok(item);
     }
     for (const item of feed()) yield Result.ok(item);

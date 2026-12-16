@@ -186,7 +186,7 @@ export const stringify = (
  * ```ts
  * const headers = new Headers();
  * const cookie = Cookies.serialize("theme", "dark", { path: "/", maxAge: 3600 });
- * if (cookie.isOk()) headers.append("Set-Cookie", cookie.value);
+ * if (cookie.ok) headers.append("Set-Cookie", cookie.value);
  * // theme=dark; Max-Age=3600; Path=/
  * ```
  * @category serialization

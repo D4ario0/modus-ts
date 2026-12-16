@@ -114,7 +114,7 @@ export async function* filterMap<T, U, E>(
   let i = 0;
   for await (const item of v) {
     const result = await guardAsync("AsyncIter.filterMap callback", () => f(item, i++));
-    if (result.isOk()) yield result.getOrThrow();
+    if (result.ok) yield result.value;
   }
 }
 
@@ -367,8 +367,8 @@ export function collectResult<T, E>(v: Source<Result<T, E>>): AsyncResult<T[], E
 const collectUntilError = async <T, E>(v: Source<Result<T, E>>): Promise<Result<T[], E>> => {
   const out: T[] = [];
   for await (const r of v) {
-    if (r.isError()) return r;
-    out.push(r.getOrThrow());
+    if (!r.ok) return r;
+    out.push(r.value);
   }
   return Result.ok(out);
 };
@@ -389,8 +389,8 @@ export const partitionResult = async <T, E>(v: Source<Result<T, E>>): Promise<[T
   const oks: T[] = [];
   const errors: E[] = [];
   for await (const r of v) {
-    if (r.isError()) errors.push(r.error as E);
-    else oks.push(r.getOrThrow());
+    if (!r.ok) errors.push(r.error);
+    else oks.push(r.value);
   }
   return [oks, errors];
 };
@@ -412,8 +412,8 @@ export async function* mapOk<T, U, E>(
   f: (t: T) => U | Promise<U>,
 ): AsyncGenerator<Result<U, E>, void, undefined> {
   for await (const r of v) {
-    if (r.isError()) return yield r;
-    yield Result.ok(await guardAsync("AsyncIter.mapOk callback", () => f(r.getOrThrow()))) as Result<U, E>;
+    if (!r.ok) return yield r;
+    yield Result.ok(await guardAsync("AsyncIter.mapOk callback", () => f(r.value))) as Result<U, E>;
   }
 }
 
@@ -433,7 +433,7 @@ export async function* mapError<T, E, E2>(
   f: (e: E) => E2,
 ): AsyncGenerator<Result<T, E2>, void, undefined> {
   for await (const r of v) {
-    if (r.isError()) return yield Result.error(guard("AsyncIter.mapError callback", () => f(r.error as E))) as Result<T, E2>;
+    if (!r.ok) return yield Result.error(guard("AsyncIter.mapError callback", () => f(r.error))) as Result<T, E2>;
     yield r;
   }
 }
@@ -456,10 +456,10 @@ export async function* andThen<T, U, E, E2>(
   f: (t: T) => Result<U, E2> | Promise<Result<U, E2>>,
 ): AsyncGenerator<Result<U, E | E2>, void, undefined> {
   for await (const r of v) {
-    if (r.isError()) return yield r;
-    const next = await guardAsync("AsyncIter.andThen callback", () => f(r.getOrThrow()));
+    if (!r.ok) return yield r;
+    const next = await guardAsync("AsyncIter.andThen callback", () => f(r.value));
     yield next;
-    if (next.isError()) return;
+    if (!next.ok) return;
   }
 }
 

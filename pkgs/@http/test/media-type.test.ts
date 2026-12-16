@@ -1,3 +1,4 @@
+import { assertError } from "modus.ts/testing";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { HttpClient, MediaType, isHttpError } from "@modus.ts/http";
@@ -32,7 +33,8 @@ test("invalid Content-Type headers return tagged errors", () => {
   for (const value of [null, "", "json", "text/", "text/*", "a/b/c", "text/xml, text/plain",
     "text/plain\r\n", "application/json; a", 'text/plain; x="unclosed', "text/plain; a=b junk"]) {
     const result = Mime.parse(value);
-    assert.ok(result.isError() && result.error instanceof Mime.ParseError && isHttpError(result.error));
+    assertError(result);
+    assert.ok(result.error instanceof Mime.ParseError && isHttpError(result.error));
   }
 });
 

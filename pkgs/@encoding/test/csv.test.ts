@@ -1,3 +1,4 @@
+import { assertError, unwrapError } from "modus.ts/testing";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { AsyncIter } from "modus.ts";
@@ -19,14 +20,14 @@ test("CSV round trips special characters and empty records", () => {
   for (const table of [rows, [], [[""]], [["\uFEFFx", "a\rb", ""]]]) {
     assert.deepEqual(Csv.parse(Csv.stringify(table).getOrThrow()).getOrThrow(), table);
   }
-  assert.ok(Csv.stringify([[]]).isError());
+  assertError(Csv.stringify([[]]));
 });
 
 test("CSV reports malformed quoting with a record and field position", () => {
   for (const field of ['"open', 'a"b', '"a"b']) {
-    const r = Csv.parse("a,b\nx," + field);
-    assert.ok(r.isError() && r.error._tag === "Csv.CsvError");
-    assert.match(r.error.message, /row 2, field 2/);
+    const error = unwrapError(Csv.parse("a,b\nx," + field));
+    assert.equal(error._tag, "Csv.CsvError");
+    assert.match(error.message, /row 2, field 2/);
   }
 });
 
@@ -37,13 +38,15 @@ test("CSV streams text and bytes across arbitrary boundaries", async () => {
   const parts = Array.from(new TextEncoder().encode(text), byte => Uint8Array.of(byte));
   assert.deepEqual((await AsyncIter.collectResult(Csv.decode(parts, options))).getOrThrow(), expected);
   assert.deepEqual((await AsyncIter.collectResult(Csv.decodeString([...text], options))).getOrThrow(), expected);
-  assert.ok((await AsyncIter.collectResult(Csv.decode([Uint8Array.of(255)]))).isError());
+  assertError(await AsyncIter.collectResult(Csv.decode([Uint8Array.of(255)])));
 });
 
 test("CSV headers enforce unique names and matching widths", () => {
   for (const text of ["a,a", "a,b\nx", "a\nx,y"]) {
     const r = Csv.parse(text, { headers: true });
-    assert.ok(r.isError() && Csv.isCsvError(r.error) && r.error.kind === "Header");
+    assertError(r);
+    assert.ok(Csv.isCsvError(r.error));
+    assert.equal(r.error.kind, "Header");
   }
   assert.deepEqual(Csv.parse("\n__proto__,n\nx,001", { headers: true, ignoreEmptyLines: true }).getOrThrow(),
     [{ ["__proto__"]: "x", n: "001" }]);
@@ -55,10 +58,10 @@ test("CSV stops at the record limit and counts skipped and multiline rows", asyn
   }));
   assert.equal(rows.length, 2);
   assert.deepEqual(rows[0].getOrThrow(), ["a\nb"]);
-  const bad = rows[1];
-  assert.ok(bad.isError() && bad.error.kind === "RecordSize");
-  assert.equal(bad.error.record, 3);
-  assert.equal(bad.error.line, 4);
+  const bad = unwrapError(rows[1]);
+  assert.equal(bad.kind, "RecordSize");
+  assert.equal(bad.record, 3);
+  assert.equal(bad.line, 4);
 });
 
 test("CSV writes ordered columns, empty cells and terminated stream records", async () => {

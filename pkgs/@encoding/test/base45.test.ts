@@ -1,3 +1,4 @@
+import { assertError, unwrapError } from "modus.ts/testing";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as Base45 from "@modus.ts/encoding/Base45";
@@ -22,10 +23,10 @@ test("roundtrip all lengths", () => {
 test("rejects bad length, characters, overflow", () => {
   for (const bad of ["A", "ab8", "BB!", "GGW", "::"]) {
     const r = Base45.decode(bad);
-    assert.ok(r.isError() && r.error._tag === "Base45.DecodeError", bad);
+    assert.equal(unwrapError(r)._tag, "Base45.DecodeError", bad);
   }
 });
 
 test("decodeStr rejects invalid UTF-8", () => {
-  assert.ok(Base45.decodeStr(Base45.encode(new Uint8Array([0xff, 0xfe]))).isError());
+  assertError(Base45.decodeStr(Base45.encode(new Uint8Array([0xff, 0xfe]))));
 });

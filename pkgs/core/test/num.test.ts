@@ -1,3 +1,4 @@
+import { assertError, unwrapError } from "modus.ts/testing";
 import assert from "node:assert/strict";
 import { test } from "vite-plus/test";
 import { Num, isPanic, type Result } from "modus.ts";
@@ -6,7 +7,7 @@ import * as direct from "modus.ts/Num";
 const max = Number.MAX_SAFE_INTEGER;
 
 const invalid = <T>(r: Result<T, Num.InvalidNumberError>, parameter: string) => {
-  assert.ok(r.isError());
+  assertError(r);
   assert.ok(r.error instanceof Num.InvalidNumberError);
   assert.equal(r.error._tag, "Num.InvalidNumberError");
   assert.equal(r.error.parameter, parameter);
@@ -95,11 +96,11 @@ test("strict decimal parsing distinguishes syntax and unsafe integers", () => {
   assert.equal(Num.parseInteger("+001").getOrThrow(), 1);
   assert.equal(Num.parseInteger(String(max)).getOrThrow(), max);
   for (const text of ["", " ", " 2", "2\n", "Infinity", "NaN", "0xff", "2kg", "1e309"]) {
-    const r = Num.parse(text);
-    assert.ok(r.isError() && r.error instanceof Num.ParseError);
-    assert.equal(r.error.input, text);
+    const error = unwrapError(Num.parse(text));
+    assert.ok(error instanceof Num.ParseError);
+    assert.equal(error.input, text);
   }
-  for (const text of ["1.0", "1e2", String(max + 1)]) assert.ok(Num.parseInteger(text).isError());
+  for (const text of ["1.0", "1e2", String(max + 1)]) assertError(Num.parseInteger(text));
 });
 
 test("parity, divisibility and powers above 32 bits", () => {
@@ -231,9 +232,9 @@ test("fixed parsing scales exactly and bounds padding before allocation", () => 
   assert.equal(Num.parseFixed("0", max).getOrThrow(), 0);
   for (const text of ["", ".5", " 1", "1.234", "1.200", "1e2", "1.", "90071992547409.92"]) {
     const r = Num.parseFixed(text, 2);
-    assert.ok(r.isError() && r.error instanceof Num.ParseError);
+    assert.ok(unwrapError(r) instanceof Num.ParseError);
   }
-  assert.ok(Num.parseFixed("1", max).isError());
+  assertError(Num.parseFixed("1", max));
   const r = Num.parseFixed("1", -1);
-  assert.ok(r.isError() && r.error instanceof Num.InvalidNumberError);
+  assert.ok(unwrapError(r) instanceof Num.InvalidNumberError);
 });

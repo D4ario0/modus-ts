@@ -1,4 +1,5 @@
 // Deferred test cases for the HttpSessions prototype.
+// import { assertError, unwrapError } from "modus.ts/testing";
 // import assert from "node:assert/strict";
 // import { test } from "node:test";
 // import * as z from "zod";
@@ -75,7 +76,7 @@
 //   data.set("session:count:" + sid, "old");
 //   assert.equal((await session.read("count")).unwrap(), null);
 //   const result = await session.save("count", "bad");
-//   assert.ok(result.isErr() && result.error._tag === "SchemaError");
+//   assert.equal(unwrapError(result)._tag, "SchemaError");
 //   assert.equal(data.get("session:count:" + sid), "old");
 //   assert.equal(writes.length, 0);
 // });
@@ -87,7 +88,7 @@
 //   options.kv.get = options.kv.set = options.kv.delete = async () => { throw cause; };
 //   for (const operation of ["read", "save", "delete"] as const) {
 //     const result = await (operation === "save" ? session.save("count", "1") : session[operation]("count"));
-//     assert.ok(result.isErr() && isHttpError(result.error));
+//     assert.ok(isHttpError(unwrapError(result)));
 //     assert.ok(result.error instanceof HttpSessions.SessionStoreError);
 //     assert.equal(result.error.operation, operation);
 //     assert.equal(result.error.cause, cause);
@@ -96,5 +97,5 @@
 //   assert.equal(writes.length, 0);
 //   options.kv.set = async () => {};
 //   options.cookies.set = () => { throw cause; };
-//   assert.ok((await session.save("count", "1")).isErr());
+//   assertError(await session.save("count", "1"));
 // });

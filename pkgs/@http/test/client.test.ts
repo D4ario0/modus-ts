@@ -1,3 +1,4 @@
+import { assertError, unwrapError } from "modus.ts/testing";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { fixed } from "modus.ts/Schedule";
@@ -44,7 +45,7 @@ test("named queries infer input and output and reject invalid fields before disp
   const items: string[] = (await api.list({ params, query: { page: "02" } })).getOrThrow();
   assert.deepEqual(items, ["one"]);
   const invalid = await api.list({ params, query: { page: "bad" } });
-  assert.ok(invalid.isError() && invalid.error._tag === "SchemaError");
+  assert.equal(unwrapError(invalid)._tag, "SchemaError");
   assert.equal(calls, 1);
 });
 
@@ -103,7 +104,8 @@ test("retry transport errors, never replay writes, and leave the final response 
       },
     });
     assert.equal(calls, method === "GET" ? 3 : 1);
-    assert.ok(result.isError() && "response" in result.error);
+    assertError(result);
+    assert.ok("response" in result.error);
     assert.equal(await result.error.response.text(), "later");
   }
 });
@@ -116,7 +118,7 @@ test("abort interrupts backoff without dispatching again", async () => {
     onRetry() { setTimeout(() => controller.abort(), 1); },
     fetch: async () => { calls++; throw Error("offline"); },
   });
-  assert.ok(result.isError() && result.error instanceof HttpClient.AbortError);
+  assert.ok(unwrapError(result) instanceof HttpClient.AbortError);
   assert.equal(calls, 1);
 });
 
@@ -136,11 +138,11 @@ test("completion hooks see the transformed value or final error exactly once", a
   const invalid = await HttpClient.fetch("/", {
     ...plugin, output: z.number(), fetch: async () => Response.json("Ada"),
   });
-  assert.ok(invalid.isError());
+  assertError(invalid);
   const offline = await HttpClient.fetch("/", {
     ...plugin, retry: fixed(0, { retries: 1 }), fetch: async () => { throw Error("offline"); },
   });
-  assert.ok(offline.isError());
+  assertError(offline);
   assert.deepEqual(log, [3, "done", "SchemaError", "HttpClient.FetchError"]);
 });
 
@@ -159,12 +161,12 @@ test("Basic, custom, and disabled auth are scoped to each call", async () => {
 test("one timeout covers retry backoff and ordinary client errors are not retried", async () => {
   let calls = 0;
   const options = { retry: 1, fetch: async () => { calls++; return new Response(null, { status: 404 }); } };
-  assert.ok((await HttpClient.fetch("/", options)).isError());
+  assertError(await HttpClient.fetch("/", options));
   assert.equal(calls, 1);
   const timeout = await HttpClient.fetch("/", {
     retry: 1, timeoutMs: 10, fetch: async () => new Response(null, { status: 429 }),
   });
-  assert.ok(timeout.isError() && timeout.error instanceof HttpClient.TimeoutError);
+  assert.ok(unwrapError(timeout) instanceof HttpClient.TimeoutError);
 });
 
 test("invalid retry settings fail before dispatch and invalid decisions stop retries", async () => {
@@ -241,8 +243,8 @@ test("fluent error handlers see the final failure and optional response once", a
   })
     .onSuccess(() => { assert.fail("unexpected success"); })
     .onError((error, response) => { errors.push([error._tag, response?.status]); });
-  assert.ok((await api.load()).isError());
-  assert.ok((await api.load()).isError());
+  assertError(await api.load());
+  assertError(await api.load());
   assert.equal(attempts, 4);
   assert.deepEqual(errors, [["HttpStatus.ServiceUnavailableError", 503], ["HttpClient.FetchError", undefined]]);
 });

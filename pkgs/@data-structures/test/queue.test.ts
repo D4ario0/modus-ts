@@ -1,3 +1,4 @@
+import { assertOk, assertError, unwrapError } from "modus.ts/testing";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Queue } from "@modus.ts/data-structures";
@@ -24,8 +25,8 @@ test("bounded queues resume producers in order and drain on end", async () => {
   assert.deepEqual(Queue.clear(output).getOrThrow(), [3, 4]);
   assert.ok(await last);
   assert.deepEqual((await Queue.collect(output)).getOrThrow(), [5]);
-  assert.ok((await Queue.await(output)).isOk());
-  assert.ok((await Queue.take(output)).isError());
+  assertOk(await Queue.await(output));
+  assertError(await Queue.take(output));
   assert.deepEqual(Queue.clear(output).getOrThrow(), []);
 });
 
@@ -61,7 +62,7 @@ test("a failure releases short batches before delivering the original error", as
   await Queue.into(Result.error("offline"), q);
   assert.deepEqual((await batch).getOrThrow(), [1]);
   for (const result of [await Queue.await(q), await Queue.collect(q), Queue.clear(q)]) {
-    assert.ok(result.isError());
+    assertError(result);
     assert.equal(result.error, "offline");
   }
 });
@@ -77,7 +78,7 @@ test("shutdown discards buffers, returns unsent items and releases readers", asy
   const read = Queue.take(empty);
   Queue.shutdown(empty);
   const result = await read;
-  assert.ok(result.isError() && result.error instanceof Queue.Interrupted);
+  assert.ok(unwrapError(result) instanceof Queue.Interrupted);
 });
 
 test("queue completion settles once for early and late waiters", async () => {
@@ -86,10 +87,10 @@ test("queue completion settles once for early and late waiters", async () => {
   const reader = Queue.take(q);
   Queue.fail(q, "offline");
   const read = await reader;
-  assert.ok(read.isError());
+  assertError(read);
   assert.equal(read.error, "offline");
   const completion = await early;
-  assert.ok(completion.isError());
+  assertError(completion);
   assert.equal(completion.error, "offline");
   assert.equal(Queue.shutdown(q), false);
   assert.equal(await Queue.await(q), completion);

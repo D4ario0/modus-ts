@@ -146,7 +146,7 @@ async function loadShared<K, V, E>(
   c.pending.set(key, promise);
   try {
     const result = await promise;
-    if (c.pending.get(key) === promise && result.isOk()) set(cache, key, result.getOrThrow());
+    if (c.pending.get(key) === promise && result.ok) set(cache, key, result.value);
     return result;
   } finally {
     if (c.pending.get(key) === promise) c.pending.delete(key);

@@ -19,7 +19,7 @@ const outcome = async (items: AsyncIterable<Result<Xml.Event, Xml.ParseError>> |
   const events: string[] = [];
   let error: Outcome["error"];
   for await (const r of items) {
-    if (r.isError()) { error = { message: r.error.message, line: r.error.line, column: r.error.column }; break; }
+    if (!r.ok) { error = { message: r.error.message, line: r.error.line, column: r.error.column }; break; }
     events.push(show(r.value));
   }
   return { events: merge(events), error };
@@ -116,7 +116,7 @@ describe("Xml.eventsAsync", () => {
       start(c) { for (const part of splitEvery("<l><i>1</i><i>2</i><i>3</i></l>", 4)) c.enqueue(bytes(part)); c.close(); },
     });
     const starts = await AsyncIter.collectResult(
-      AsyncIter.mapOk(AsyncIter.filter(Xml.eventsAsync(rs), (r) => !r.isOk() || (r.value.type === "start" && r.value.name === "i")), (e) => e.type),
+      AsyncIter.mapOk(AsyncIter.filter(Xml.eventsAsync(rs), (r) => !r.ok || (r.value.type === "start" && r.value.name === "i")), (e) => e.type),
     );
     assert.deepEqual(starts.getOrThrow(), ["start", "start", "start"]);
   });

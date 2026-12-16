@@ -99,7 +99,7 @@ export const decode = <S extends StandardSchemaV1>(
  * @example
  * ```ts
  * for await (const chunk of HttpBody.stream(res)) {
- *   if (chunk.isError()) break;
+ *   if (!chunk.ok) break;
  *   process(chunk.value);
  * }
  * ```
@@ -108,7 +108,7 @@ export const decode = <S extends StandardSchemaV1>(
 export async function* stream(v: Request | Response): AsyncGenerator<Result<Uint8Array, ReadError>> {
   if (!v.body) return;
   const opened = Result.try(() => v.body!.getReader(), failure);
-  if (opened.isError()) {
+  if (!opened.ok) {
     yield Result.error(opened.error);
     return;
   }
@@ -117,7 +117,7 @@ export async function* stream(v: Request | Response): AsyncGenerator<Result<Uint
   try {
     while (true) {
       const chunk = await Result.try(() => reader.read(), failure);
-      if (chunk.isError()) {
+      if (!chunk.ok) {
         finished = true;
         yield Result.error(chunk.error);
         return;

@@ -1,3 +1,4 @@
+import { assertOk, assertError } from "modus.ts/testing";
 import { describe, expect, expectTypeOf, it, vi } from "vite-plus/test";
 import { AsyncResult, NonExhaustiveError, Result } from "../src/index.ts";
 import type { RedundantElseClauseError } from "../src/internal/matcher.ts";
@@ -54,8 +55,7 @@ describe("Result", () => {
 			expect(myResult.value).toBe(42);
 			expect(myResult.error).toBeUndefined();
 			expect(myResult.isResult).toBe(true);
-			expect(myResult.isOk()).toBe(true);
-			expect(myResult.isError()).toBe(false);
+			expect(myResult.ok).toBe(true);
 		});
 	});
 
@@ -78,8 +78,7 @@ describe("Result", () => {
 			expect(myResult.value).toBeUndefined();
 			expect(myResult.error).toEqual(errorA);
 			expect(myResult.isResult).toBe(true);
-			expect(myResult.isOk()).toBe(false);
-			expect(myResult.isError()).toBe(true);
+			expect(myResult.ok).toBe(false);
 		});
 	});
 
@@ -147,7 +146,7 @@ describe("Result", () => {
 
 		it("executes a provided callback and wraps an successful outcome in a result", () => {
 			const result = Result.try(() => "some value");
-			Result.assertOk(result);
+			assertOk(result);
 			expect(result.value).toBe("some value");
 		});
 
@@ -158,7 +157,7 @@ describe("Result", () => {
 
 			const result = await asyncResult;
 
-			Result.assertOk(result);
+			assertOk(result);
 			expectTypeOf(result.value).toBeString();
 			expect(result.value).toBe("some value");
 		});
@@ -171,7 +170,7 @@ describe("Result", () => {
 				return "some value";
 			});
 
-			Result.assertError(result);
+			assertError(result);
 			expect(result.error).toBeInstanceOf(CustomError);
 		});
 
@@ -210,7 +209,7 @@ describe("Result", () => {
 			expect(asyncResult).toBeInstanceOf(AsyncResult);
 
 			const result = await asyncResult;
-			Result.assertError(result);
+			assertError(result);
 			expect(result.error).toBeInstanceOf(CustomError);
 		});
 
@@ -231,10 +230,10 @@ describe("Result", () => {
 			const resultA = Result.try(() => Result.ok("some value"));
 			const resultB = Result.try(() => Result.error(new CustomError()));
 
-			Result.assertOk(resultA);
+			assertOk(resultA);
 			expect(resultA.value).toBe("some value");
 
-			Result.assertError(resultB);
+			assertError(resultB);
 			expect(resultB.error).toBeInstanceOf(CustomError);
 		});
 
@@ -248,11 +247,11 @@ describe("Result", () => {
 			expect(asyncResultB).toBeInstanceOf(AsyncResult);
 
 			const resultA = await asyncResultA;
-			Result.assertOk(resultA);
+			assertOk(resultA);
 			expect(resultA.value).toBe("some value");
 
 			const resultB = await asyncResultB;
-			Result.assertError(resultB);
+			assertError(resultB);
 			expect(resultB.error).toBeInstanceOf(CustomError);
 		});
 
@@ -265,7 +264,7 @@ describe("Result", () => {
 			});
 
 			expectTypeOf(result).toEqualTypeOf<Result<number, Error>>();
-			Result.assertOk(result);
+			assertOk(result);
 			expect(result.value).toBe(3);
 		});
 
@@ -279,7 +278,7 @@ describe("Result", () => {
 			});
 
 			expectTypeOf(result).toEqualTypeOf<Result<number, Error>>();
-			Result.assertError(result);
+			assertError(result);
 			expect(result.error).toBeInstanceOf(CustomError);
 		});
 
@@ -295,7 +294,7 @@ describe("Result", () => {
 			expectTypeOf(asyncResult).toEqualTypeOf<AsyncResult<number, Error>>();
 
 			const result = await asyncResult;
-			Result.assertOk(result);
+			assertOk(result);
 			expect(result.value).toBe(3);
 		});
 
@@ -311,7 +310,7 @@ describe("Result", () => {
 			expectTypeOf(asyncResult).toEqualTypeOf<AsyncResult<number, Error>>();
 
 			const result = await asyncResult;
-			Result.assertError(result);
+			assertError(result);
 			expect(result.error).toBeInstanceOf(CustomError);
 		});
 	});
@@ -340,7 +339,7 @@ describe("Result", () => {
 			const wrappedSum = Result.wrap(sum);
 
 			const result = wrappedSum(1, 2);
-			Result.assertOk(result);
+			assertOk(result);
 			expect(result.value).toBe(3);
 		});
 
@@ -354,7 +353,7 @@ describe("Result", () => {
 			const wrappedSum = Result.wrap(sum);
 			const result = wrappedSum(1, 2);
 
-			Result.assertError(result);
+			assertError(result);
 			expect(result.error).toBeInstanceOf(CustomError);
 		});
 
@@ -367,7 +366,7 @@ describe("Result", () => {
 
 			expect(asyncResult).toBeInstanceOf(AsyncResult);
 			const result = await asyncResult;
-			Result.assertOk(result);
+			assertOk(result);
 			expect(result.value).toBe(3);
 		});
 
@@ -383,7 +382,7 @@ describe("Result", () => {
 
 			expect(asyncResult).toBeInstanceOf(AsyncResult);
 			const result = await asyncResult;
-			Result.assertError(result);
+			assertError(result);
 			expect(result.error).toBeInstanceOf(CustomError);
 		});
 
@@ -400,7 +399,7 @@ describe("Result", () => {
 			);
 			const result = wrappedSum(1, 2);
 
-			Result.assertError(result);
+			assertError(result);
 			expect(result.error).toBeInstanceOf(ErrorA);
 			expect(result.error).toEqual(
 				new ErrorA("my message", { cause: new Error("boom") }),
@@ -415,7 +414,7 @@ describe("Result", () => {
 				Result<[string, string, string], never>
 			>();
 
-			Result.assertOk(result);
+			assertOk(result);
 			expect(result.value).toEqual(["a", "b", "c"]);
 		});
 
@@ -430,7 +429,7 @@ describe("Result", () => {
 				Result<[string, string, string], never>
 			>();
 
-			Result.assertOk(result);
+			assertOk(result);
 			expect(result.value).toEqual(["a", "b", "c"]);
 		});
 
@@ -445,7 +444,7 @@ describe("Result", () => {
 				Result<[string, string, string], Error>
 			>();
 
-			Result.assertOk(result);
+			assertOk(result);
 			expect(result.value).toEqual(["a", "b", "c"]);
 		});
 
@@ -458,7 +457,7 @@ describe("Result", () => {
 				Result<[string, string, string], Error>
 			>();
 
-			Result.assertOk(result);
+			assertOk(result);
 			expect(result.value).toEqual(["a", "b", "c"]);
 		});
 
@@ -474,7 +473,7 @@ describe("Result", () => {
 			expect(asyncAllResult).toBeInstanceOf(AsyncResult);
 
 			const result = await asyncAllResult;
-			Result.assertOk(result);
+			assertOk(result);
 			expect(result.value).toEqual(["some value"]);
 		});
 
@@ -488,7 +487,7 @@ describe("Result", () => {
 			expect(asyncAllResult).toBeInstanceOf(AsyncResult);
 
 			const result = await asyncAllResult;
-			Result.assertOk(result);
+			assertOk(result);
 			expect(result.value).toEqual(["some value"]);
 		});
 
@@ -507,7 +506,7 @@ describe("Result", () => {
 			expect(asyncAllResult).toBeInstanceOf(AsyncResult);
 
 			const result = await asyncAllResult;
-			Result.assertOk(result);
+			assertOk(result);
 			expect(result.value).toEqual(["a", "b", "c", "d"]);
 		});
 
@@ -532,7 +531,7 @@ describe("Result", () => {
 
 			expect(asyncAllResult).toBeInstanceOf(AsyncResult);
 			const result = await asyncAllResult;
-			Result.assertOk(result);
+			assertOk(result);
 			expect(result.value).toEqual(["a", "b", "c", "d", "e", "f", "g", "h"]);
 		});
 
@@ -552,7 +551,7 @@ describe("Result", () => {
 
 			expectTypeOf(allResult).toEqualTypeOf<Result<[number, string], Error>>();
 
-			Result.assertError(allResult);
+			assertError(allResult);
 			expect(allResult.error).toBeInstanceOf(CustomError);
 			expect(functionThatReturnsString).not.toHaveBeenCalled();
 		});
@@ -571,7 +570,7 @@ describe("Result", () => {
 				Result<[number, string], Error | CustomError>
 			>();
 
-			Result.assertError(allResult);
+			assertError(allResult);
 			expect(allResult.error).toBeInstanceOf(CustomError);
 			expect(functionThatReturnsString).not.toHaveBeenCalled();
 		});
@@ -594,7 +593,7 @@ describe("Result", () => {
 			expect(asyncAllResult).toBeInstanceOf(AsyncResult);
 			const result = await asyncAllResult;
 
-			Result.assertError(result);
+			assertError(result);
 			expect(result.error).toBeInstanceOf(CustomError);
 			expect(functionThatReturnsString).not.toHaveBeenCalled();
 		});
@@ -614,7 +613,7 @@ describe("Result", () => {
 			expect(asyncAllResult).toBeInstanceOf(AsyncResult);
 
 			const result = await asyncAllResult;
-			Result.assertError(result);
+			assertError(result);
 			expect(result.error).toBeInstanceOf(CustomError);
 		});
 
@@ -633,7 +632,7 @@ describe("Result", () => {
 			expectTypeOf(result).toEqualTypeOf<
 				Result<[string, number], Error | ErrorA | ErrorB>
 			>();
-			Result.assertOk(result);
+			assertOk(result);
 			expect(result.value).toEqual(["a", 3]);
 		});
 
@@ -648,7 +647,7 @@ describe("Result", () => {
 				AsyncResult<[string, number], Error | ErrorA | ErrorB>
 			>();
 			const result = await asyncResult;
-			Result.assertOk(result);
+			assertOk(result);
 			expect(result.value).toEqual(["a", 3]);
 		});
 
@@ -662,7 +661,7 @@ describe("Result", () => {
 				AsyncResult<[string, number], Error>
 			>();
 			const result = await asyncResult;
-			Result.assertOk(result);
+			assertOk(result);
 			expect(result.value).toEqual(["a", 3]);
 		});
 	});
@@ -712,7 +711,7 @@ describe("Result", () => {
 
 			expect(asyncAllResult).toBeInstanceOf(AsyncResult);
 			const result = await asyncAllResult;
-			Result.assertOk(result);
+			assertOk(result);
 			expect(result.value).toEqual([
 				"a",
 				"b",
@@ -752,7 +751,7 @@ describe("Result", () => {
 			expectTypeOf(asyncResult).toEqualTypeOf<AsyncResult<number, never>>();
 			expect(asyncResult).toBeInstanceOf(AsyncResult);
 			const resolvedAsyncResult = await asyncResult;
-			Result.assertOk(resolvedAsyncResult);
+			assertOk(resolvedAsyncResult);
 			expect(resolvedAsyncResult.value).toBe(12);
 		});
 
@@ -762,7 +761,7 @@ describe("Result", () => {
 			expectTypeOf(asyncResult).toEqualTypeOf<AsyncResult<number, never>>();
 			expect(asyncResult).toBeInstanceOf(AsyncResult);
 			const resolvedAsyncResult = await asyncResult;
-			Result.assertOk(resolvedAsyncResult);
+			assertOk(resolvedAsyncResult);
 			expect(resolvedAsyncResult.value).toBe(12);
 		});
 
@@ -772,7 +771,7 @@ describe("Result", () => {
 			expectTypeOf(asyncResult).toEqualTypeOf<AsyncResult<number, never>>();
 			expect(asyncResult).toBeInstanceOf(AsyncResult);
 			const resolvedAsyncResult = await asyncResult;
-			Result.assertOk(resolvedAsyncResult);
+			assertOk(resolvedAsyncResult);
 			expect(resolvedAsyncResult.value).toBe(12);
 		});
 
@@ -853,7 +852,7 @@ describe("Result", () => {
 			expectTypeOf(asyncResult).toEqualTypeOf<AsyncResult<number, Error>>();
 			expect(asyncResult).toBeInstanceOf(AsyncResult);
 			const resolvedAsyncResult = await asyncResult;
-			Result.assertOk(resolvedAsyncResult);
+			assertOk(resolvedAsyncResult);
 			expect(resolvedAsyncResult.value).toBe(12);
 		});
 
@@ -867,7 +866,7 @@ describe("Result", () => {
 			expectTypeOf(asyncResult).toEqualTypeOf<AsyncResult<number, Error>>();
 			expect(asyncResult).toBeInstanceOf(AsyncResult);
 			const resolvedAsyncResult = await asyncResult;
-			Result.assertError(resolvedAsyncResult);
+			assertError(resolvedAsyncResult);
 			expect(resolvedAsyncResult.error).toBeInstanceOf(CustomError);
 		});
 
@@ -918,7 +917,7 @@ describe("Result", () => {
 			expect(asyncResult).toBeInstanceOf(AsyncResult);
 
 			const result = await asyncResult;
-			Result.assertError(result);
+			assertError(result);
 			expect(result.error).toBeInstanceOf(CustomError);
 		});
 
@@ -937,7 +936,7 @@ describe("Result", () => {
 
 			const result = await asyncResult;
 
-			Result.assertError(result);
+			assertError(result);
 
 			expect(result.error).toBeInstanceOf(ErrorA);
 		});
@@ -1158,7 +1157,7 @@ describe("Result", () => {
 
 			const result = new MyClass(42).methodA();
 			expectTypeOf(result).toEqualTypeOf<Result<number, never>>();
-			Result.assertOk(result);
+			assertOk(result);
 			expect(result.value).toBe(42);
 		});
 
@@ -1172,7 +1171,7 @@ describe("Result", () => {
 			const result = Result.gen(generatorFunction(2));
 
 			expectTypeOf(result).toEqualTypeOf<Result<number, ErrorA>>();
-			Result.assertOk(result);
+			assertOk(result);
 			expect(result.value).toBe(3);
 		});
 
@@ -1205,7 +1204,7 @@ describe("Result", () => {
 			expectTypeOf(result).toEqualTypeOf<
 				Result<number, CustomError | ErrorA | ErrorB>
 			>();
-			Result.assertOk(result);
+			assertOk(result);
 			expect(result.value).toBe(3);
 		});
 
@@ -1226,7 +1225,7 @@ describe("Result", () => {
 			expectTypeOf(result).toEqualTypeOf<
 				Result<number, ErrorA | ErrorB | Error>
 			>();
-			Result.assertError(result);
+			assertError(result);
 			expect(result.error).toEqual(new CustomError("Custom error"));
 		});
 
@@ -1244,7 +1243,7 @@ describe("Result", () => {
 			expectTypeOf(result).toEqualTypeOf<
 				Result<number, ErrorA | ErrorB | Error>
 			>();
-			Result.assertError(result);
+			assertError(result);
 			expect(result.error).toEqual(new Error("Boom!"));
 		});
 
@@ -1266,7 +1265,7 @@ describe("Result", () => {
 				AsyncResult<number, ErrorA | ErrorB | Error>
 			>();
 			const result = await asyncResult;
-			Result.assertError(result);
+			assertError(result);
 			expect(result.error).toEqual(new CustomError("Custom error"));
 		});
 
@@ -1288,7 +1287,7 @@ describe("Result", () => {
 				AsyncResult<number, ErrorA | ErrorB | Error>
 			>();
 			const result = await asyncResult;
-			Result.assertError(result);
+			assertError(result);
 			expect(result.error).toEqual(new CustomError("Custom error"));
 		});
 
@@ -1307,7 +1306,7 @@ describe("Result", () => {
 				AsyncResult<number, ErrorA | ErrorB | Error>
 			>();
 			const result = await asyncResult;
-			Result.assertError(result);
+			assertError(result);
 			expect(result.error).toEqual(new Error("Boom!"));
 		});
 
@@ -1324,7 +1323,7 @@ describe("Result", () => {
 
 			const result = new MyClass(42).methodA();
 			expectTypeOf(result).toEqualTypeOf<Result<number, Error>>();
-			Result.assertOk(result);
+			assertOk(result);
 			expect(result.value).toBe(42);
 		});
 
@@ -1338,7 +1337,7 @@ describe("Result", () => {
 			const result = Result.genCatching(generatorFunction(2));
 
 			expectTypeOf(result).toEqualTypeOf<Result<number, ErrorA | Error>>();
-			Result.assertOk(result);
+			assertOk(result);
 			expect(result.value).toBe(3);
 		});
 
@@ -1353,7 +1352,7 @@ describe("Result", () => {
 			}
 
 			const result = Result.genCatching(generatorFunction(2));
-			Result.assertError(result);
+			assertError(result);
 			expect(result.error).toEqual(new Error("boom"));
 		});
 
@@ -1371,7 +1370,7 @@ describe("Result", () => {
 				generatorFunction(2),
 				(error) => new ErrorB("Transformed error", { cause: error }),
 			);
-			Result.assertError(result);
+			assertError(result);
 
 			expect(result.error).toEqual(
 				new ErrorB("Transformed error", { cause: new Error("boom") }),
@@ -1446,58 +1445,6 @@ describe("Result", () => {
 					| Result<number, never>;
 
 				expectTypeOf(result.error).toEqualTypeOf<ErrorA | undefined>();
-			});
-		});
-
-		describe("isOk", () => {
-			it("returns true if the result is ok", () => {
-				const result = Result.ok(42) as Result<number, ErrorA>;
-				expect(result.isOk()).toBe(true);
-
-				if (result.isOk()) {
-					expectTypeOf(result).toEqualTypeOf<Result.Ok<number>>();
-				}
-			});
-
-			it("returns false if the result is a failure", () => {
-				const result: Result<number, ErrorA> = Result.error(errorA);
-				expect(result.isOk()).toBe(false);
-			});
-
-			it("also works when the result is a union of multiple results", () => {
-				const result = Result.ok(42) as
-					| Result<never, ErrorA>
-					| Result<number, never>;
-
-				if (result.isOk()) {
-					expectTypeOf(result).toEqualTypeOf<Result<number, never>>();
-				}
-			});
-		});
-
-		describe("isFailure", () => {
-			it("returns true if the result is a failure", () => {
-				const result: Result<number, ErrorA> = Result.error(errorA);
-				expect(result.isError()).toBe(true);
-
-				if (result.isError()) {
-					expectTypeOf(result).toEqualTypeOf<Result.Error<ErrorA>>();
-				}
-			});
-
-			it("returns false if the result is ok", () => {
-				const result: Result<number, ErrorA> = Result.ok(42);
-				expect(result.isError()).toBe(false);
-			});
-
-			it("also works when the result is a union of multiple results", () => {
-				const result = Result.ok(42) as
-					| Result<never, ErrorA>
-					| Result<number, never>;
-
-				if (result.isError()) {
-					expectTypeOf(result).toEqualTypeOf<Result.Error<ErrorA>>();
-				}
 			});
 		});
 
@@ -1807,7 +1754,7 @@ describe("Result", () => {
 				expect(outcome).toBeInstanceOf(AsyncResult);
 
 				const resolvedOutcome = await outcome;
-				Result.assertError(resolvedOutcome);
+				assertError(resolvedOutcome);
 			});
 
 			it("returns an async result when an async callback passed even though the result is ok", async () => {
@@ -1821,7 +1768,7 @@ describe("Result", () => {
 				expect(outcome).toBeInstanceOf(AsyncResult);
 
 				const resolvedOutcome = await outcome;
-				Result.assertOk(resolvedOutcome);
+				assertOk(resolvedOutcome);
 				expect(result.value).toBe(12);
 			});
 		});
@@ -1861,7 +1808,7 @@ describe("Result", () => {
 				expect(outcome).toBeInstanceOf(AsyncResult);
 
 				const resolvedOutcome = await outcome;
-				Result.assertOk(resolvedOutcome);
+				assertOk(resolvedOutcome);
 			});
 
 			it("returns an async result when an async callback passed even though the result is a failure", async () => {
@@ -1878,7 +1825,7 @@ describe("Result", () => {
 				expect(outcome).toBeInstanceOf(AsyncResult);
 
 				const resolvedOutcome = await outcome;
-				Result.assertError(resolvedOutcome);
+				assertError(resolvedOutcome);
 			});
 		});
 
@@ -1887,7 +1834,7 @@ describe("Result", () => {
 				const result = Result.ok(2);
 				const nextResult = result.map((value) => value * 2);
 				expectTypeOf(nextResult).toEqualTypeOf<Result<number, never>>();
-				Result.assertOk(nextResult);
+				assertOk(nextResult);
 				expect(nextResult.value).toBe(4);
 				expect(result).not.toBe(nextResult);
 			});
@@ -1902,7 +1849,7 @@ describe("Result", () => {
 
 				const nextResult = await nextAsyncResult;
 
-				Result.assertOk(nextResult);
+				assertOk(nextResult);
 				expect(nextResult.value).toBe(4);
 			});
 
@@ -1915,7 +1862,7 @@ describe("Result", () => {
 
 				expectTypeOf(nextResult).toEqualTypeOf<Result<number, CustomError>>();
 				expect(result).toBe(nextResult);
-				Result.assertError(nextResult);
+				assertError(nextResult);
 				expect(nextResult.error).toBeInstanceOf(CustomError);
 			});
 
@@ -1932,7 +1879,7 @@ describe("Result", () => {
 				expect(nextAsyncResult).toBeInstanceOf(AsyncResult);
 
 				const nextResult = await nextAsyncResult;
-				Result.assertError(nextResult);
+				assertError(nextResult);
 				expect(nextResult.error).toBeInstanceOf(CustomError);
 			});
 
@@ -1940,7 +1887,7 @@ describe("Result", () => {
 				const result = Result.ok(2);
 				const nextResult = result.map((value) => Result.ok(value * 2));
 				expectTypeOf(nextResult).toEqualTypeOf<Result<number, never>>();
-				Result.assertOk(nextResult);
+				assertOk(nextResult);
 				expect(nextResult.value).toBe(4);
 				expect(result).not.toBe(nextResult);
 			});
@@ -1956,7 +1903,7 @@ describe("Result", () => {
 
 				const nextResult = await nextAsyncResult;
 
-				Result.assertOk(nextResult);
+				assertOk(nextResult);
 				expect(nextResult.value).toBe(4);
 				expect(result).not.toBe(nextResult);
 			});
@@ -1974,7 +1921,7 @@ describe("Result", () => {
 
 				const nextResult = await nextAsyncResult;
 
-				Result.assertOk(nextResult);
+				assertOk(nextResult);
 				expect(nextResult.value).toBe("some value");
 				expect(result).not.toBe(nextResult);
 			});
@@ -2002,7 +1949,7 @@ describe("Result", () => {
 				expect(asyncResult).toBeInstanceOf(AsyncResult);
 
 				const resolvedAsyncResult = await asyncResult;
-				Result.assertError(resolvedAsyncResult);
+				assertError(resolvedAsyncResult);
 				expect(resolvedAsyncResult.error).toBeInstanceOf(CustomError);
 			});
 
@@ -2047,7 +1994,7 @@ describe("Result", () => {
 				>();
 
 				const outcome = await nextResult;
-				Result.assertOk(outcome);
+				assertOk(outcome);
 				expect(outcome.value).toBe("SOME VALUE");
 			});
 
@@ -2106,7 +2053,7 @@ describe("Result", () => {
 				expectTypeOf(nextResult).toEqualTypeOf<
 					Result<number, ErrorA | ErrorB>
 				>();
-				Result.assertOk(nextResult);
+				assertOk(nextResult);
 				expect(nextResult.value).toBe(3);
 			});
 
@@ -2126,7 +2073,7 @@ describe("Result", () => {
 				expect(nextAsyncResult).toBeInstanceOf(AsyncResult);
 
 				const nextResult = await nextAsyncResult;
-				Result.assertOk(nextResult);
+				assertOk(nextResult);
 				expect(nextResult.value).toBe(3);
 			});
 		});
@@ -2141,7 +2088,7 @@ describe("Result", () => {
 				expect(fn).not.to.throw(CustomError);
 
 				const result = fn();
-				Result.assertError(result);
+				assertError(result);
 				expect(result.error).toBeInstanceOf(CustomError);
 			});
 
@@ -2152,7 +2099,7 @@ describe("Result", () => {
 					},
 				);
 
-				Result.assertError(result);
+				assertError(result);
 				expect(result.error).toBeInstanceOf(CustomError);
 			});
 
@@ -2165,7 +2112,7 @@ describe("Result", () => {
 					return 2;
 				});
 
-				Result.assertError(nextResult);
+				assertError(nextResult);
 				expect(spy).not.toHaveBeenCalled();
 			});
 
@@ -2182,7 +2129,7 @@ describe("Result", () => {
 
 				expectTypeOf(result).toEqualTypeOf<Result<number, ErrorA>>();
 
-				Result.assertError(result);
+				assertError(result);
 
 				expect(result.error).toBeInstanceOf(ErrorA);
 			});
@@ -2216,7 +2163,7 @@ describe("Result", () => {
 
 				expectTypeOf(result).toMatchTypeOf<Result<number, ErrorA | ErrorB>>();
 
-				Result.assertError(result);
+				assertError(result);
 
 				expect(result.error).toBeInstanceOf(ErrorB);
 			});
@@ -2254,7 +2201,7 @@ describe("Result", () => {
 				expectTypeOf(nextResult).toEqualTypeOf<
 					Result<number, ErrorA | ErrorB | Error>
 				>();
-				Result.assertOk(nextResult);
+				assertOk(nextResult);
 				expect(nextResult.value).toBe(3);
 			});
 
@@ -2274,7 +2221,7 @@ describe("Result", () => {
 				expect(nextAsyncResult).toBeInstanceOf(AsyncResult);
 
 				const nextResult = await nextAsyncResult;
-				Result.assertOk(nextResult);
+				assertOk(nextResult);
 				expect(nextResult.value).toBe(3);
 			});
 		});
@@ -2290,7 +2237,7 @@ describe("Result", () => {
 
 				expectTypeOf(nextResult).toEqualTypeOf<Result<number, ErrorB>>();
 
-				Result.assertError(nextResult);
+				assertError(nextResult);
 
 				expect(nextResult.error).toBeInstanceOf(ErrorB);
 			});
@@ -2310,7 +2257,7 @@ describe("Result", () => {
 				const spy = vi.fn();
 				const nextResult = result.mapError(spy);
 
-				Result.assertOk(nextResult);
+				assertOk(nextResult);
 				expect(spy).not.toHaveBeenCalled();
 			});
 		});
@@ -2326,7 +2273,7 @@ describe("Result", () => {
 
 				expectTypeOf(recoveredResult).toEqualTypeOf<Result<number, never>>();
 
-				Result.assertOk(recoveredResult);
+				assertOk(recoveredResult);
 				expect(recoveredResult).not.toBe(result);
 				expect(recoveredResult.value).toBe(10);
 			});
@@ -2366,7 +2313,7 @@ describe("Result", () => {
 				// so we don't have to perform any assertions here
 				expectTypeOf(resolvedAsyncResult.value).toEqualTypeOf<number>();
 
-				Result.assertOk(resolvedAsyncResult);
+				assertOk(resolvedAsyncResult);
 				expect(resolvedAsyncResult.value).toBe(12);
 			});
 
@@ -2377,14 +2324,14 @@ describe("Result", () => {
 					() => Result.ok(12) as Result<number, ErrorA>,
 				);
 				expectTypeOf(recoveredResultA).toEqualTypeOf<Result<number, ErrorA>>();
-				Result.assertOk(recoveredResultA);
+				assertOk(recoveredResultA);
 				expect(recoveredResultA.value).toBe(12);
 
 				const recoveredResultB = result.recover(
 					() => Result.error(errorA) as Result<number, ErrorA>,
 				);
 				expectTypeOf(recoveredResultB).toEqualTypeOf<Result<number, ErrorA>>();
-				Result.assertError(recoveredResultB);
+				assertError(recoveredResultB);
 				expect(recoveredResultB.error).toEqual(errorA);
 			});
 
@@ -2394,7 +2341,7 @@ describe("Result", () => {
 				const asyncResult = result.recover(async () => Result.ok(12));
 				expect(asyncResult).toBeInstanceOf(AsyncResult);
 				const recoveredResult = await asyncResult;
-				Result.assertOk(recoveredResult);
+				assertOk(recoveredResult);
 				expect(recoveredResult.value).toBe(12);
 			});
 
@@ -2405,7 +2352,7 @@ describe("Result", () => {
 					return yield* Result.ok(12);
 				});
 				expect(recoveredResult).toBeInstanceOf(Result);
-				Result.assertOk(recoveredResult);
+				assertOk(recoveredResult);
 				expect(recoveredResult.value).toBe(12);
 			});
 
@@ -2417,7 +2364,7 @@ describe("Result", () => {
 				});
 				expect(recoveredResult).toBeInstanceOf(AsyncResult);
 				const resolvedRecoveredResult = await recoveredResult;
-				Result.assertOk(resolvedRecoveredResult);
+				assertOk(resolvedRecoveredResult);
 				expect(resolvedRecoveredResult.value).toBe(12);
 			});
 		});
@@ -2426,7 +2373,7 @@ describe("Result", () => {
 			it("allows you to transform a result which represents a failure into a result that represents a success", () => {
 				const result = Result.error(new CustomError());
 				const recoveredResult = result.recoverCatching(() => 12);
-				Result.assertOk(recoveredResult);
+				assertOk(recoveredResult);
 				expect(recoveredResult.value).toBe(12);
 			});
 
@@ -2435,7 +2382,7 @@ describe("Result", () => {
 				const recoveredResult = result.recoverCatching((): number => {
 					throw new Error("inside transform function");
 				});
-				Result.assertError(recoveredResult);
+				assertError(recoveredResult);
 				expect(recoveredResult.error.message).toBe("inside transform function");
 			});
 
@@ -2446,7 +2393,7 @@ describe("Result", () => {
 					spy();
 					return 12;
 				});
-				Result.assertOk(recoveredResult);
+				assertOk(recoveredResult);
 				expect(spy).not.toHaveBeenCalled();
 				expect(recoveredResult.value).toBe(12);
 			});
@@ -2459,7 +2406,7 @@ describe("Result", () => {
 					return 12;
 				});
 				expect(recoveredResult).toBeInstanceOf(AsyncResult);
-				Result.assertOk(await recoveredResult);
+				assertOk(await recoveredResult);
 				expect(spy).not.toHaveBeenCalled();
 			});
 
@@ -2479,7 +2426,7 @@ describe("Result", () => {
 
 				expectTypeOf(nextResult).toEqualTypeOf<Result<number, ErrorB>>();
 
-				Result.assertError(nextResult);
+				assertError(nextResult);
 
 				expect(nextResult.error).toBeInstanceOf(ErrorB);
 			});
@@ -2491,7 +2438,7 @@ describe("Result", () => {
 					return yield* Result.ok(12);
 				});
 				expect(recoveredResult).toBeInstanceOf(Result);
-				Result.assertOk(recoveredResult);
+				assertOk(recoveredResult);
 				expect(recoveredResult.value).toBe(12);
 			});
 
@@ -2503,7 +2450,7 @@ describe("Result", () => {
 				});
 				expect(recoveredResult).toBeInstanceOf(AsyncResult);
 				const resolvedRecoveredResult = await recoveredResult;
-				Result.assertOk(resolvedRecoveredResult);
+				assertOk(resolvedRecoveredResult);
 				expect(resolvedRecoveredResult.value).toBe(12);
 			});
 		});
@@ -2560,8 +2507,8 @@ describe("Result", () => {
 					ErrorA | ErrorB
 				>;
 
-				Result.assertError(resultA);
-				Result.assertError(resultB);
+				assertError(resultA);
+				assertError(resultB);
 
 				const outcomeA = resultA
 					.match()
@@ -2701,10 +2648,10 @@ describe("Result", () => {
 			expectTypeOf(result.error).toEqualTypeOf<ErrorA | ErrorB | undefined>();
 			expectTypeOf(result.value).toEqualTypeOf<number | undefined>();
 
-			if (result.isOk()) {
+			if (result.ok) {
 				expectTypeOf(result.value).toEqualTypeOf<number>();
 			}
-			if (result.isError()) {
+			if (!result.ok) {
 				expectTypeOf(result.error).toEqualTypeOf<ErrorA | ErrorB>();
 			}
 
@@ -2776,11 +2723,11 @@ describe("Result", () => {
 		});
 	});
 
-	it("correctly narrows the type of the result when using isOk/isError", () => {
+	it("correctly narrows the type of the result when using ok", () => {
 		const resultA = Result.ok(12) as Result<number, ErrorA>;
 		const resultB = Result.ok(12) as Result<number, ErrorB>;
 
-		if (resultA.isOk()) {
+		if (resultA.ok) {
 			expectTypeOf(resultA).toEqualTypeOf<Result.Ok<number>>;
 			expectTypeOf(resultA.value).toBeNumber();
 			expectTypeOf(resultA.error).toBeUndefined();
@@ -2790,7 +2737,7 @@ describe("Result", () => {
 			expectTypeOf(resultA.error).toEqualTypeOf<ErrorA>();
 		}
 
-		if (resultB.isError()) {
+		if (!resultB.ok) {
 			expectTypeOf(resultB).toEqualTypeOf<Result.Error<ErrorB>>();
 			expectTypeOf(resultB.value).toBeUndefined();
 			expectTypeOf(resultB.error).toEqualTypeOf<ErrorB>();
@@ -2881,7 +2828,7 @@ describe("AsyncResult", () => {
 
 			const result = await asyncResult;
 			expect(result).toBeInstanceOf(Result);
-			Result.assertOk(result);
+			assertOk(result);
 			expect(result.value).toBe(12);
 		});
 
@@ -2899,7 +2846,7 @@ describe("AsyncResult", () => {
 
 			const result = await asyncResult;
 			expect(result).toBeInstanceOf(Result);
-			Result.assertOk(result);
+			assertOk(result);
 			expect(result.value).toBe(12);
 		});
 
@@ -2909,7 +2856,7 @@ describe("AsyncResult", () => {
 			);
 
 			expect(result).toBeInstanceOf(Result);
-			Result.assertError(result);
+			assertError(result);
 			expect(result.error).toBe(errorA);
 		});
 	});
@@ -2921,7 +2868,7 @@ describe("AsyncResult", () => {
 
 			const result = await asyncResult;
 			expect(result).toBeInstanceOf(Result);
-			Result.assertOk(result);
+			assertOk(result);
 			expect(result.value).toBe(12);
 		});
 	});
@@ -2933,7 +2880,7 @@ describe("AsyncResult", () => {
 
 			const result = await asyncResult;
 			expect(result).toBeInstanceOf(Result);
-			Result.assertError(result);
+			assertError(result);
 			expect(result.error).toBe(errorA);
 		});
 	});
@@ -3311,7 +3258,7 @@ describe("AsyncResult", () => {
 				const nextResult = result.map((value) => value * 2);
 				expectTypeOf(nextResult).toEqualTypeOf<AsyncResult<number, never>>();
 				const resolvedResult = await nextResult;
-				Result.assertOk(resolvedResult);
+				assertOk(resolvedResult);
 				expect(resolvedResult.value).toBe(4);
 			});
 
@@ -3325,7 +3272,7 @@ describe("AsyncResult", () => {
 
 				const nextResult = await nextAsyncResult;
 
-				Result.assertOk(nextResult);
+				assertOk(nextResult);
 				expect(nextResult.value).toBe(4);
 			});
 
@@ -3350,7 +3297,7 @@ describe("AsyncResult", () => {
 				expect(result).not.toBe(nextResult);
 
 				const resolvedResult = await nextResult;
-				Result.assertError(resolvedResult);
+				assertError(resolvedResult);
 				expect(resolvedResult.error).toBeInstanceOf(CustomError);
 			});
 
@@ -3360,7 +3307,7 @@ describe("AsyncResult", () => {
 				expectTypeOf(nextResult).toEqualTypeOf<AsyncResult<number, never>>();
 
 				const resolvedResult = await nextResult;
-				Result.assertOk(resolvedResult);
+				assertOk(resolvedResult);
 				expect(resolvedResult.value).toBe(4);
 				expect(result).not.toBe(nextResult);
 			});
@@ -3376,7 +3323,7 @@ describe("AsyncResult", () => {
 
 				const nextResult = await nextAsyncResult;
 
-				Result.assertOk(nextResult);
+				assertOk(nextResult);
 				expect(nextResult.value).toBe(4);
 				expect(result).not.toBe(nextResult);
 			});
@@ -3394,7 +3341,7 @@ describe("AsyncResult", () => {
 
 				const nextResult = await nextAsyncResult;
 
-				Result.assertOk(nextResult);
+				assertOk(nextResult);
 				expect(nextResult.value).toBe("some value");
 				expect(result).not.toBe(nextResult);
 			});
@@ -3423,7 +3370,7 @@ describe("AsyncResult", () => {
 				expect(nextAsyncResult).toBeInstanceOf(AsyncResult);
 
 				const nextResult = await nextAsyncResult;
-				Result.assertOk(nextResult);
+				assertOk(nextResult);
 				expect(nextResult.value).toBe(3);
 			});
 
@@ -3443,7 +3390,7 @@ describe("AsyncResult", () => {
 				expect(nextAsyncResult).toBeInstanceOf(AsyncResult);
 
 				const nextResult = await nextAsyncResult;
-				Result.assertOk(nextResult);
+				assertOk(nextResult);
 				expect(nextResult.value).toBe(3);
 			});
 		});
@@ -3453,7 +3400,7 @@ describe("AsyncResult", () => {
 				const result = await AsyncResult.ok(2).mapCatching((): number => {
 					throw new CustomError();
 				});
-				Result.assertError(result);
+				assertError(result);
 				expect(result.error).toBeInstanceOf(CustomError);
 			});
 
@@ -3464,7 +3411,7 @@ describe("AsyncResult", () => {
 					},
 				);
 
-				Result.assertError(result);
+				assertError(result);
 				expect(result.error).toBeInstanceOf(CustomError);
 			});
 
@@ -3483,7 +3430,7 @@ describe("AsyncResult", () => {
 
 				const result = await asyncResult;
 
-				Result.assertError(result);
+				assertError(result);
 
 				expect(result.error).toBeInstanceOf(ErrorA);
 			});
@@ -3517,7 +3464,7 @@ describe("AsyncResult", () => {
 
 				expectTypeOf(result).toEqualTypeOf<Result<number, ErrorA | ErrorB>>();
 
-				Result.assertError(result);
+				assertError(result);
 
 				expect(result.error).toBeInstanceOf(ErrorB);
 			});
@@ -3539,7 +3486,7 @@ describe("AsyncResult", () => {
 
 				const resolvedNextResult = await nextResult;
 
-				Result.assertError(resolvedNextResult);
+				assertError(resolvedNextResult);
 
 				expect(resolvedNextResult.error).toBeInstanceOf(ErrorB);
 			});
@@ -3559,7 +3506,7 @@ describe("AsyncResult", () => {
 				const spy = vi.fn();
 				const nextResult = await result.mapError(spy);
 
-				Result.assertOk(nextResult);
+				assertOk(nextResult);
 				expect(spy).not.toHaveBeenCalled();
 			});
 		});
@@ -3575,7 +3522,7 @@ describe("AsyncResult", () => {
 
 				expectTypeOf(recoveredResult).toEqualTypeOf<Result<number, never>>();
 
-				Result.assertOk(recoveredResult);
+				assertOk(recoveredResult);
 				expect(recoveredResult).not.toBe(result);
 				expect(recoveredResult.value).toBe(10);
 			});
@@ -3615,7 +3562,7 @@ describe("AsyncResult", () => {
 				// so we don't have to perform any assertions here
 				expectTypeOf(resolvedAsyncResult.value).toEqualTypeOf<number>();
 
-				Result.assertOk(resolvedAsyncResult);
+				assertOk(resolvedAsyncResult);
 				expect(resolvedAsyncResult.value).toBe(12);
 			});
 
@@ -3626,14 +3573,14 @@ describe("AsyncResult", () => {
 					() => Result.ok(12) as Result<number, ErrorA>,
 				);
 				expectTypeOf(recoveredResultA).toEqualTypeOf<Result<number, ErrorA>>();
-				Result.assertOk(recoveredResultA);
+				assertOk(recoveredResultA);
 				expect(recoveredResultA.value).toBe(12);
 
 				const recoveredResultB = await result.recover(
 					() => Result.error(errorA) as Result<number, ErrorA>,
 				);
 				expectTypeOf(recoveredResultB).toEqualTypeOf<Result<number, ErrorA>>();
-				Result.assertError(recoveredResultB);
+				assertError(recoveredResultB);
 				expect(recoveredResultB.error).toEqual(errorA);
 			});
 
@@ -3643,7 +3590,7 @@ describe("AsyncResult", () => {
 				const asyncResult = result.recover(async () => Result.ok(12));
 				expect(asyncResult).toBeInstanceOf(AsyncResult);
 				const recoveredResult = await asyncResult;
-				Result.assertOk(recoveredResult);
+				assertOk(recoveredResult);
 				expect(recoveredResult.value).toBe(12);
 			});
 
@@ -3663,7 +3610,7 @@ describe("AsyncResult", () => {
 				});
 				expect(asyncRecoveredResult).toBeInstanceOf(AsyncResult);
 				const resolvedRecoveredResult = await asyncRecoveredResult;
-				Result.assertOk(resolvedRecoveredResult);
+				assertOk(resolvedRecoveredResult);
 				expect(resolvedRecoveredResult.value).toBe(12);
 			});
 
@@ -3675,7 +3622,7 @@ describe("AsyncResult", () => {
 				});
 				expect(recoveredAsyncResult).toBeInstanceOf(AsyncResult);
 				const resolvedRecoveredResult = await recoveredAsyncResult;
-				Result.assertOk(resolvedRecoveredResult);
+				assertOk(resolvedRecoveredResult);
 				expect(resolvedRecoveredResult.value).toBe(12);
 			});
 		});
@@ -3684,7 +3631,7 @@ describe("AsyncResult", () => {
 			it("allows you to transform a result which represents a failure into a result that represents a success", async () => {
 				const result = AsyncResult.error(new CustomError());
 				const recoveredResult = await result.recoverCatching(() => 12);
-				Result.assertOk(recoveredResult);
+				assertOk(recoveredResult);
 				expect(recoveredResult.value).toBe(12);
 			});
 
@@ -3693,7 +3640,7 @@ describe("AsyncResult", () => {
 				const recoveredResult = await result.recoverCatching((): number => {
 					throw new Error("inside transform function");
 				});
-				Result.assertError(recoveredResult);
+				assertError(recoveredResult);
 				expect(recoveredResult.error.message).toBe("inside transform function");
 			});
 		});
@@ -3714,7 +3661,7 @@ describe("AsyncResult", () => {
 
 // const x = bla().map((val) => val * 2);
 
-// if (x.isOk()) {
+// if (x.ok) {
 // 	x; //=>
 // 	expectTypeOf(x.value).toBeNumber();
 // 	expectTypeOf(x.error).toBeUndefined();

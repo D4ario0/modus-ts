@@ -1,3 +1,4 @@
+import { assertError, unwrapError } from "modus.ts/testing";
 import assert from "node:assert/strict";
 import { test, expectTypeOf } from "vite-plus/test";
 import { Random } from "modus.ts";
@@ -43,14 +44,14 @@ test("draws respect fractional, half-open and extreme ranges", () => {
 
 test("invalid bounds produce typed failures and empty choices return undefined", () => {
   for (const [a, b] of [[2, 1], [NaN, 1], [-Infinity, 0], [0, Infinity]] as const) {
-    assert.ok(Random.nextBetween(a, b).isError());
-    assert.ok(Random.nextIntBetween(a, b).isError());
+    assertError(Random.nextBetween(a, b));
+    assertError(Random.nextIntBetween(a, b));
   }
-  assert.ok(Random.nextBetween(1, 1).isError());
-  assert.ok(Random.nextIntBetween(0.1, 0.9).isError());
-  assert.ok(Random.nextIntBetween(1, 1, { halfOpen: true }).isError());
+  assertError(Random.nextBetween(1, 1));
+  assertError(Random.nextIntBetween(0.1, 0.9));
+  assertError(Random.nextIntBetween(1, 1, { halfOpen: true }));
   const invalid = Random.nextIntBetween(0, 2 ** 53);
-  assert.ok(invalid.isError() && invalid.error instanceof Random.InvalidRangeError);
+  assert.ok(unwrapError(invalid) instanceof Random.InvalidRangeError);
   const empty = Random.choice([]);
   assert.equal(empty, undefined);
 });
@@ -72,7 +73,7 @@ test("choice only promises an element for nonempty tuples", () => {
 
 test("invalid bounds leave the seeded sequence untouched", () => {
   const r = Random.withSeed(42);
-  assert.ok(r.nextBetween(1, 0).isError());
-  assert.ok(r.nextIntBetween(0, 0, { halfOpen: true }).isError());
+  assertError(r.nextBetween(1, 0));
+  assertError(r.nextIntBetween(0, 0, { halfOpen: true }));
   assert.equal(r.next(), Random.withSeed("42").next());
 });

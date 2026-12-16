@@ -1,3 +1,4 @@
+import { assertOk, assertError, unwrapError } from "modus.ts/testing";
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
@@ -9,7 +10,7 @@ import { Xml } from "@modus.ts/encoding";
 const Element = Xml.Element;
 const err = (input: string, options?: Xml.ParseOptions) => {
   const r = Xml.parse(input, options);
-  return r.isError() ? r.error.message : undefined;
+  return !r.ok ? r.error.message : undefined;
 };
 
 describe("Xml.parse", () => {
@@ -90,10 +91,10 @@ describe("Xml.parse", () => {
 
   test("errors in text point at the offending character", () => {
     const r = Xml.parse("<a>\n  ok &nope; </a>");
-    assert.ok(r.isError());
+    assertError(r);
     assert.deepEqual([r.error.line, r.error.column], [2, 6]);
     const t = Xml.parse("<a>ab]]>c</a>");
-    assert.ok(t.isError());
+    assertError(t);
     assert.deepEqual([t.error.line, t.error.column], [1, 6]);
   });
 
@@ -110,14 +111,14 @@ describe("Xml.parse", () => {
 
   test("limits are options", () => {
     assert.equal(err("<a>".repeat(40) + "</a>".repeat(40), { maxDepth: 32 }), "nested too deeply");
-    assert.ok(Xml.parse("<a>".repeat(200) + "</a>".repeat(200)).isOk());
+    assertOk(Xml.parse("<a>".repeat(200) + "</a>".repeat(200)));
     assert.equal(err(`<a>${"x".repeat(100)}</a>`, { maxInput: 50 }), "input too large");
   });
 
   test("deep nesting does not overflow the stack", () => {
     const n = 100_000;
     const r = Xml.parse("<a>".repeat(n) + "</a>".repeat(n), { maxDepth: n });
-    assert.ok(r.isOk());
+    assertOk(r);
   });
 
   test("line endings and attribute whitespace are normalized", () => {
@@ -127,12 +128,12 @@ describe("Xml.parse", () => {
   });
 
   test("processing instructions with and without data", () => {
-    assert.ok(Xml.parse("<?pi?><a><?pi data?></a><?pi2 x ?>").isOk());
+    assertOk(Xml.parse("<?pi?><a><?pi data?></a><?pi2 x ?>"));
   });
 
   test("errors carry line and column", () => {
     const r = Xml.parse("<a>\n  <b>\n  </c>\n</a>");
-    assert.ok(r.isError());
+    assertError(r);
     assert.equal(r.error.line, 3);
     assert.equal(r.error.column, 3);
   });
@@ -166,9 +167,10 @@ describe("Xml.events", () => {
       ["start:a", "start:b", "end:b", "text", "end:a"],
     );
     const bad = [...Xml.events("<a><b></a>")];
-    assert.ok(bad[0]!.isOk() && bad[1]!.isOk());
-    assert.ok(bad[bad.length - 1]!.isError());
-    assert.equal(bad.filter(r => r.isError()).length, 1);
+    assertOk(bad[0]!);
+    assertOk(bad[1]!);
+    assertError(bad[bad.length - 1]!);
+    assert.equal(bad.filter(r => !r.ok).length, 1);
   });
 
   test("an early break never reaches later errors", () => {
@@ -218,11 +220,11 @@ describe("canonical form", () => {
   });
 
   test("refuses unsupported attributes and illegal characters", () => {
-    assert.ok(new Element("a").attr("xmlns", "u").canonical().isError());
-    assert.ok(new Element("a").attr("p:x", "1").canonical().isError());
+    assertError(new Element("a").attr("xmlns", "u").canonical());
+    assertError(new Element("a").attr("p:x", "1").canonical());
     for (const c of ["\0", "\u0008", "\u001F", "￾", "\uD800"]) {
-      assert.ok(Element.leaf("a", `x${c}`).canonical().isError());
-      assert.ok(new Element("a").attr("v", `x${c}`).canonical().isError());
+      assertError(Element.leaf("a", `x${c}`).canonical());
+      assertError(new Element("a").attr("v", `x${c}`).canonical());
     }
     assert.equal(canon(Element.leaf("a", "😀 Ñandú")), "<a>😀 Ñandú</a>");
   });
@@ -232,12 +234,12 @@ describe("canonical form", () => {
       assert.equal(canon(new Element(name)), `<${name}></${name}>`);
     for (const name of ["", "1a", "-a", "a:", ":a", "a:b:c", "a\tb", "a b", "a><script>x</script><b"]) {
       const r = new Element(name).canonical();
-      assert.ok(r.isError() && /^invalid element name /.test(r.error.message), JSON.stringify(name));
+      assert.match(unwrapError(r).message, /^invalid element name /, JSON.stringify(name));
     }
     const long = new Element(`${"a".repeat(100)} b`).canonical();
-    assert.ok(long.isError() && long.error.message === `invalid element name "${"a".repeat(40)}…"`);
+    assert.equal(unwrapError(long).message, `invalid element name "${"a".repeat(40)}…"`);
     const p = new Element("a").canonicalIn([["p q", "u"]]);
-    assert.ok(p.isError() && p.error.message === 'invalid namespace prefix "p q"');
+    assert.equal(unwrapError(p).message, 'invalid namespace prefix "p q"');
   });
 
   test("clone is deep", () => {

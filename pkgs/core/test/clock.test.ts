@@ -1,3 +1,4 @@
+import { assertError } from "modus.ts/testing";
 import { afterEach, expect, test, vi } from "vite-plus/test";
 import {
   Alarm,
@@ -69,7 +70,7 @@ test("fixed durations retain nanoseconds and calendar units cannot mutate time",
   const day = DateTime.parseDuration("1 day").flatMap(Clock.milliseconds);
   expect(day.getOrThrow()).toBe(86400000);
   const max = Clock.manual(Temporal.Instant.fromEpochMilliseconds(8640000000000000));
-  expect(max.advance(1).isError()).toBe(true);
+  assertError(max.advance(1));
   expect(max.monotonic()).toBe(0);
 });
 

@@ -1,3 +1,4 @@
+import { assertError } from "modus.ts/testing";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import * as Graph from "@modus.ts/data-structures/Graph";
@@ -40,7 +41,7 @@ test("graph chains keep Result errors and immutable snapshots", () => {
   assert.equal(connected.shortestPath("A", "C").getOrThrow().distance, 5);
   assert.deepEqual(connected.removeVertex("B").toArray(), ["A", "C"]);
   assert.deepEqual(start.bfs("A"), ["A"]);
-  assert.ok(connected.addEdge("A", "C", -1).isError());
+  assertError(connected.addEdge("A", "C", -1));
   assert.deepEqual(Graph.from(["x", "y"], false).addEdge("x", "y").getOrThrow().dfs("y"), ["y", "x"]);
 });
 

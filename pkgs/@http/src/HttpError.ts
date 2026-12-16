@@ -44,7 +44,7 @@ export class CookiesErrorReason extends Error {
  * @example
  * ```ts
  * const result = Cookies.serialize("theme", "dark", { path: "account" });
- * if (result.isError()) {
+ * if (!result.ok) {
  *   result.error._tag;        // "CookiesError"
  *   result.error.reason._tag; // "InvalidCookiePath"
  * }

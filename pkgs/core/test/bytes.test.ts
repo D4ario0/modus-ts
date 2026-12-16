@@ -1,3 +1,4 @@
+import { assertError } from "modus.ts/testing";
 import { test, describe, vi } from "vite-plus/test";
 import assert from "node:assert/strict";
 import { Bytes } from "modus.ts";
@@ -31,14 +32,14 @@ describe("Bytes building", () => {
 
   test("random: any length, fills, non-constant", () => {
     assert.equal(Bytes.random(0).getOrThrow().length, 0);
-    assert.ok(Bytes.random(1.5).isError());
+    assertError(Bytes.random(1.5));
     const big = Bytes.random(200_000).getOrThrow();
     assert.equal(big.length, 200_000);
     // every 65536 block must have been filled (an unfilled tail would be all zeros)
     for (const off of [0, 65536, 131072, 196608])
       assert.ok(big.subarray(off, off + 1000).some((b) => b !== 0), `block at ${off}`);
     assert.notDeepEqual(Bytes.random(16).getOrThrow(), Bytes.random(16).getOrThrow());
-    assert.ok(Bytes.random(-1).isError());
+    assertError(Bytes.random(-1));
   });
 
   test("results are plain-ArrayBuffer Bytes, usable with WebCrypto", async () => {

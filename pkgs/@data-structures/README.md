@@ -147,7 +147,7 @@ const routes = Graph.make("A", "B", "C")
 routes.bfs("A"); // ["A", "C", "B"]
 routes.shortestPath("A", "C").getOrThrow(); // { path: ["A", "B", "C"], distance: 5 }
 const reverse = routes.shortestPath("C", "A");
-if (reverse.isError()) console.log(reverse.error.code); // "Unreachable"
+if (!reverse.ok) console.log(reverse.error.code); // "Unreachable"
 ```
 
 `bfs` visits vertices by hop count and `dfs` follows one branch at a time.

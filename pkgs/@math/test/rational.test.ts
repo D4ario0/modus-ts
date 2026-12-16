@@ -1,3 +1,4 @@
+import { assertError, unwrapError } from "modus.ts/testing";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Equal, Hash } from "modus.ts";
@@ -26,11 +27,11 @@ test("arithmetic is exact", () => {
 test("zero divisors are reported, not thrown", () => {
   const zero = Rational.fromInt(0);
   const a = r("1/2").div(zero);
-  assert.ok(a.isError() && a.error.kind === "DivisionByZero");
-  assert.ok(zero.inv().isError());
-  assert.ok(Rational.make(1n, 0n).isError());
+  assert.equal(unwrapError(a).kind, "DivisionByZero");
+  assertError(zero.inv());
+  assertError(Rational.make(1n, 0n));
   const b = Rational.parse("1/0");
-  assert.ok(b.isError() && b.error.kind === "DivisionByZero");
+  assert.equal(unwrapError(b).kind, "DivisionByZero");
 });
 
 test("parse accepts fractions, integers and decimals", () => {
@@ -41,7 +42,7 @@ test("parse accepts fractions, integers and decimals", () => {
   assert.equal(r("2e2").toString(), "200");
   for (const bad of ["", "1/", "/2", "1/-2", "1/2/3", "a/b", " 1/2", "1.5/2"]) {
     const result = Rational.parse(bad);
-    assert.ok(result.isError() && result.error.kind === "Parse", bad);
+    assert.equal(unwrapError(result).kind, "Parse", bad);
   }
 });
 

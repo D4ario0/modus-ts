@@ -156,7 +156,7 @@ async function run<R extends Outcome>(
   const clock = options.clock ?? Clock.system;
   for (let count = 1; ; count++) {
     const result = await guardAsync("Schedule.retry operation", operation);
-    if (result.isOk()) return result;
+    if (result.ok) return result;
     const decision = decide(schedule, count, result.error);
     if (!decision.ok) return decision;
     const delay = decision.value;

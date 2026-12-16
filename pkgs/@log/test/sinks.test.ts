@@ -1,3 +1,4 @@
+import { assertError } from "modus.ts/testing";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { isPanic, Result } from "modus.ts/Result";
@@ -95,9 +96,9 @@ test("batched sinks deliver formatted values and preserve write errors through c
   const app = Logger.create({ sinks: [sink] });
   app.info("one");
   app.info("two");
-  assert.ok((await sink.flush()).isError());
+  assertError(await sink.flush());
   const result = await sink.close();
-  assert.ok(result.isError() && result.error === "disk");
+  assertError(result, "disk");
   assert.deepEqual(lines.map(line => JSON.parse(line).message), ["one", "two"]);
   assert.throws(() => app.info("closed"), isPanic);
 });

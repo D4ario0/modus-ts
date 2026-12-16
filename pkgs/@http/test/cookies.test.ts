@@ -1,3 +1,4 @@
+import { assertError } from "modus.ts/testing";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Cookies } from "@modus.ts/http";
@@ -48,7 +49,7 @@ test("cookie failures identify the invalid field and preserve encoding errors", 
     [Cookies.serialize("id", "x", { sameSite: "bad" as "lax" }), "InvalidCookieSameSite"],
   ] as const;
   for (const [result, tag] of cases) {
-    assert.ok(result.isError());
+    assertError(result);
     assert.ok(Cookies.isCookiesError(result.error));
     assert.equal(result.error._tag, "CookiesError");
     assert.equal(result.error.message, tag);

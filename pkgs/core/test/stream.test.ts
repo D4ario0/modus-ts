@@ -1,3 +1,4 @@
+import { assertError, unwrapError } from "modus.ts/testing";
 import { test, describe } from "vite-plus/test";
 import assert from "node:assert/strict";
 import { Result, Iter, AsyncIter, TextStream, Stream, Panic, isPanic } from "modus.ts";
@@ -41,17 +42,17 @@ describe("Iter", () => {
       }
     }
     const r = Iter.collectResult(src());
-    assert.ok(r.isError() && r.error === "boom");
+    assertError(r, "boom");
     assert.equal(pulled, 2);
   });
 
   test("mapOk / andThen / mapError end the stream after the first Err", () => {
     const out = [...Iter.andThen(Iter.ok([1, 2, 3, 4]), (n) => (n === 3 ? Result.error("three") : Result.ok(n * 2)))];
-    assert.deepEqual(out.map((r) => (r.isOk() ? r.value : r.error)), [2, 4, "three"]);
+    assert.deepEqual(out.map((r) => (r.ok ? r.value : r.error)), [2, 4, "three"]);
     const mapped = Iter.collectResult(Iter.mapOk(Iter.ok([1, 2]), (n) => n + 1)).getOrThrow();
     assert.deepEqual(mapped, [2, 3]);
     const e = Iter.collectResult(Iter.mapError([Result.error("x") as Result<number, string>], (s) => s.length));
-    assert.ok(e.isError() && e.error === 1);
+    assertError(e, 1);
   });
 
   test("throwing callbacks in tap and mapError are Panics", () => {
@@ -75,8 +76,8 @@ describe("Iter", () => {
     const r = [...Iter.chunk(failing, 2).getOrThrow()];
     assert.equal(r.length, 2);
     assert.deepEqual(r[0]!.getOrThrow(), [1, 2]);
-    assert.ok(r[1]!.isError());
-    assert.ok(Iter.chunk([], 0).isError());
+    assertError(r[1]!);
+    assertError(Iter.chunk([], 0));
   });
 });
 
@@ -91,7 +92,7 @@ describe("AsyncIter", () => {
     assert.deepEqual(await A.collect(A.drop([1, 2, 3], 2)), [3]);
     assert.deepEqual(await A.collect(A.concat([1], A.map([2], (n) => n))), [1, 2]);
     assert.equal(await A.reduce([1, 2, 3], 10, (a, n) => a + n), 16);
-    assert.ok(A.chunk([1], 0).isError());
+    assertError(A.chunk([1], 0));
   });
 
   test("take never over-pulls and closes the source", async () => {
@@ -195,7 +196,7 @@ describe("AsyncIter", () => {
     const A = AsyncIter;
     assert.deepEqual((await A.collectResult(A.ok([1, 2]))).getOrThrow(), [1, 2]);
     const r = await A.collectResult(A.andThen(A.ok([1, 2, 3]), async (n) => (n === 2 ? Result.error("two") : Result.ok(n))));
-    assert.ok(r.isError() && r.error === "two");
+    assertError(r, "two");
     assert.deepEqual((await A.collectResult(A.mapOk(A.ok([1, 2]), async (n) => n * 2))).getOrThrow(), [2, 4]);
   });
 });
@@ -211,9 +212,9 @@ describe("TextStream", () => {
 
   test("decode: invalid and truncated UTF-8 are errors, not replacement characters", async () => {
     const bad = await AsyncIter.collectResult(TextStream.decode([new Uint8Array([0x61, 0xff])]));
-    assert.ok(bad.isError() && bad.error._tag === "TextStream.DecodeError");
+    assert.equal(unwrapError(bad)._tag, "TextStream.DecodeError");
     const cut = await AsyncIter.collectResult(TextStream.decode([bytes("😀").slice(0, 2)]));
-    assert.ok(cut.isError());
+    assertError(cut);
   });
 
   test("lines: all terminators, across chunk boundaries, no phantom last line", async () => {
@@ -233,7 +234,7 @@ describe("TextStream", () => {
     const chunks = [bytes("one\ntw"), bytes("o\nthree"), new Uint8Array([0xff])];
     const out = await AsyncIter.collect(TextStream.lines(TextStream.decode(chunks)));
     assert.deepEqual(out.slice(0, -1).map((r) => r.getOrThrow()), ["one", "two"]);
-    assert.ok(out[out.length - 1]!.isError());
+    assertError(out[out.length - 1]!);
   });
 
   test("works with a real ReadableStream (and cancels it on early exit)", async () => {
@@ -305,7 +306,7 @@ test("invalid chunk sizes do not pull from any source", () => {
   function* source(): Generator<Result<number, never>> { assert.fail(); }
   for (const size of [-1, 0, 1.5, Infinity, 2 ** 53]) {
     assert.ok(Iter.chunk(source(), size).errorOrNull() instanceof Iter.InvalidChunkSize);
-    assert.ok(Iter.chunkValues(source(), size).isError());
-    assert.ok(AsyncIter.chunkValues(source(), size).isError());
+    assertError(Iter.chunkValues(source(), size));
+    assertError(AsyncIter.chunkValues(source(), size));
   }
 });

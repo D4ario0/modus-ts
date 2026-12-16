@@ -1,3 +1,4 @@
+import { assertError } from "modus.ts/testing";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readFileSync } from "node:fs";
@@ -80,7 +81,7 @@ test("selectIdentity rejects missing keys, encryption-only usage and ambiguous s
   const b = Pkcs12.parse(fixture("aes256-sha256"), "secret").getOrThrow();
   assert.equal(Pkcs12.selectIdentity({ keys: [], certificates: a.certificates }, now)
     .errorOrNull()?.reason._tag, "InvalidKey");
-  assert.ok(Pkcs12.selectIdentity({ keys: a.keys, certificates: b.certificates }, now).isError());
+  assertError(Pkcs12.selectIdentity({ keys: a.keys, certificates: b.certificates }, now));
   const ambiguous = Pkcs12.selectIdentity({
     keys: [...a.keys, ...b.keys], certificates: [...b.certificates, ...a.certificates],
   }, now);
@@ -91,7 +92,7 @@ test("selectIdentity rejects missing keys, encryption-only usage and ambiguous s
   assert.ok(usage >= 0);
   der.set([5, 0x20], usage + 2);
   assert.equal(X509.parse(der).getOrThrow().canSign, false);
-  assert.ok(Pkcs12.selectIdentity({ keys: b.keys, certificates: [{ value: der }] }, now).isError());
+  assertError(Pkcs12.selectIdentity({ keys: b.keys, certificates: [{ value: der }] }, now));
 });
 
 test("portable RC2 + 3DES selects the same signing identity as modern AES", () => {

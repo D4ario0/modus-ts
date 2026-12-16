@@ -1,3 +1,4 @@
+import { unwrapError } from "modus.ts/testing";
 import assert from "node:assert/strict";
 import { createPrivateKey, createPublicKey, generateKeyPairSync, type KeyObject } from "node:crypto";
 import { execFileSync } from "node:child_process";
@@ -113,7 +114,7 @@ test("Encrypted PKCS#8 interoperates with Node and OpenSSL", () => {
       const encrypted = privateKey.export({ type: "pkcs8", format: "pem", cipher, passphrase: "pässword" }) as string;
       assert.deepEqual(Key.readPrivate(encrypted, { password: "pässword" }).getOrThrow(), expected, name + cipher);
       const wrong = Key.readPrivate(encrypted, { password: "wrong" });
-      assert.equal(wrong.isError() && wrong.error.reason._tag, "DecryptionFailed");
+      assert.equal(unwrapError(wrong).reason._tag, "DecryptionFailed");
     }
     const ours = Key.encryptPkcs8(expected, "pässword", { iterations: 1000 }).getOrThrow();
     const back = createPrivateKey({ key: Buffer.from(ours), format: "der", type: "pkcs8", passphrase: "pässword" });
@@ -121,7 +122,7 @@ test("Encrypted PKCS#8 interoperates with Node and OpenSSL", () => {
     assert.deepEqual(Key.readPrivate(ours, { password: "pässword" }).getOrThrow(), expected);
     assert.notDeepEqual(Key.encryptPkcs8(expected, "pässword", { iterations: 1000 }).getOrThrow(), ours);
     const missing = Key.readPrivate(ours);
-    assert.equal(missing.isError() && missing.error.reason._tag, "InvalidArgument");
+    assert.equal(unwrapError(missing).reason._tag, "InvalidArgument");
   }
 
   const dir = mkdtempSync(join(tmpdir(), "modus-key-"));
@@ -145,9 +146,6 @@ test("Encrypted PKCS#8 interoperates with Node and OpenSSL", () => {
 });
 
 test("Inconsistent and malformed keys are rejected", () => {
-  const tag = (result: { isError(): boolean; error?: unknown }) =>
-    result.isError() ? (result.error as { reason: { _tag: string } }).reason._tag : "ok";
-
   // RSA: change the last byte of the public exponent field in PKCS#1 to break e·d ≡ 1.
   const pkcs1 = der(pairs.rsa.privateKey, "pkcs1");
   const key = Key.readPrivate(pkcs1).getOrThrow();
@@ -156,23 +154,23 @@ test("Inconsistent and malformed keys are rejected", () => {
   const at = Buffer.from(pkcs1).indexOf(Buffer.from([2, 3, 1, 0, 1]));
   const broken = new Uint8Array(pkcs1);
   broken[at + 4] = 3;
-  assert.equal(tag(Key.readPrivate(broken)), "InvalidKey");
+  assert.equal(unwrapError(Key.readPrivate(broken)).reason._tag, "InvalidKey");
 
   // EC: a public key that does not belong to the scalar.
   const other = Key.readPrivate(der(pairs.p256.privateKey, "pkcs8")).getOrThrow();
   const fresh = Key.readPublic(der(generateKeyPairSync("ec", { namedCurve: "P-256" }).publicKey, "spki")).getOrThrow();
-  assert.equal(tag(Key.toPkcs8({ ...other, publicKey: fresh })), "InvalidKey");
+  assert.equal(unwrapError(Key.toPkcs8({ ...other, publicKey: fresh })).reason._tag, "InvalidKey");
   const sec1 = der(pairs.p256.privateKey, "sec1");
   const tampered = new Uint8Array(sec1);
   tampered[tampered.length - 1] ^= 1;
-  assert.equal(tag(Key.readPrivate(tampered)), "InvalidKey");
+  assert.equal(unwrapError(Key.readPrivate(tampered)).reason._tag, "InvalidKey");
 
   // A point off the curve.
   assert.ok(fresh.type === "EC");
   if (fresh.type !== "EC") return;
   const off = new Uint8Array(fresh.point);
   off[off.length - 1] ^= 1;
-  assert.equal(tag(Key.toSpki({ ...fresh, point: off })), "InvalidKey");
+  assert.equal(unwrapError(Key.toSpki({ ...fresh, point: off })).reason._tag, "InvalidKey");
 
   // Compressed points are accepted and returned uncompressed.
   const point = fresh.point;
@@ -183,12 +181,12 @@ test("Inconsistent and malformed keys are rejected", () => {
 
   // Unsupported algorithms and stray input.
   const dsa = generateKeyPairSync("dsa", { modulusLength: 2048, divisorLength: 256 });
-  assert.equal(tag(Key.readPublic(der(dsa.publicKey, "spki"))), "UnsupportedAlgorithm");
-  assert.equal(tag(Key.readPrivate(der(dsa.privateKey, "pkcs8"))), "UnsupportedAlgorithm");
-  assert.equal(tag(Key.readPublic(der(pairs.rsa.publicKey, "spki").subarray(1))), "InvalidKey");
-  assert.equal(tag(Key.readPublic(pem(pairs.rsa.publicKey, "spki").repeat(2))), "InvalidKey");
-  assert.equal(tag(Key.readPrivate(Pem.encode("CERTIFICATE", der(pairs.rsa.publicKey, "spki")).getOrThrow())), "InvalidKey");
-  assert.equal(tag(Key.encryptPkcs8(key, "x", { iterations: 10 })), "InvalidArgument");
+  assert.equal(unwrapError(Key.readPublic(der(dsa.publicKey, "spki"))).reason._tag, "UnsupportedAlgorithm");
+  assert.equal(unwrapError(Key.readPrivate(der(dsa.privateKey, "pkcs8"))).reason._tag, "UnsupportedAlgorithm");
+  assert.equal(unwrapError(Key.readPublic(der(pairs.rsa.publicKey, "spki").subarray(1))).reason._tag, "InvalidKey");
+  assert.equal(unwrapError(Key.readPublic(pem(pairs.rsa.publicKey, "spki").repeat(2))).reason._tag, "InvalidKey");
+  assert.equal(unwrapError(Key.readPrivate(Pem.encode("CERTIFICATE", der(pairs.rsa.publicKey, "spki")).getOrThrow())).reason._tag, "InvalidKey");
+  assert.equal(unwrapError(Key.encryptPkcs8(key, "x", { iterations: 10 })).reason._tag, "InvalidArgument");
   assert.ok(!Key.matches(key.publicKey, { ...key.publicKey, exponent: Uint8Array.of(3) }));
   assert.ok(Key.matches(key.publicKey, { ...key.publicKey, type: "RSA-PSS" }));
 });

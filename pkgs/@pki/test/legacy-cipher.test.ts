@@ -1,3 +1,4 @@
+import { assertError } from "modus.ts/testing";
 import assert from "node:assert/strict";
 import { createCipheriv } from "node:crypto";
 import { test } from "node:test";
@@ -55,8 +56,8 @@ test("two- and three-key 3DES match native CBC across block boundaries", () => {
 test("legacy CBC rejects bad parameters, reuse and all malformed padding bytes as Results", () => {
   const iv = new Uint8Array(8);
   const key = Uint8Array.from({ length: 16 }, (_, i) => i + 1);
-  assert.ok(Cipher.rc2Cbc(new Uint8Array(129), iv).isError());
-  assert.ok(Cipher.tripleDesCbc(new Uint8Array(8), iv).isError());
+  assertError(Cipher.rc2Cbc(new Uint8Array(129), iv));
+  assertError(Cipher.tripleDesCbc(new Uint8Array(8), iv));
   for (const effectiveKeyBits of [0, -1, 3.5, 1025, NaN])
     assert.equal(Cipher.rc2Cbc(key, iv, { effectiveKeyBits }).errorOrNull()?.reason._tag, "InvalidArgument");
   for (const make of [Cipher.rc2Cbc, Cipher.tripleDesCbc]) {
@@ -65,9 +66,9 @@ test("legacy CBC rejects bad parameters, reuse and all malformed padding bytes a
     const box = make(key, iv).getOrThrow();
     const input = hex("1234567890abcdef");
     const encrypted = box.encrypt(input).getOrThrow();
-    assert.ok(box.encrypt(input).isError());
-    assert.ok(box.decrypt(new Uint8Array()).isError());
-    assert.ok(box.decrypt(encrypted.subarray(1)).isError());
+    assertError(box.encrypt(input));
+    assertError(box.decrypt(new Uint8Array()));
+    assertError(box.decrypt(encrypted.subarray(1)));
     for (let i = 0; i < 8; i++) {
       const bad = encrypted.slice();
       bad[i] ^= 8; // Flip one byte of the full final padding block to zero.

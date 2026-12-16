@@ -9,7 +9,7 @@ type Outcome = Result<any, any>;
 export function assertOk<R extends Outcome>(
   result: R,
   expected?: Result.InferValue<R>,
-): asserts result is Extract<R, { ok: true }> {
+): asserts result is R & { readonly ok: true } {
   if (!result.ok) fail(`Expected Ok, received Error: ${inspect(result.error)}`);
   if (arguments.length > 1) deepStrictEqual(result.value, expected);
 }
@@ -18,7 +18,7 @@ export function assertOk<R extends Outcome>(
 export function assertError<R extends Outcome>(
   result: R,
   expected?: Result.InferError<R>,
-): asserts result is Extract<R, { ok: false }> {
+): asserts result is R & { readonly ok: false } {
   if (result.ok) fail(`Expected Error, received Ok: ${inspect(result.value)}`);
   if (arguments.length > 1) deepStrictEqual(result.error, expected);
 }

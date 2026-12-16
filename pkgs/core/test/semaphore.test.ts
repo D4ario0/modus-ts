@@ -1,3 +1,4 @@
+import { assertError } from "modus.ts/testing";
 import assert from "node:assert/strict";
 import { test, expectTypeOf } from "vite-plus/test";
 import * as Semaphore from "modus.ts/Semaphore";
@@ -24,7 +25,7 @@ test("semaphore grants weighted requests in FIFO order and releases only once", 
   p2.release();
   p3.release();
   assert.equal(Semaphore.available(s), 3);
-  assert.ok((await Semaphore.acquire(s, 4)).isError());
+  assertError(await Semaphore.acquire(s, 4));
 });
 
 test("aborting a queued request unblocks its successor", async () => {
@@ -35,7 +36,7 @@ test("aborting a queued request unblocks its successor", async () => {
   const next = Semaphore.acquire(s);
   controller.abort();
   const cancelledResult = await cancelled;
-  assert.ok(cancelledResult.isError());
+  assertError(cancelledResult);
   assert.ok(cancelledResult.error instanceof Semaphore.Interrupted);
   const permit = (await next).getOrThrow();
   held.release();
@@ -57,14 +58,14 @@ test("withPermits releases after callback rejection and guards defects", async (
 test("local grants reserve permits synchronously and reject invalid weights", async () => {
   const s = root.make(2).getOrThrow();
   assert.ok(Semaphore.isSemaphore(s));
-  assert.ok(root.make(0).isError());
-  assert.ok(s.tryAcquire(1.5).isError());
+  assertError(root.make(0));
+  assertError(s.tryAcquire(1.5));
   const pending = s.acquire(2);
   assert.equal(s.available(), 0);
   const permit = (await pending).getOrThrow();
   Semaphore.release(permit);
   assert.equal(s.available(), 2);
-  assert.ok((await s.acquire(1, AbortSignal.abort())).isError());
+  assertError(await s.acquire(1, AbortSignal.abort()));
   assert.equal((await s.withPermits(2, () => 42)).getOrThrow(), 42);
   assert.equal(s.available(), 2);
 });
@@ -100,8 +101,8 @@ test("custom backends receive capacity, weight and signal and control release", 
     .getOrThrow();
   assert.equal((await Semaphore.available(s)).getOrThrow(), 3);
   assert.equal((await s.tryAcquire()).getOrThrow(), undefined);
-  assert.ok((await s.acquire(4)).isError());
-  assert.ok((await s.acquire(1, AbortSignal.abort())).isError());
+  assertError(await s.acquire(4));
+  assertError(await s.acquire(1, AbortSignal.abort()));
   const result = await Semaphore.withPermits(s, 2, () => 42, controller.signal);
   expectTypeOf(result).toEqualTypeOf<
     Result<number, "offline" | Semaphore.Interrupted | Semaphore.InvalidWeight>

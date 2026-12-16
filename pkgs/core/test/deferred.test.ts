@@ -1,3 +1,4 @@
+import { assertError } from "modus.ts/testing";
 import assert from "node:assert/strict";
 import { test, expectTypeOf } from "vite-plus/test";
 import { AsyncResult, Deferred as root, Result } from "modus.ts";
@@ -26,11 +27,12 @@ test("deferred shares one immutable completion with all waiters", async () => {
   assert.equal(Deferred.fail(d, "bad"), true);
   assert.equal(Deferred.succeed(d, 3), false);
   const result = await a;
-  assert.ok(result.isError());
+  assertError(result);
   assert.equal(result.error, "bad");
   assert.equal(await a, await b);
   const polled = Deferred.poll(d);
-  assert.ok(polled?.isError());
+  assert.ok(polled);
+  assertError(polled);
   assert.equal(polled.error, "bad");
   const success = Deferred.make<undefined>();
   assert.ok(Deferred.succeed(success, undefined));

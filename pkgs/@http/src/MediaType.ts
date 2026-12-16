@@ -78,13 +78,13 @@ export function parse(value: string | null | undefined): Result<Parsed, ParseErr
 /** Recognize application/json and structured +json types, including problem details. */
 export function isJson(value: string | null | undefined): boolean {
   const result = parse(value);
-  return result.isOk() && (result.value.essence === json ||
+  return result.ok && (result.value.essence === json ||
     (result.value.subtype.length > 5 && Str.endsWith(result.value.subtype, "+json")));
 }
 
 /** Recognize application/xml, text/xml and structured +xml types such as SVG. */
 export function isXml(value: string | null | undefined): boolean {
   const result = parse(value);
-  return result.isOk() && (result.value.essence === xml || result.value.essence === "text/xml" ||
+  return result.ok && (result.value.essence === xml || result.value.essence === "text/xml" ||
     (result.value.subtype.length > 4 && Str.endsWith(result.value.subtype, "+xml")));
 }

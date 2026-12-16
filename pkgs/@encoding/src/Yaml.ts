@@ -1522,10 +1522,10 @@ const parseInput = <A>(input: string, f: (parser: YamlParser) => A) => {
  * import { Yaml } from "@modus.ts/encoding"
  *
  * Yaml.parse("port: 8080") // => Result.ok({ port: 8080 })
- * Yaml.parse("port: [8080").isError() // => true
- * Yaml.parse("a: 1\n---\nb: 2").isError() // => true
+ * Yaml.parse("port: [8080").ok // => false
+ * Yaml.parse("a: 1\n---\nb: 2").ok // => false
  * Yaml.parse("port: !!str 8080") // => Result.ok({ port: "8080" })
- * Yaml.parse("port: !custom 8080").isError() // => true
+ * Yaml.parse("port: !custom 8080").ok // => false
  * ```
  *
  * @see {@link parseAll} for parsing a stream of documents
@@ -1560,7 +1560,7 @@ export const parse = (input: string): Result<unknown, ParseError> =>
  *
  * Yaml.parseAll("a: 1\n---\nb: 2\n") // => Result.ok([{ a: 1 }, { b: 2 }])
  * Yaml.parseAll("") // => Result.ok([])
- * Yaml.parseAll("%YAML 1.1\n---\na: yes\n").isError() // => true
+ * Yaml.parseAll("%YAML 1.1\n---\na: yes\n").ok // => false
  * ```
  *
  * @category decoding
@@ -1915,7 +1915,7 @@ const printResult = (print: () => string): Result<string, StringifyError> => {
  * const yaml = Yaml.stringify({ name: "modus.ts", ports: [3000, 3001], version: "1" })
  *
  * yaml // => Result.ok("name: effect\nports:\n  - 3000\n  - 3001\nversion: \"1\"\n")
- * Yaml.stringify({ id: 1n }).isError() // => true
+ * Yaml.stringify({ id: 1n }).ok // => false
  * ```
  *
  * @see {@link stringifyAll} for printing a stream of documents
@@ -2025,11 +2025,11 @@ export const decodeAll = <S extends StandardSchemaV1>(
   v: string,
 ): Result<Array<StandardSchemaV1.InferOutput<S>>, ParseError | Schema.SchemaError | Schema.AsyncSchemaError | Schema.ValidatorError> => {
   const docs = parseAll(v);
-  if (docs.isError()) return Result.error(docs.error);
+  if (!docs.ok) return docs;
   const out: Array<StandardSchemaV1.InferOutput<S>> = [];
   for (const doc of docs.value) {
     const r = Schema.parse(schema, doc);
-    if (r.isError()) return Result.error(r.error);
+    if (!r.ok) return r;
     out.push(r.value);
   }
   return Result.ok(out);

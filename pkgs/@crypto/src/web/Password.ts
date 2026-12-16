@@ -41,7 +41,7 @@ export const hash = (password: string, options: { iterations?: number; provider?
 
 function decode(value: string) {
   const result = Base64.decodeUrl(value);
-  return result.isOk() && Base64.encodeUrl(result.value) === value ? Result.ok(result.value) : fail("Password.verify", "InvalidPasswordHash", "Invalid password record");
+  return result.ok && Base64.encodeUrl(result.value) === value ? Result.ok(result.value) : fail("Password.verify", "InvalidPasswordHash", "Invalid password record");
 }
 
 /** Return Ok(false) for a mismatch or Err for a malformed or unsupported record. */

@@ -77,8 +77,8 @@ export function* ok<T>(v: Iterable<T>): Generator<Result<T, never>, void, undefi
 export const collectResult = <T, E>(v: Iterable<Result<T, E>>): Result<T[], E> => {
   const out: T[] = [];
   for (const r of v) {
-    if (r.isError()) return r;
-    out.push(r.getOrThrow());
+    if (!r.ok) return r;
+    out.push(r.value);
   }
   return Result.ok(out);
 };
@@ -99,8 +99,8 @@ export const partitionResult = <T, E>(v: Iterable<Result<T, E>>): [T[], E[]] => 
   const oks: T[] = [];
   const errors: E[] = [];
   for (const r of v) {
-    if (r.isError()) errors.push(r.error as E);
-    else oks.push(r.getOrThrow());
+    if (!r.ok) errors.push(r.error);
+    else oks.push(r.value);
   }
   return [oks, errors];
 };
@@ -121,8 +121,8 @@ export function* mapOk<T, U, E>(
   f: (t: T) => U,
 ): Generator<Result<U, E>, void, undefined> {
   for (const r of v) {
-    if (r.isError()) return yield r;
-    yield Result.ok(guard("Iter.mapOk callback", () => f(r.getOrThrow()))) as Result<U, E>;
+    if (!r.ok) return yield r;
+    yield Result.ok(guard("Iter.mapOk callback", () => f(r.value))) as Result<U, E>;
   }
 }
 
@@ -142,7 +142,7 @@ export function* mapError<T, E, E2>(
   f: (e: E) => E2,
 ): Generator<Result<T, E2>, void, undefined> {
   for (const r of v) {
-    if (r.isError()) return yield Result.error(guard("Iter.mapError callback", () => f(r.error as E))) as Result<T, E2>;
+    if (!r.ok) return yield Result.error(guard("Iter.mapError callback", () => f(r.error))) as Result<T, E2>;
     yield r;
   }
 }
@@ -165,10 +165,10 @@ export function* andThen<T, U, E, E2>(
   f: (t: T) => Result<U, E2>,
 ): Generator<Result<U, E | E2>, void, undefined> {
   for (const r of v) {
-    if (r.isError()) return yield r;
-    const next = guard("Iter.andThen callback", () => f(r.getOrThrow()));
+    if (!r.ok) return yield r;
+    const next = guard("Iter.andThen callback", () => f(r.value));
     yield next;
-    if (next.isError()) return;
+    if (!next.ok) return;
   }
 }
 
@@ -188,9 +188,9 @@ export function* tap<T, E>(
   f: (t: T) => void,
 ): Generator<Result<T, E>, void, undefined> {
   for (const r of v) {
-    if (r.isOk()) guard("Iter.tap callback", () => f(r.getOrThrow()));
+    if (r.ok) guard("Iter.tap callback", () => f(r.value));
     yield r;
-    if (r.isError()) return;
+    if (!r.ok) return;
   }
 }
 
@@ -217,8 +217,8 @@ function* chunkResults<T, E>(
 ): Generator<Result<T[], E>, void, undefined> {
   let buf: T[] = [];
   for (const r of v) {
-    if (r.isError()) return yield r;
-    buf.push(r.getOrThrow());
+    if (!r.ok) return yield r;
+    buf.push(r.value);
     if (buf.length === n) {
       yield Result.ok(buf);
       buf = [];

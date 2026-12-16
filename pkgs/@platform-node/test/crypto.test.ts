@@ -1,3 +1,4 @@
+import { assertError } from "modus.ts/testing";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { generateKeyPairSync, createHash, createHmac, hkdfSync, pbkdf2Sync } from "node:crypto";
@@ -11,7 +12,7 @@ test("digests match the pure implementations and legacy SHA-1 works", () => {
   assert.deepEqual(Hash.digest("SHA-256", "abc").getOrThrow(), SyncHash.sha256("abc"));
   assert.equal(Hash.digest("SHA-1", "abc").getOrThrow().toHex(), "a9993e364706816aba3e25717850c26c9cd0d89d");
   assert.equal(Hash.digest("MD5", "abc").getOrThrow().toHex(), createHash("md5").update("abc").digest("hex"));
-  assert.ok(Hash.digest("nope" as never, "abc").isError());
+  assertError(Hash.digest("nope" as never, "abc"));
 });
 
 test("HMAC matches pure code, supports SHA-1, verifies in constant time and rejects empty keys", () => {
@@ -72,5 +73,5 @@ test("RSA: PKCS#8 import, SHA-1 and SHA-256 signatures, PSS, OAEP and JWK", () =
   assert.equal(Rsa.decrypt(imported, new Uint8Array(256)).errorOrNull()?.reason._tag, "DecryptionFailed");
   assert.equal(Rsa.exportJwk(imported).getOrThrow().kty, "RSA");
   assert.equal("d" in Rsa.exportJwk(imported).getOrThrow(), false);
-  assert.ok(Rsa.importPrivateKey(new Uint8Array(10)).isError());
+  assertError(Rsa.importPrivateKey(new Uint8Array(10)));
 });

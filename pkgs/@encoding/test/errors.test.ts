@@ -1,3 +1,4 @@
+import { assertError } from "modus.ts/testing";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Xml, Yaml, isEncodingError, type EncodingError } from "@modus.ts/encoding";
@@ -7,7 +8,7 @@ test("shared codec errors retain their constructors and tags", () => {
   assert.equal(Errors.XmlParseError, Xml.ParseError);
   assert.equal(Errors.YamlParseError, Yaml.ParseError);
   const result = Xml.parse("<open>");
-  assert.ok(result.isError());
+  assertError(result);
   const value: unknown = result.error;
   assert.ok(isEncodingError(value));
   const error: EncodingError = value;

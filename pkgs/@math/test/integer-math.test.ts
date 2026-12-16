@@ -1,3 +1,4 @@
+import { assertError, unwrapError } from "modus.ts/testing";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Num } from "modus.ts";
@@ -8,17 +9,17 @@ const max = Number.MAX_SAFE_INTEGER;
 test("combinatorics preserves exact safe counts and stops on overflow", () => {
   assert.equal(M.factorial(0).getOrThrow(), 1);
   assert.equal(M.factorial(18).getOrThrow(), 6402373705728000);
-  assert.ok(M.factorial(19).isError());
-  assert.ok(M.factorial(max).isError());
+  assertError(M.factorial(19));
+  assertError(M.factorial(max));
   assert.equal(M.binomial(0, 0).getOrThrow(), 1);
   assert.equal(M.binomial(52, 5).getOrThrow(), 2598960);
   assert.equal(M.binomial(56, 28).getOrThrow(), 7648690600760440);
   assert.equal(M.binomial(max, max - 1).getOrThrow(), max);
-  assert.ok(M.binomial(57, 28).isError());
-  assert.ok(M.binomial(max, 2 ** 51).isError());
-  assert.ok(M.binomial(3, 4).isError());
-  assert.ok(M.binomial(3, -1).isError());
-  assert.ok(M.factorial(-1).isError());
+  assertError(M.binomial(57, 28));
+  assertError(M.binomial(max, 2 ** 51));
+  assertError(M.binomial(3, 4));
+  assertError(M.binomial(3, -1));
+  assertError(M.factorial(-1));
 });
 
 test("Bézout identity and modular inverses hold with signs and safe integer extremes", () => {
@@ -28,7 +29,7 @@ test("Bézout identity and modular inverses hold with signs and safe integer ext
       assert.equal(gcd, Num.gcd(a, b).getOrThrow());
       assert.equal(BigInt(a) * BigInt(x) + BigInt(b) * BigInt(y), BigInt(gcd));
       const inverse = M.modInverse(a, b);
-      if (b <= 1 || gcd !== 1) assert.ok(inverse.isError());
+      if (b <= 1 || gcd !== 1) assertError(inverse);
       else {
         const i = inverse.getOrThrow();
         assert.ok(i >= 0 && i < b);
@@ -44,8 +45,8 @@ test("modular powers avoid unsafe products and handle exponent zero", () => {
   assert.equal(M.modPow(-2, 5, 7).getOrThrow(), 3);
   assert.equal(M.modPow(max - 1, max, max).getOrThrow(), max - 1);
   assert.equal(M.modPow(max - 123, 37, max).getOrThrow(), Number(BigInt(max - 123) ** 37n % BigInt(max)));
-  assert.ok(M.modPow(2, -1, 3).isError());
-  assert.ok(M.modPow(2, 3, 0).isError());
+  assertError(M.modPow(2, -1, 3));
+  assertError(M.modPow(2, 3, 0));
 });
 
 test("primality agrees with trial division and rejects strong pseudoprimes", () => {
@@ -68,8 +69,8 @@ test("factors are ordered, preserve multiplicity and reconstruct the input", () 
     assert.ok(factors.every((p, i) => M.isPrime(p) && (!i || p >= factors[i - 1])));
     assert.equal(factors.reduce((a, b) => a * b, 1), n);
   }
-  assert.ok(M.primeFactors(0).isError());
-  assert.ok(M.primeFactors(-5).isError());
+  assertError(M.primeFactors(0));
+  assertError(M.primeFactors(-5));
 });
 
 test("invalid operands produce typed errors or false", () => {
@@ -79,7 +80,7 @@ test("invalid operands produce typed errors or false", () => {
       M.factorial(v), M.binomial(v, 1), M.binomial(4, v), M.primeFactors(v),
       M.extendedGcd(v, 1), M.extendedGcd(1, v), M.modInverse(v, 3), M.modInverse(1, v),
       M.modPow(v, 1, 3), M.modPow(2, v, 3), M.modPow(2, 1, v),
-    ]) assert.ok(result.isError() && result.error instanceof MathError);
+    ]) assert.ok(unwrapError(result) instanceof MathError);
   }
 });
 
@@ -95,10 +96,10 @@ test("modulo complement handles negative sums and exact multiples", () => {
   assert.equal(M.moduloComplement(-20, 10).getOrThrow(), 0);
   for (const v of [0.1, max + 1, Infinity, NaN]) {
     const r = M.moduloComplement(v, 1);
-    assert.ok(r.isError() && r.error.message.includes("sum"));
+    assert.match(unwrapError(r).message, /sum/);
   }
   for (const v of [0, -1, 0.1, max + 1, Infinity, NaN]) {
     const r = M.moduloComplement(2, v);
-    assert.ok(r.isError() && r.error.message.includes("modulus"));
+    assert.match(unwrapError(r).message, /modulus/);
   }
 });

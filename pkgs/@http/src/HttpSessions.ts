@@ -94,14 +94,14 @@
 //         },
 //         catch: failure("read", key),
 //       });
-//       if (stored.isErr()) return Result.err(stored.error);
+//       if (!stored.ok) return stored;
 //       if (stored.value == null) return Result.ok(null);
 //       const parsed = await parseAsync(schemas[key], stored.value);
-//       return Result.ok(parsed.isOk() ? parsed.value : null);
+//       return Result.ok(parsed.ok ? parsed.value : null);
 //     },
 //     async save(key, value) {
 //       const parsed = await parseAsync(schemas[key], value);
-//       if (parsed.isErr()) return Result.err(parsed.error);
+//       if (!parsed.ok) return parsed;
 //       return Result.tryPromise({
 //         try: async () => {
 //           const sid = sessionId() ?? (id = crypto.randomUUID());

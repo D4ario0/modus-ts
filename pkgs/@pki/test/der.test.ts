@@ -1,3 +1,4 @@
+import { assertError } from "modus.ts/testing";
 import assert from "node:assert/strict";
 import { generateKeyPairSync } from "node:crypto";
 import { test } from "node:test";
@@ -18,10 +19,10 @@ test("DER retains views and absolute offsets within a sliced input", () => {
   assert.deepEqual(field.content, hex("020105"));
   assert.equal(Der.explicit(field, 0).flatMap(Der.integer).getOrThrow(), 5n);
   assert.deepEqual(Der.octets(octets).getOrThrow(), hex("aa"));
-  assert.ok(Der.explicit(field, 1).isError());
-  assert.ok(Der.explicit(parse("a000"), 0).isError());
-  assert.ok(Der.explicit(parse("a00405000500"), 0).isError());
-  assert.ok(Der.children(octets).isError());
+  assertError(Der.explicit(field, 1));
+  assertError(Der.explicit(parse("a000"), 0));
+  assertError(Der.explicit(parse("a00405000500"), 0));
+  assertError(Der.children(octets));
 });
 
 test("signed integers, unsigned magnitudes, OIDs and bit strings", () => {
@@ -29,12 +30,12 @@ test("signed integers, unsigned magnitudes, OIDs and bit strings", () => {
   assert.equal(Der.integer(parse("020900ffffffffffffffff")).getOrThrow(), (1n << 64n) - 1n);
   assert.deepEqual(Der.unsigned(parse("02020080")).getOrThrow(), hex("80"));
   assert.deepEqual(Der.unsigned(parse("020100")).getOrThrow(), hex("00"));
-  assert.ok(Der.unsigned(parse("020180")).isError());
+  assertError(Der.unsigned(parse("020180")));
   assert.equal(Der.oid(parse("0603883703")).getOrThrow(), "2.999.3");
   assert.deepEqual(Der.bitString(parse("030203f8")).getOrThrow(), { bytes: hex("f8"), unusedBits: 3 });
   const nil = parse("0500");
   for (const decode of [Der.oid, Der.integer, Der.unsigned, Der.bitString, Der.octets])
-    assert.ok(decode(nil).isError());
+    assertError(decode(nil));
 });
 
 test("DER rejects malformed headers, values, enclosing lengths and trailing data", () => {
@@ -53,7 +54,7 @@ test("DER rejects malformed headers, values, enclosing lengths and trailing data
 
 test("BER opt-in handles nested indefinite OCTET STRINGs and preserves end markers only in raw", () => {
   const input = hex("3080 2480 0401aa 2480 0402bbcc 0000 0000 020100 0000");
-  assert.ok(Der.parse(input).isError());
+  assertError(Der.parse(input));
   const root = Der.parse(input, ber).getOrThrow();
   const [chunks, next] = Der.children(root).getOrThrow();
   assert.deepEqual(root.raw, input);
@@ -62,9 +63,9 @@ test("BER opt-in handles nested indefinite OCTET STRINGs and preserves end marke
   assert.equal(Der.integer(next).getOrThrow(), 0n);
   assert.ok(Der.parse(hex("04820001aa"), ber).ok);
   for (const input of ["04800000", "3080", "308000", "30800500", "30020000", "24800201000000", "300230800000"])
-    assert.ok(Der.parse(hex(input), ber).isError(), input);
+    assertError(Der.parse(hex(input), ber));
   const deep = hex("3080".repeat(1000) + "0000".repeat(1000));
-  assert.ok(Der.parse(deep, ber).isError());
+  assertError(Der.parse(deep, ber));
 });
 
 test("RSA SPKI from Node agrees with DER algorithm, modulus and exponent", () => {
@@ -79,5 +80,5 @@ test("RSA SPKI from Node agrees with DER algorithm, modulus and exponent", () =>
   const [n, e] = Der.parse(key.bytes).flatMap(Der.children).getOrThrow();
   assert.equal(Buffer.from(Der.unsigned(n).getOrThrow()).toString("base64url"), jwk.n);
   assert.equal(Buffer.from(Der.unsigned(e).getOrThrow()).toString("base64url"), jwk.e);
-  for (let end = 0; end < bytes.length; end++) assert.ok(Der.parse(bytes.subarray(0, end)).isError());
+  for (let end = 0; end < bytes.length; end++) assertError(Der.parse(bytes.subarray(0, end)));
 });

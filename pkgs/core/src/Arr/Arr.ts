@@ -126,8 +126,8 @@ export function partitionMap<T, U, E>(v: readonly T[], f: Selector<T, Result<U, 
   const errors: E[] = [];
   v.forEach((item, i) => {
     const result = guard("Arr.partitionMap", () => f(item, i));
-    if (result.isError()) errors.push(result.error as E);
-    else values.push(result.getOrThrow());
+    if (!result.ok) errors.push(result.error);
+    else values.push(result.value);
   });
   return [values, errors];
 }
@@ -145,8 +145,8 @@ export function traverse<T, U, E>(v: readonly T[], f: Selector<T, Result<U, E>>)
   const values: U[] = [];
   for (const [index, item] of v.entries()) {
     const result = guard("Arr.traverse", () => f(item, index));
-    if (result.isError()) return result;
-    values.push(result.getOrThrow());
+    if (!result.ok) return result;
+    values.push(result.value);
   }
   return Result.ok(values);
 }
@@ -453,8 +453,8 @@ export class ImmutableArray<T> implements Iterable<T> {
   }
   traverse<U, E>(fn: Selector<T, Result<U, E>>): Result<ImmutableArray<U>, E> {
     const result = traverse(this.#items, fn);
-    if (result.isError()) return result;
-    return Result.ok(new ImmutableArray(result.getOrThrow()));
+    if (!result.ok) return result;
+    return Result.ok(new ImmutableArray(result.value));
   }
   reduce<B>(initial: B, fn: (acc: B, item: T, index: number) => B) {
     return guard("Arr.reduce", () => this.#items.reduce((acc, item, i) => fn(acc, item, i), initial));

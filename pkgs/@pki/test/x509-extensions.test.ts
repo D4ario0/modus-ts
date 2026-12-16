@@ -1,3 +1,4 @@
+import { assertError, unwrapError } from "modus.ts/testing";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { X509Certificate } from "node:crypto";
@@ -168,13 +169,13 @@ test("verify accepts ECDSA, Ed25519, RSA PKCS#1 and RSA-PSS signatures and rejec
 
   const other = read("leaf.pem");
   assert.equal((await X509.verify(read("pss.pem"), other)).getOrThrow(), true);
-  assert.equal((await X509.verify(read("ed-leaf.pem"), read("ed.pem"))).isError(), true);
+  assertError(await X509.verify(read("ed-leaf.pem"), read("ed.pem")));
   const mismatch = await X509.verify(read("leaf.pem"), read("ed.pem"));
-  assert.equal(mismatch.isError() && mismatch.error.reason._tag, "InvalidKey");
+  assert.equal(unwrapError(mismatch).reason._tag, "InvalidKey");
 
   if (!sha1Available) return;
   const sha1 = read("sha1.pem");
   const refused = await X509.verify(sha1, sha1);
-  assert.equal(refused.isError() && refused.error.reason._tag, "UnsupportedAlgorithm");
+  assert.equal(unwrapError(refused).reason._tag, "UnsupportedAlgorithm");
   assert.equal((await X509.verify(sha1, sha1, { allowSha1: true })).getOrThrow(), true);
 });

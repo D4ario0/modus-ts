@@ -9,7 +9,7 @@
  *
  * const res = await fetch("https://example.com/data.ndjson");
  * for await (const line of TextStream.lines(TextStream.decode(res.body!))) {
- *   if (line.isError()) break; // invalid UTF-8
+ *   if (!line.ok) break; // invalid UTF-8
  *   handle(line.value);
  * }
  * ```
@@ -86,7 +86,7 @@ export async function* lines<E>(
 ): AsyncGenerator<Result<string, E>, void, undefined> {
   let buf = "";
   for await (const r of v) {
-    if (r.isError()) return yield r;
+    if (!r.ok) return yield r;
     buf += r.getOrThrow();
     const re = /\r\n|\n|\r/g;
     let start = 0;

@@ -1,3 +1,4 @@
+import { assertError, unwrapError } from "modus.ts/testing";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Equal, Hash } from "modus.ts";
@@ -29,16 +30,17 @@ test("parse accepts decimal syntax and rejects everything else", () => {
   assert.equal(d("1e-3").toString(), "0.001");
   for (const bad of ["", " 1", "1 ", "NaN", "Infinity", "1_0", "0x10", "1e", "--1", "1e999999"]) {
     const result = BigDecimal.parse(bad);
-    assert.ok(result.isError(), bad);
-    assert.ok(result.error instanceof MathError && result.error.kind === "Parse");
+    assertError(result);
+    assert.ok(result.error instanceof MathError, bad);
+    assert.equal(result.error.kind, "Parse", bad);
   }
 });
 
 test("fromNumber uses the shortest spelling and rejects non-finite numbers", () => {
   assert.equal(BigDecimal.fromNumber(0.1).getOrThrow().toString(), "0.1");
   assert.equal(BigDecimal.fromNumber(1e21).getOrThrow().toString(), "1000000000000000000000");
-  assert.ok(BigDecimal.fromNumber(NaN).isError());
-  assert.ok(BigDecimal.fromNumber(Infinity).isError());
+  assertError(BigDecimal.fromNumber(NaN));
+  assertError(BigDecimal.fromNumber(Infinity));
   assert.throws(() => BigDecimal.fromInt(1.5), RangeError);
 });
 
@@ -62,9 +64,9 @@ test("division rounds to the requested scale with each mode", () => {
 
 test("division rejects zero divisors and absurd scales", () => {
   const zero = d("1").div(BigDecimal.zero, { scale: 2 });
-  assert.ok(zero.isError() && zero.error.kind === "DivisionByZero");
+  assert.equal(unwrapError(zero).kind, "DivisionByZero");
   const scale = d("1").div(d("3"), { scale: 1.5 });
-  assert.ok(scale.isError() && scale.error.kind === "InvalidInput");
+  assert.equal(unwrapError(scale).kind, "InvalidInput");
 });
 
 test("round and toFixed", () => {

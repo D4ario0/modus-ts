@@ -15,9 +15,9 @@ export { AsyncResult } from "../internal/result.ts";
 /** Types for narrowing outcomes and extracting values and errors from operations. */
 export namespace Result {
   /** A failed result whose `error` is an `E`. Construct it with `Result.error(error)`. */
-  export type Error<E> = ResultBase<never, E>;
+  export type Error<E> = ResultBase<never, E, false>;
   /** A successful result whose `value` is a `V`. Construct it with `Result.ok(value)`. */
-  export type Ok<V> = ResultBase<V, never>;
+  export type Ok<V> = ResultBase<V, never, true>;
   /**
    * Extract the failure type from a result or async result. Other types produce `never`.
    *

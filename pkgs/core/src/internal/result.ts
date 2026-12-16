@@ -708,7 +708,7 @@ export class AsyncResult<Value, Err> extends Promise<OuterResult<Value, Err>> {
 /**
  * Represents the outcome of an operation that can either succeed or fail.
  */
-export class Result<Value, Err> {
+export class Result<Value, Err, Ok extends boolean = boolean> {
   private readonly _value: Value;
   private readonly _error: Err;
 
@@ -767,7 +767,7 @@ export class Result<Value, Err> {
    * ```
    */
   get value() {
-    return this._value as ValueOr<Value, Err, undefined>;
+    return this._value as Ok extends true ? Value : undefined;
   }
 
   /**
@@ -797,7 +797,7 @@ export class Result<Value, Err> {
    * ```
    */
   get error() {
-    return this._error as ErrorOr<Value, Err, undefined>;
+    return this._error as Ok extends false ? Err : undefined;
   }
 
   private get success() {
@@ -809,50 +809,9 @@ export class Result<Value, Err> {
   }
 
   get ok() {
-    return this.success as [Err] extends [never] ? true : false;
+    return this.success as Ok;
   }
 
-  /**
-   * @deprecated use `Result.ok` instead.
-   * Type guard that checks whether the result is successful.
-   *
-   * @returns `true` if the result is successful, otherwise `false`.
-   *
-   * @example
-   * checking if a result is successful
-   * ```ts
-   * declare const result: Result<number, Error>;
-   *
-   * if (result.isOk()) {
-   * 	 result.value; // number
-   * }
-   * ```
-   */
-  isOk(): this is [Value] extends [never] ? never : OuterResult.Ok<Value> {
-    return this.success;
-  }
-
-  /**
-   * @deprecated use `Result.ok` instead.
-   * Type guard that checks whether the result is successful.
-   *
-   * @returns `true` if the result represents a failure, otherwise `false`.
-   *
-   * @example
-   * checking if a result represents a failure
-   * ```ts
-   * declare const result: Result<number, Error>;
-   *
-   * if (result.isError()) {
-   * 	 result.error; // Error
-   * }
-   * ```
-   */
-  isError(): this is [Err] extends [never] ? never : OuterResult.Error<Err> {
-    return this.failure;
-  }
-
-  /**
   /**
    * @returns the encapsulated error if the result is a failure, otherwise `null`.
    */

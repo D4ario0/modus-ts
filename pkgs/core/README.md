@@ -334,10 +334,10 @@ a `Result`. Each tagged error includes the input and original cause.
 import { DateTime, Temporal } from "modus.ts";
 
 const date = DateTime.parseDate("2024-02-29");
-if (date.isOk()) console.log(date.value.add({ days: 1 }).toString()); // 2024-03-01
+if (date.ok) console.log(date.value.add({ days: 1 }).toString()); // 2024-03-01
 
 const delay = DateTime.parseDuration("5 minutes");
-if (delay.isOk()) console.log(Temporal.Now.instant().add(delay.value));
+if (delay.ok) console.log(Temporal.Now.instant().add(delay.value));
 ```
 
 Use `parseDate`, `parseTime` and `parseDateTime` for local values,

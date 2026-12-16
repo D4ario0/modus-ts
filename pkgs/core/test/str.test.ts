@@ -1,3 +1,4 @@
+import { assertError } from "modus.ts/testing";
 import assert from "node:assert/strict";
 import { test } from "vite-plus/test";
 import { Panic, Str } from "modus.ts";
@@ -163,6 +164,6 @@ test("invalid output lengths never escape as RangeError", () => {
       assert.ok(f("ab", n).errorOrNull() instanceof Str.InvalidLength);
     }
   }
-  assert.ok(Str.repeat("ab", Number.MAX_SAFE_INTEGER).isError());
+  assertError(Str.repeat("ab", Number.MAX_SAFE_INTEGER));
   assert.equal(Str.truncate("hello", 3).getOrThrow(), "he…");
 });

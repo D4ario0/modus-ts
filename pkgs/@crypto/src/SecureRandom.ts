@@ -135,7 +135,7 @@ function ordered(bits: bigint, encode: (time: bigint, suffix: bigint) => string)
     if (now > last) {
       const seed = Result.try(() => globalThis.crypto.getRandomValues(new Uint8Array(10)),
         cause => cryptoError("ordered identifier", cause));
-      if (seed.isError()) return seed;
+      if (!seed.ok) return seed;
       suffix = BigInt("0x" + seed.value.toHex()) & mask;
       last = now;
     } else {

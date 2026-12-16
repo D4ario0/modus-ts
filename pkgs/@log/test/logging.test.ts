@@ -1,3 +1,4 @@
+import { assertOk, assertError } from "modus.ts/testing";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Logger, LogLevel, Formatter, LogRecord, Sink, Filter } from "@modus.ts/log";
@@ -117,7 +118,9 @@ test("batch flushes serialize async deliveries and close drains exactly once", a
   await Promise.resolve();
   assert.deepEqual(batches, [[event.message, event.message]]);
   gate.resolve();
-  assert.ok((await first).isOk() && (await last).isOk() && (await sink.close()).isOk());
+  assertOk(await first);
+  assertOk(await last);
+  assertOk(await sink.close());
   assert.deepEqual(batches[1], ["last"]);
   assert.equal(batches.length, 2);
   assert.throws(() => sink(event), isPanic);
@@ -131,7 +134,7 @@ test("timer deliveries and failures are observable through close", async () => {
   sink(event);
   await delivered.promise;
   const result = await sink.close();
-  assert.ok(result.isError() && result.error === "disk");
+  assertError(result, "disk");
   const failure = Sink.batched(Formatter.json, { flush() { throw Error("bug"); } });
   failure(event);
   await assert.rejects(failure.close(), isPanic);

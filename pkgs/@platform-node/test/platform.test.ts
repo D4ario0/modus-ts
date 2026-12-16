@@ -1,3 +1,4 @@
+import { assertOk, assertError } from "modus.ts/testing";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { mkdtemp, rm } from "node:fs/promises";
@@ -16,17 +17,17 @@ test("FileSystem reads, writes and reports typed errors", async () => {
   try {
     const file = join(dir, "a.txt");
     assert.equal((await FS.exists(file)).getOrThrow(), false);
-    assert.ok((await FS.writeFile(file, "año", { exclusive: true })).isOk());
+    assertOk(await FS.writeFile(file, "año", { exclusive: true }));
     const again = await FS.writeFile(file, "x", { exclusive: true });
     assert.equal(again.errorOrNull()?.code, "EEXIST");
     assert.equal((await FS.readTextFile(pathToFileURL(file))).getOrThrow(), "año");
-    assert.ok((await FS.appendFile(file, "!")).isOk());
+    assertOk(await FS.appendFile(file, "!"));
     assert.equal((await FS.readTextFile(file)).getOrThrow(), "año!");
-    assert.ok((await FS.writeFile(file, new Uint8Array([0xff]))).isOk());
-    assert.ok((await FS.readTextFile(file)).isError());
+    assertOk(await FS.writeFile(file, new Uint8Array([0xff])));
+    assertError(await FS.readTextFile(file));
     assert.equal((await FS.readFile(join(dir, "missing"))).errorOrNull()?.code, "ENOENT");
     assert.equal((await FS.exists(file)).getOrThrow(), true);
-    assert.ok((await FS.makeDirectory(join(dir, "x", "y"))).isOk());
+    assertOk(await FS.makeDirectory(join(dir, "x", "y")));
     assert.deepEqual((await FS.readDirectory(dir)).getOrThrow().sort(), ["a.txt", "x"]);
   } finally { await rm(dir, { recursive: true }); }
 });

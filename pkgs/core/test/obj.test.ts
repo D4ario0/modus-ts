@@ -1,3 +1,4 @@
+import { unwrapError } from "modus.ts/testing";
 import assert from "node:assert/strict";
 import { test } from "vite-plus/test";
 import { Obj, isPanic } from "modus.ts";
@@ -72,7 +73,7 @@ test("shallow writes preserve the source and allow type changes", () => {
   assert.equal(Obj.update(v, "id", n => String(n)).getOrThrow().id, "1");
   const dict: Record<string, number> = {};
   const r = Obj.update(dict, "missing", () => assert.fail());
-  assert.ok(r.isError() && r.error._tag === "Obj.MissingKeyError");
+  assert.equal(unwrapError(r)._tag, "Obj.MissingKeyError");
   assert.equal(v.id, 1);
 });
 

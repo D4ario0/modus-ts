@@ -1,3 +1,4 @@
+import { assertOk, assertError, unwrapError } from "modus.ts/testing";
 import assert from "node:assert/strict";
 import { createHash, createHmac } from "node:crypto";
 import { test } from "node:test";
@@ -96,22 +97,22 @@ test("generated keys, mismatched keys and provider errors", async () => {
     "encrypt",
   ]);
   const rejected = await Web.Mac.sign(message, wrong);
-  assert.ok(rejected.isError() && rejected.error instanceof CryptoError);
-  assert.ok((await Web.Mac.key(new Uint8Array())).isError());
-  assert.ok((await Web.Hash.digest("", "SHA-1" as Web.Hash.Algorithm)).isError());
-  assert.ok((await Web.Mac.generateKey("SHA-1" as Web.Mac.Algorithm)).isError());
+  assert.ok(unwrapError(rejected) instanceof CryptoError);
+  assertError(await Web.Mac.key(new Uint8Array()));
+  assertError(await Web.Hash.digest("", "SHA-1" as Web.Hash.Algorithm));
+  assertError(await Web.Mac.generateKey("SHA-1" as Web.Mac.Algorithm));
 });
 
 test("sample large byte arrays and both interval conventions", () => {
   assert.equal(secure.randomBytes(0).getOrThrow().length, 0);
   assert.equal(secure.randomBytes(65537).getOrThrow().length, 65537);
-  for (const n of [-1, 1.5, Infinity, NaN]) assert.ok(secure.randomBytes(n).isError());
+  for (const n of [-1, 1.5, Infinity, NaN]) assertError(secure.randomBytes(n));
   assert.equal(secure.intBetween(2, 2).getOrThrow(), 2);
   assert.equal(secure.intBetween(2, 3, { halfOpen: true }).getOrThrow(), 2);
-  assert.ok(secure.intBetween(2, 2, { halfOpen: true }).isError());
-  assert.ok(secure.intBetween(2, 1).isError());
-  assert.ok(secure.intBetween(1.5, 3).isError());
-  assert.ok(secure.intBetween(0, 2 ** 53).isError());
+  assertError(secure.intBetween(2, 2, { halfOpen: true }));
+  assertError(secure.intBetween(2, 1));
+  assertError(secure.intBetween(1.5, 3));
+  assertError(secure.intBetween(0, 2 ** 53));
   const sample = secure.intBetween(Number.MIN_SAFE_INTEGER, Number.MAX_SAFE_INTEGER).getOrThrow();
   assert.ok(Number.isSafeInteger(sample));
   const draws = [0xffffffff, 5];
@@ -155,14 +156,14 @@ test("unavailable crypto returns typed failures without a pseudo-random fallback
   try {
     Object.defineProperty(globalThis, "crypto", { configurable: true, value: undefined });
     const result = await Web.Hash.digest("test", "SHA-256");
-    assert.ok(result.isError() && result.error instanceof CryptoError);
-    assert.ok((await Web.Mac.generateKey()).isError());
-    assert.ok(secure.randomBytes(4).isError());
+    assert.ok(unwrapError(result) instanceof CryptoError);
+    assertError(await Web.Mac.generateKey());
+    assertError(secure.randomBytes(4));
     const sealed = Sync.Aead.make("AES-GCM", new Uint8Array(32)).flatMap((box) => box.seal("test"));
     assert.ok(!sealed.ok && sealed.error.reason._tag === "ProviderUnavailable");
-    assert.ok(secure.intBetween(0, 10).isError());
-    assert.ok(secure.shuffle([1, 2]).isError());
-    assert.ok(secure.uuidV4().isError());
+    assertError(secure.intBetween(0, 10));
+    assertError(secure.shuffle([1, 2]));
+    assertError(secure.uuidV4());
   } finally {
     Object.defineProperty(globalThis, "crypto", original);
   }
@@ -198,5 +199,5 @@ test("algorithm constants", async () => {
     ],
     ["RSA-PSS", "X25519", "AES-CBC"],
   );
-  assert.ok((await Web.Hash.digest("abc", Web.Hash.Algorithm.SHA384)).isOk());
+  assertOk(await Web.Hash.digest("abc", Web.Hash.Algorithm.SHA384));
 });

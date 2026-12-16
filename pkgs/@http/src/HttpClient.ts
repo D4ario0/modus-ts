@@ -146,7 +146,7 @@ export function fetch<A extends "text" | "bytes">(
  * @example
  * ```ts
  * const res = await HttpClient.fetch("https://example.com/health", { as: "response" });
- * if (res.isOk() && res.value.status === 200) { ... }
+ * if (res.ok && res.value.status === 200) { ... }
  * ```
  * @category requests
  */
@@ -194,9 +194,9 @@ async function execute(input: string | URL | Request, options: Options & { outpu
   });
   try {
     for (const hook of [...(init.plugins ?? []), { onSuccess, onError }]) {
-      if (result.isError()) {
-        await hook.onError?.({ error: result.error, response: sent.isOk() ? sent.value : undefined });
-      } else if (sent.isOk()) {
+      if (!result.ok) {
+        await hook.onError?.({ error: result.error, response: sent.ok ? sent.value : undefined });
+      } else if (sent.ok) {
         await hook.onSuccess?.({ data: result.value, response: sent.value });
       }
     }
@@ -225,7 +225,7 @@ async function request(
     if (!policy.ok) return Result.error(policy.error);
     if (isJsonBody(body)) {
       const encoded = stringify(body);
-      if (encoded.isError()) return Result.error(encoded.error);
+      if (!encoded.ok) return encoded;
       init.body = encoded.value;
       const inherited = typeof input === "object" && "headers" in input ? input.headers : undefined;
       const headers = new Headers(init.headers ?? inherited);
@@ -454,21 +454,21 @@ export function make<const Routes extends Record<string, Route>>(
         new Headers(options.headers).forEach((value, key) => headers.set(key, value));
         return { url, headers };
       }, cause => new FetchError({ cause, message: "Invalid route or headers" }));
-      if (prepared.isError()) return prepared;
+      if (!prepared.ok) return prepared;
       const { url, headers } = prepared.value;
       const init: Omit<Options, "as"> = { ...defaults, ...options, headers, method: route.method ?? "GET" };
       init.plugins = [...(defaults.plugins ?? []), ...(options.plugins ?? [])];
       if (route.query) {
         const parsed = await parseAsync(route.query, query);
-        if (parsed.isError()) return parsed;
+        if (!parsed.ok) return parsed;
         query = parsed.value;
       }
       if (query) init.query = { ...defaults.query, ...query };
       if (route.input) {
         const parsed = await parseAsync(route.input, body);
-        if (parsed.isError()) return parsed;
+        if (!parsed.ok) return parsed;
         const encoded = stringify(parsed.value);
-        if (encoded.isError()) return encoded;
+        if (!encoded.ok) return encoded;
         init.body = encoded.value;
         if (!headers.has("content-type")) headers.set("content-type", MediaType.json);
       } else {

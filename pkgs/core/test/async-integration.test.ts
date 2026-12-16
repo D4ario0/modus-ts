@@ -1,3 +1,4 @@
+import { assertError } from "modus.ts/testing";
 import assert from "node:assert/strict";
 import { test, expectTypeOf } from "vite-plus/test";
 import { AsyncResult, Cache, Deferred, Result, Schedule, Semaphore } from "modus.ts";
@@ -46,7 +47,7 @@ test("generic retry policies preserve the loader's specific error type", async (
   const result = await Cache.getOrLoad(cache, "price", () =>
     Schedule.retry(Schedule.recurs(0), (): Result<number, string> => Result.error("busy")),
   );
-  assert.ok(result.isError());
+  assertError(result);
   assert.equal(result.error, "busy");
 });
 

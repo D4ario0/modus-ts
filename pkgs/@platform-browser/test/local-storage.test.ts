@@ -1,3 +1,4 @@
+import { assertError, unwrapError } from "modus.ts/testing";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import * as Schema from "modus.ts/Schema";
@@ -62,15 +63,15 @@ test("invalid writes preserve old data and corrupted entries remain removable", 
   prefs.set("zoom", 2).getOrThrow();
   for (const value of [-1, NaN]) {
     const r = prefs.set("zoom", value);
-    assert.ok(r.isError() && r.error instanceof Schema.SchemaError);
+    assert.ok(unwrapError(r) instanceof Schema.SchemaError);
   }
   assert.equal(prefs.get("zoom").getOrThrow(), 2);
   storage.data.set("zoom", "false");
   const wrong = prefs.get("zoom");
-  assert.ok(wrong.isError() && wrong.error instanceof Schema.SchemaError);
+  assert.ok(unwrapError(wrong) instanceof Schema.SchemaError);
   storage.data.set("zoom", "{");
   const malformed = prefs.get("zoom");
-  assert.ok(malformed.isError() && malformed.error instanceof Json.JsonError);
+  assert.ok(unwrapError(malformed) instanceof Json.JsonError);
   assert.equal(prefs.has("zoom").getOrThrow(), true);
   prefs.remove("zoom").getOrThrow();
 });
@@ -83,11 +84,11 @@ test("serialization, asynchronous schemas and validator defects stay distinct", 
     broken: schema<number>(() => { throw Error("defect"); }),
   }, { storage });
   const big = store.set("big", 1n);
-  assert.ok(big.isError() && big.error instanceof Json.JsonError);
+  assert.ok(unwrapError(big) instanceof Json.JsonError);
   const asyncResult = store.set("async", 1);
-  assert.ok(asyncResult.isError() && asyncResult.error instanceof Schema.AsyncSchemaError);
+  assert.ok(unwrapError(asyncResult) instanceof Schema.AsyncSchemaError);
   const broken = store.set("broken", 1);
-  assert.ok(broken.isError() && broken.error instanceof Schema.ValidatorError);
+  assert.ok(unwrapError(broken) instanceof Schema.ValidatorError);
   assert.equal(storage.data.size, 0);
 });
 
@@ -98,12 +99,13 @@ test("browser storage is resolved lazily and access errors preserve context", ()
   try {
     const store = LocalStorage.make(schemas, { prefix: "ui:" });
     const r = store.get("zoom");
-    assert.ok(r.isError() && r.error instanceof LocalStorage.StorageError);
+    assertError(r);
+    assert.ok(r.error instanceof LocalStorage.StorageError);
     assert.equal(r.error.key, "ui:zoom");
     assert.equal(r.error.operation, "get");
     assert.equal(r.error.cause, cause);
-    assert.ok(store.has("zoom").isError());
-    assert.ok(store.remove("zoom").isError());
+    assertError(store.has("zoom"));
+    assertError(store.remove("zoom"));
   } finally {
     if (previous) Object.defineProperty(globalThis, "localStorage", previous);
     else Reflect.deleteProperty(globalThis, "localStorage");
@@ -111,6 +113,7 @@ test("browser storage is resolved lazily and access errors preserve context", ()
   const quota = new DOMException("full", "QuotaExceededError");
   const store = LocalStorage.make(schemas, { storage: { ...memory(), setItem() { throw quota; } } });
   const r = store.set("zoom", 1);
-  assert.ok(r.isError() && r.error instanceof LocalStorage.StorageError);
+  assertError(r);
+  assert.ok(r.error instanceof LocalStorage.StorageError);
   assert.equal(r.error.cause, quota);
 });

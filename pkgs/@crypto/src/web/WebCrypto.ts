@@ -4,7 +4,7 @@
  * @example
  * ```ts
  * import * as WebCrypto from "@modus.ts/crypto/WebCrypto";
- * const available = WebCrypto.get().isOk();
+ * const available = WebCrypto.get().ok;
  * ```
  * @module
  */

@@ -1,3 +1,4 @@
+import { assertError } from "modus.ts/testing";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import * as G from "@modus.ts/data-structures/Graph";
@@ -15,12 +16,12 @@ test("weighted directed graphs traverse and find shortest paths", () => {
   assert.deepEqual(G.bfs(g, "a"), ["a", "b", "c", "d"]);
   assert.deepEqual(G.dfs(g, "a"), ["a", "b", "d", "c"]);
   assert.deepEqual(G.shortestPath(g, "a", "d").getOrThrow(), { path: ["a", "c", "b", "d"], distance: 4 });
-  assert.equal(G.shortestPath(g, "d", "a").isError(), true);
-  assert.equal(G.shortestPath(g, "missing", "a").isError(), true);
-  assert.equal(G.addEdge(g, "a", "b", -1).isError(), true);
-  assert.equal(G.addEdge(g, "a", "b", Infinity).isError(), true);
+  assertError(G.shortestPath(g, "d", "a"));
+  assertError(G.shortestPath(g, "missing", "a"));
+  assertError(G.addEdge(g, "a", "b", -1));
+  assertError(G.addEdge(g, "a", "b", Infinity));
   assert.deepEqual(G.topologicalSort(g).getOrThrow(), ["a", "c", "b", "d"]);
-  assert.equal(G.topologicalSort(G.addEdge(g, "d", "a").getOrThrow()).isError(), true);
+  assertError(G.topologicalSort(G.addEdge(g, "d", "a").getOrThrow()));
 });
 
 test("undirected edges, self loops and immutable removal", () => {
@@ -28,7 +29,7 @@ test("undirected edges, self loops and immutable removal", () => {
   g = G.addEdge(g, "a", "a", 0).getOrThrow();
   assert.deepEqual([...G.neighbors(g, "b")], [["a", 2]]);
   assert.deepEqual(G.shortestPath(g, "b", "a").getOrThrow(), { path: ["b", "a"], distance: 2 });
-  assert.equal(G.topologicalSort(g).isError(), true);
+  assertError(G.topologicalSort(g));
   const removed = G.removeVertex(g, "a");
   assert.deepEqual([...G.neighbors(removed, "b")], []);
   assert.deepEqual([...G.neighbors(g, "b")], [["a", 2]]);
@@ -45,8 +46,8 @@ test("overflow only fails when every route to the destination overflows", () => 
     distance: Number.MAX_VALUE,
   });
   const result = G.shortestPath(g, "s", "overflow");
-  assert.equal(result.isError(), true);
-  if (result.isError()) assert.equal(result.error.code, "DistanceOverflow");
+  assertError(result);
+  assert.equal(result.error.code, "DistanceOverflow");
   g = G.addEdge(g, "s", "overflow", 3).getOrThrow();
   assert.equal(G.shortestPath(g, "s", "overflow").getOrThrow().distance, 3);
 });
@@ -77,7 +78,7 @@ test("shortest paths agree with Floyd-Warshall for all pairs, including disconne
   for (let i = 0; i < n; i++) {
     for (let j = 0; j < n; j++) {
       const route = G.shortestPath(graph, i, j);
-      if (route.isError()) {
+      if (!route.ok) {
         assert.equal(route.error.code, "Unreachable");
         assert.equal(distances[i][j], Infinity);
       } else {

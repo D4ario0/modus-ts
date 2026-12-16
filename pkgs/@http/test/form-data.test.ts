@@ -1,3 +1,4 @@
+import { unwrapError } from "modus.ts/testing";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as z from "zod";
@@ -56,7 +57,7 @@ test("multipart requests preserve file metadata and validate with Standard Schem
   const length: number = (await FormData.decodeAsync(schema.transform(async d => d.title[0].length), form)).getOrThrow();
   assert.equal(length, 5);
   const invalid = FormData.decode(v.object({ title: v.array(v.number()) }), form);
-  assert.ok(invalid.isError() && invalid.error._tag === "SchemaError");
+  assert.equal(unwrapError(invalid)._tag, "SchemaError");
 });
 
 test("URL-encoded form reads preserve duplicates and report body reuse", async () => {
@@ -65,5 +66,5 @@ test("URL-encoded form reads preserve duplicates and report body reuse", async (
   });
   assert.deepEqual((await HttpBody.formData(request)).getOrThrow().getAll("tag"), ["a", "b"]);
   const second = await HttpBody.formData(request);
-  assert.ok(second.isError() && second.error instanceof HttpBody.ReadError);
+  assert.ok(unwrapError(second) instanceof HttpBody.ReadError);
 });

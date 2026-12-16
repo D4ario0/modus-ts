@@ -10,7 +10,7 @@ const collect = async (src: AsyncIterable<Result<Xml.Element, Xml.ParseError>>) 
   const ok: Xml.Element[] = [];
   let err: Xml.ParseError | undefined;
   for await (const r of src) {
-    if (r.isOk()) ok.push(r.value);
+    if (r.ok) ok.push(r.value);
     else err = r.error;
   }
   return { ok, err };
@@ -112,7 +112,7 @@ describe("Xml.eventChunks", () => {
     let batches = 0;
     let err: Xml.ParseError | undefined;
     for await (const r of src) {
-      if (r.isOk()) {
+      if (r.ok) {
         batches++;
         events.push(...r.value);
       } else err = r.error;

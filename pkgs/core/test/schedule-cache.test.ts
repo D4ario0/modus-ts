@@ -1,3 +1,4 @@
+import { assertError } from "modus.ts/testing";
 import assert from "node:assert/strict";
 import { test } from "vite-plus/test";
 import * as Schedule from "modus.ts/Schedule";
@@ -26,9 +27,9 @@ test("retry observes bounded exponential backoff and preserves final errors", as
     Schedule.whileError(Schedule.recurs(5), (error: string) => error !== "stop"),
     () => Result.error("stop"),
   );
-  assert.ok(stopped.isError());
+  assertError(stopped);
   assert.equal(stopped.error, "stop");
-  assert.ok(Schedule.recurs(-1).isError());
+  assertError(Schedule.recurs(-1));
   await assert.rejects(
     Schedule.retry(Schedule.recurs(1), () => {
       throw Error("defect");
@@ -52,7 +53,7 @@ test("cache evicts least recently used and expires at TTL boundary", () => {
   assert.equal(Cache.size(c), 2);
   now = 10;
   assert.equal(Cache.size(c), 0);
-  assert.ok(Cache.make({ capacity: -1 }).isError());
+  assertError(Cache.make({ capacity: -1 }));
 });
 
 test("loads deduplicate, failures retry, and invalidation prevents stale writes", async () => {
@@ -76,7 +77,7 @@ test("loads deduplicate, failures retry, and invalidation prevents stale writes"
   assert.equal((await b).getOrThrow(), 1);
   assert.equal((await fresh).getOrThrow(), 2);
   assert.equal(Cache.get(c, "k"), 2);
-  assert.ok((await Cache.getOrLoad(c, "x", () => Result.error("bad"))).isError());
+  assertError(await Cache.getOrLoad(c, "x", () => Result.error("bad")));
   assert.equal((await Cache.getOrLoad(c, "x", () => Result.ok(3))).getOrThrow(), 3);
   await assert.rejects(
     Cache.getOrLoad(c, "z", () => {

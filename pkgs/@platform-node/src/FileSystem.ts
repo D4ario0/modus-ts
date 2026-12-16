@@ -11,7 +11,7 @@
  * import { FileSystem } from "@modus.ts/node";
  *
  * const text = await FileSystem.readTextFile("notes.txt");
- * if (text.isError() && text.error._tag === "FileSystem.Error" && text.error.code === "ENOENT") {
+ * if (!text.ok && text.error._tag === "FileSystem.Error" && text.error.code === "ENOENT") {
  *   await FileSystem.writeFile("notes.txt", "first note\n", { exclusive: true });
  * }
  * ```
@@ -129,7 +129,7 @@ export const stat = (path: Path) => io("stat", () => fs.stat(path));
  */
 export async function exists(path: Path): Promise<Result<boolean, FileSystemError>> {
   const result = await stat(path);
-  return result.isError() && (result.error.code === "ENOENT" || result.error.code === "ENOTDIR")
+  return !result.ok && (result.error.code === "ENOENT" || result.error.code === "ENOTDIR")
     ? Result.ok(false)
     : result.map(() => true);
 }

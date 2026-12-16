@@ -1,3 +1,4 @@
+import { assertError } from "modus.ts/testing";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { execFileSync } from "node:child_process";
@@ -26,7 +27,7 @@ test("X.509: fields, issuer check and signature verification", { skip: !tryOpens
     assert.equal(Pki.X509.checkIssued(leaf, ca).getOrThrow(), true);
     assert.equal(Pki.X509.verifiedBy(leaf, ca).getOrThrow(), true);
     assert.equal(Pki.X509.verifiedBy(leaf, leaf).getOrThrow(), false);
-    assert.ok(Pki.X509.parse("garbage").isError());
+    assertError(Pki.X509.parse("garbage"));
     writeFileSync(join(dir, "ok"), "");
   } finally { rmSync(dir, { recursive: true }); }
 });

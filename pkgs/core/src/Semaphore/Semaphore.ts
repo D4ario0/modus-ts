@@ -158,7 +158,7 @@ function use<A, E>(
 ): AsyncResult<A, E | Interrupted | InvalidWeight> {
   async function run() {
     const acquired = await pending;
-    if (acquired.isError()) return acquired;
+    if (!acquired.ok) return acquired;
     let value: A;
     let released;
     try {
@@ -166,7 +166,7 @@ function use<A, E>(
     } finally {
       released = await acquired.value.release();
     }
-    if (released && released.isError()) return released;
+    if (released && !released.ok) return released;
     return Result.ok(value);
   }
   return wrap(run() as Promise<Result<A, E | Interrupted | InvalidWeight>>);

@@ -533,7 +533,7 @@ export function filter<V>(v: Trie<V>, fn: (value: V, key: string) => boolean): T
 export function filterMap<V, A, E>(v: Trie<V>, fn: (value: V, key: string) => Result<A, E>): Trie<A> {
   return reduce(v, empty<A>(), (out, value, key) => {
     const result = fn(value, key);
-    return result.isOk() ? insert(out, key, result.value as A) : out;
+    return result.ok ? insert(out, key, result.value) : out;
   });
 }
 

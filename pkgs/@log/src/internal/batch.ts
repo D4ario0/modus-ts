@@ -18,7 +18,7 @@ export function batch<Input, O, E>(format: (entry: Input) => O, options: BatchOp
     const batch = pending;
     pending = [];
     chain = chain.then(async previous => {
-      if (previous.isError()) return previous;
+      if (!previous.ok) return previous;
       const result = await guardAsync("Sink.batched flush", () => options.flush(batch));
       return result ?? Result.ok(undefined);
     });

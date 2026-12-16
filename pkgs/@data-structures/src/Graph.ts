@@ -231,7 +231,7 @@ export function addVertex<V>(graph: Graph<V>, vertex: V): Graph<V> {
  * ```ts
  * const g = Graph.make("a").addEdge("a", "b", 4).getOrThrow();
  * Array.from(g.neighbors("a")); // [["b", 4]]
- * g.addEdge("a", "b", -1).isError(); // true: InvalidWeight
+ * g.addEdge("a", "b", -1).ok; // false: InvalidWeight
  * ```
  * @category updates
  */

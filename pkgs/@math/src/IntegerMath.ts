@@ -21,7 +21,7 @@
  * // How many ways can we choose a team of three?
  * function teamCount(players: number) {
  *   const count = IntegerMath.binomial(players, 3);
- *   if (count.isError()) return count.error.message;
+ *   if (!count.ok) return count.error.message;
  *   return String(count.value);
  * }
  *
@@ -57,7 +57,7 @@ const invalid = (parameter: string, value: number, expected: string) =>
  * IntegerMath.largestRemainderShares([35, 21, 14], 10, 7).getOrThrow(); // [4, 2, 1]
  * // Split 100 cents equally. The first recipient wins the tie.
  * IntegerMath.largestRemainderShares([100, 100, 100], 3, 100).getOrThrow(); // [34, 33, 33]
- * IntegerMath.largestRemainderShares([10, 10], 10, 3).isError(); // true
+ * IntegerMath.largestRemainderShares([10, 10], 10, 3).ok; // false
  * ```
  * @category allocation
  */
@@ -97,7 +97,7 @@ export const largestRemainderShares = (
  * ```ts
  * IntegerMath.factorial(0).getOrThrow(); // 1
  * IntegerMath.factorial(5).getOrThrow(); // 120
- * IntegerMath.factorial(19).isError(); // true
+ * IntegerMath.factorial(19).ok; // false
  * ```
  * @category combinatorics
  */
@@ -122,7 +122,7 @@ export const factorial = (n: number): Result<number, MathError> => {
  * ```ts
  * IntegerMath.binomial(52, 5).getOrThrow(); // 2598960 five-card hands
  * IntegerMath.binomial(52, 0).getOrThrow(); // 1 empty hand
- * IntegerMath.binomial(3, 4).isError(); // true
+ * IntegerMath.binomial(3, 4).ok; // false
  * ```
  * @category combinatorics
  */
@@ -180,14 +180,14 @@ export const extendedGcd = (
  * @example
  * ```ts
  * IntegerMath.modInverse(3, 11).getOrThrow(); // 4, since 3 × 4 leaves remainder 1
- * IntegerMath.modInverse(6, 9).isError(); // true, both are divisible by 3
+ * IntegerMath.modInverse(6, 9).ok; // false, both are divisible by 3
  * ```
  * @category modular arithmetic
  */
 export const modInverse = (v: number, modulus: number): Result<number, MathError> => {
   if (!isSafeInteger(modulus) || modulus <= 1) return invalid("modulus", modulus, "a safe integer above one");
   const result = extendedGcd(v, modulus);
-  if (result.isError()) return result;
+  if (!result.ok) return result;
   const { gcd, x } = result.value;
   if (gcd !== 1) return invalid("v", v, "coprime to the modulus");
   return Result.ok(x < 0 ? x + modulus : x);

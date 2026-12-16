@@ -9,7 +9,7 @@
  * import { Url } from "@modus.ts/http";
  *
  * const items = Url.parse("https://api.example.com/v1/items");
- * if (items.isOk()) Url.withQuery(items.value, { page: "2", tag: ["a", "b"] });
+ * if (items.ok) Url.withQuery(items.value, { page: "2", tag: ["a", "b"] });
  * // https://api.example.com/v1/items?page=2&tag=a&tag=b
  * ```
  *

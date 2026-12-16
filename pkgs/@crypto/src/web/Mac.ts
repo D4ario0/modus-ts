@@ -16,7 +16,7 @@
  *   return Result.ok({ tag: Base64.encodeUrl(tag), verified });
  * });
  *
- * if (signed.isOk()) console.log(signed.value.verified); // true
+ * if (signed.ok) console.log(signed.value.verified); // true
  * ```
  * @module
  */

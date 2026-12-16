@@ -1826,10 +1826,10 @@ export function decode<S extends StandardSchemaV1>(
   options?: DecodeOptions & ShapeOptions,
 ): Result<StandardSchemaV1.InferOutput<S>, ParseError | ShapeError | Schema.SchemaError | Schema.AsyncSchemaError | Schema.ValidatorError> {
   const s = shape(schema, options);
-  if (s.isError()) {
+  if (!s.ok) {
     if (s.error.reason !== "unavailable") return Result.error(s.error);
     const value = toValue(v, options);
-    return value.isError() ? Result.error(value.error) : Schema.parse(schema, value.value);
+    return value.ok ? Schema.parse(schema, value.value) : value;
   }
   return s.value.decode(v, options);
 }
@@ -1857,7 +1857,7 @@ export function decodeAsync(
   options?: DecodeOptions & ShapeOptions,
 ): AsyncResult<unknown, ParseError | ShapeError | Schema.SchemaError | Schema.ValidatorError> {
   const s = shape(schema, options);
-  if (s.isError()) {
+  if (!s.ok) {
     if (s.error.reason !== "unavailable") return AsyncResult.error(s.error);
     return toValueAsync(chunks, options).flatMap(value => Schema.parseAsync(schema, value));
   }

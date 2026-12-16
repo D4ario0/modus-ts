@@ -1,3 +1,4 @@
+import { assertOk, assertError, unwrapError } from "modus.ts/testing";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { spawnSync } from "node:child_process";
@@ -23,7 +24,7 @@ test("browser files accept blobs and handles, commit on success and abort on fai
   assert.equal((await files.readTextFile(blob)).getOrThrow(), "hé");
   assert.deepEqual((await files.readFile({ getFile: async () => blob })).getOrThrow(), Utf8.encode("hé"));
   const invalid = await files.readTextFile(new Blob([new Uint8Array([255])]));
-  assert.ok(invalid.isError() && invalid.error instanceof Utf8.DecodeError);
+  assert.ok(unwrapError(invalid) instanceof Utf8.DecodeError);
   const calls: unknown[] = [];
   const handle = {
     async createWritable() {
@@ -34,13 +35,15 @@ test("browser files accept blobs and handles, commit on success and abort on fai
       };
     },
   };
-  assert.ok((await files.writeFile(handle, "hi")).isOk());
+  assertOk(await files.writeFile(handle, "hi"));
   const cause = new DOMException("denied", "NotAllowedError");
   const failed = await files.writeFile({
     async createWritable() {
       return { ...await handle.createWritable(), async write() { throw cause; } };
     },
   }, "fail");
-  assert.ok(failed.isError() && failed.error.cause === cause && failed.error.code === "NotAllowedError");
+  assertError(failed);
+  assert.equal(failed.error.cause, cause);
+  assert.equal(failed.error.code, "NotAllowedError");
   assert.deepEqual(calls, ["hi", "commit", "abort"]);
 });

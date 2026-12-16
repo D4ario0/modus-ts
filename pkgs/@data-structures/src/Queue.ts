@@ -126,7 +126,7 @@ class State<A, E> implements Queue<A, E> {
         if (!result) continue;
         this.readers.delete(reader);
         Deferred.complete(reader.ready, result);
-        if (!reader.peek && result.isOk()) {
+        if (!reader.peek && result.ok) {
           consumed = true;
           break;
         }
@@ -284,7 +284,7 @@ export const takeN = <A, E>(v: Dequeue<A, E>, n: number) => takeBetween(v, n, n)
 export const takeAll = <A, E>(v: Dequeue<A, E>) =>
   state(v).wait(1, Infinity) as Promise<Result<[A, ...A[]], E | Done | Interrupted>>;
 const first = <A, E>(batch: Batch<A, E>) =>
-  (batch.isOk() ? Result.ok((batch.value as A[])[0]!) : batch) as Result<A, E | Done | Interrupted>;
+  (batch.ok ? Result.ok(batch.value[0]!) : batch) as Result<A, E | Done | Interrupted>;
 /** Wait for and remove the oldest item. */
 export const take = async <A, E>(v: Dequeue<A, E>) => first(await state(v).wait(1, 1));
 /** Wait for the oldest item without removing it. */
@@ -312,7 +312,7 @@ export async function collect<A, E>(v: Dequeue<A, E>): Promise<Result<A[], E | I
   const items: A[] = [];
   while (true) {
     const batch = await takeAll(v);
-    if (batch.isError()) return batch.error instanceof Done ? Result.ok(items) : Result.error(batch.error as E | Interrupted) as Result<A[], E | Interrupted>;
+    if (!batch.ok) return batch.error instanceof Done ? Result.ok(items) : Result.error(batch.error as E | Interrupted) as Result<A[], E | Interrupted>;
     for (const item of batch.value) items.push(item);
   }
 }
@@ -336,5 +336,5 @@ export const isFullUnsafe = isFull;
 /** End the queue on a successful Result or fail it with the Result's error. */
 export async function into<A, E>(result: Result<unknown, NoInfer<E>> | Promise<Result<unknown, NoInfer<E>>>, v: Enqueue<A, E>) {
   const outcome = await result;
-  return outcome.isOk() ? end(v) : fail(v, outcome.error as E);
+  return outcome.ok ? end(v) : fail(v, outcome.error);
 }

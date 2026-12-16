@@ -1,3 +1,4 @@
+import { assertError, unwrapError } from "modus.ts/testing";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createCipheriv, createHash, createHmac, hkdfSync, pbkdf2Sync, scryptSync } from "node:crypto";
@@ -94,10 +95,12 @@ test("AEAD round-trips every algorithm and rejects tampering", () => {
       Sync.Aead.make(algorithm, new Uint8Array(32).fill(1)).getOrThrow().open(sealed, options),
     ];
     for (const result of failures) {
-      assert.ok(result.isError() && isCryptoError(result.error) && result.error.reason._tag === "DecryptionFailed");
+      const error = unwrapError(result);
+      assert.ok(isCryptoError(error));
+      assert.equal(error.reason._tag, "DecryptionFailed");
     }
     const short = box.open({ ...sealed, iv: sealed.iv.subarray(1) }, options);
-    assert.ok(short.isError() && short.error.reason._tag === "InvalidArgument");
+    assert.equal(unwrapError(short).reason._tag, "InvalidArgument");
     assert.equal(box.open(box.seal(new Uint8Array(0)).getOrThrow()).getOrThrow().length, 0);
   }
 });
@@ -153,8 +156,8 @@ test("legacy AES-CBC matches node, pads, and reports bad ciphertext as a value",
     assert.equal(encrypted.toHex(), Buffer.concat([reference.update(message), reference.final()]).toString("hex"));
     assert.equal(new TextDecoder().decode(cbc.decrypt(encrypted).getOrThrow()), message);
   }
-  assert.ok(cbc.decrypt(new Uint8Array(5)).isError());
-  assert.ok(cbc.decrypt(new Uint8Array(32)).isError());
+  assertError(cbc.decrypt(new Uint8Array(5)));
+  assertError(cbc.decrypt(new Uint8Array(32)));
 });
 
 test("randomness is synchronous and shared", () => {
