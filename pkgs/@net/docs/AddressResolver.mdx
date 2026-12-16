@@ -1,0 +1,16 @@
+---
+title: AddressResolver
+---
+
+`AddressResolver.make(dns)` resolves `host:port` text or a `HostPort` to socket addresses. IP hosts skip DNS.
+
+```ts
+import { AddressResolver, Dns } from "@modus.ts/net";
+
+async function endpoints(dns: Dns.Dns) {
+  const sockets = await AddressResolver.make(dns).resolve("example.com:443", { family: 4 });
+  return sockets.map(list => list.map(s => s.port));
+}
+```
+
+Results are de-duplicated and keep the DNS order. IPv6 link-local addresses (`fe80::/10`) are dropped, because lookups do not report the interface. An IP literal of the wrong `family` fails with `NetError`.

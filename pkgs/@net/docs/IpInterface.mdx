@@ -1,0 +1,13 @@
+---
+title: IpInterface
+---
+
+An `IpInterface` is an address with a prefix, host bits allowed: the form `ip addr` prints for a network card.
+
+```ts
+import { Ip, IpInterface } from "@modus.ts/net";
+
+const nic = IpInterface.parse("192.0.2.77/26");
+if (nic.ok) Ip.formatNetwork(IpInterface.network(nic.value)); // "192.0.2.64/26"
+IpInterface.parse("192.0.2.1/33"); // Error InvalidNetwork
+```

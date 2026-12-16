@@ -1,0 +1,17 @@
+---
+title: Dns
+---
+
+`Dns` is an interface with `lookup`, `resolve` and `reverse`. `@modus.ts/net` ships no implementation. In Node use `Dns.system` from `@modus.ts/node`. In tests pass an object with the methods you need.
+
+```ts
+import { Dns, Host } from "@modus.ts/net";
+
+async function mailHosts(dns: Dns.Dns, domain: string) {
+  const name = Host.parseDomain(domain);
+  if (!name.ok) return name;
+  return (await dns.resolve(name.value, "MX")).map(records => records.map(r => r.exchange));
+}
+```
+
+Every operation returns at least one result or fails with `DnsError`. `reason` is one of `NotFound`, `Timeout`, `Temporary`, `Refused`, `ServerFailure`, `BadName`, `InvalidResponse`, `Unsupported` or `Unknown`; `isTemporary` is true for the first three transient ones. `reverseName` builds the PTR query name for an address.

@@ -1,0 +1,17 @@
+---
+title: Host
+---
+
+A `Host` is `{ kind: "ip", address }` or `{ kind: "domain", name }`. A `HostPort` adds a port from 0 to 65535.
+
+```ts
+import { Host } from "@modus.ts/net";
+
+const endpoint = Host.parseHostPort("Example.COM:8080");
+if (endpoint.ok) Host.formatHostPort(endpoint.value); // "example.com:8080"
+Host.parseHostPort("[2001:db8::1]:443"); // Ok, formats back with brackets
+Host.parseHostPort("::1:80");            // Error InvalidHost: bracket IPv6 hosts
+Host.parseHostPort("a.com:70000");       // Error InvalidPort
+```
+
+`parseDomain` lowercases and applies RFC 1123 label rules (underscores allowed, trailing dot kept, at most 253 characters, labels at most 63). Names whose last label is all digits are rejected. Non-ASCII names are rejected: convert to punycode first.
