@@ -4,7 +4,7 @@
  *
  * @example
  * ```ts
- * import { DateTime } from "@modus.ts/core";
+ * import { DateTime } from "modus.ts";
  *
  * const date = DateTime.parseDate("2024-02-29");
  * if (date.isOk()) date.value.add({ days: 1 }).toString(); // "2024-03-01"

@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "vite-plus/test";
-import * as Schedule from "@modus.ts/core/Schedule";
-import * as Cache from "@modus.ts/core/Cache";
-import { AsyncResult, Clock, Result, isPanic } from "@modus.ts/core";
+import * as Schedule from "modus.ts/Schedule";
+import * as Cache from "modus.ts/Cache";
+import { AsyncResult, Clock, Result, isPanic } from "modus.ts";
 
 test("retry observes bounded exponential backoff and preserves final errors", async () => {
   const delays: number[] = [];

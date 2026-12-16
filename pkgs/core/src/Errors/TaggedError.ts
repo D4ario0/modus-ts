@@ -84,7 +84,7 @@ export function isTaggedError(value: unknown): value is AnyTaggedError {
  *
  * @example
  * ```ts
- * import { Result, TaggedError } from "@modus.ts/core";
+ * import { Result, TaggedError } from "modus.ts";
  *
  * class Missing extends TaggedError("Missing")<{ id: string }> {}
  * class Denied extends TaggedError("Denied") {}

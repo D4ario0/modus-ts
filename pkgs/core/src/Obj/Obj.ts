@@ -11,7 +11,7 @@
  *
  * @example
  * ```ts
- * import { Obj } from "@modus.ts/core";
+ * import { Obj } from "modus.ts";
  *
  * const user = { id: 1, name: "Ada", secret: "x" };
  * Obj.pick(user, ["id", "name"]); // { id: 1, name: "Ada" }

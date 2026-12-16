@@ -1,6 +1,6 @@
 import { afterEach, expect, test, vi } from "vite-plus/test";
-import { Alarm, AsyncResult, Clock, Cron, Result, Temporal } from "@modus.ts/core";
-import * as direct from "@modus.ts/core/Alarm";
+import { Alarm, AsyncResult, Clock, Cron, Result, Temporal } from "modus.ts";
+import * as direct from "modus.ts/Alarm";
 
 afterEach(() => {
   vi.useRealTimers();

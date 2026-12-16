@@ -32,7 +32,7 @@ This example passed strict type checking. At runtime `typeof mapped.then`
 was `"undefined"`.
 
 ```ts
-import { Result, type AsyncResult } from "@modus.ts/core/Result";
+import { Result, type AsyncResult } from "modus.ts/Result";
 
 function lookup(ok: boolean): Result<number, "missing"> {
   return ok ? Result.ok(1) : Result.error("missing");
@@ -57,7 +57,7 @@ loader before reading the clock. I reproduced the following sequence. The
 failed write raised a Panic, and the next read returned `undefined`.
 
 ```ts
-import * as Cache from "@modus.ts/core/Cache";
+import * as Cache from "modus.ts/Cache";
 
 let fail = false;
 const cache = Cache.make<string, number>({

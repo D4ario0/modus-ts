@@ -5,7 +5,7 @@
  *
  * @example
  * ```ts
- * import { AsyncIter, TextStream } from "@modus.ts/core";
+ * import { AsyncIter, TextStream } from "modus.ts";
  *
  * const res = await fetch("https://example.com/data.ndjson");
  * for await (const line of TextStream.lines(TextStream.decode(res.body!))) {

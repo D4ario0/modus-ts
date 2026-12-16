@@ -11,7 +11,7 @@
  *
  * @example
  * ```ts
- * import { Bytes } from "@modus.ts/core";
+ * import { Bytes } from "modus.ts";
  *
  * const msg = Bytes.concat(new TextEncoder().encode("id:"), Bytes.random(16).getOrThrow());
  * const digest = await crypto.subtle.digest("SHA-256", msg); // no cast needed

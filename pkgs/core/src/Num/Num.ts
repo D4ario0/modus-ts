@@ -22,7 +22,7 @@
  *
  * @example
  * ```ts
- * import { Num } from "@modus.ts/core";
+ * import { Num } from "modus.ts";
  *
  * Num.isBetween(3, { min: 1, max: 3 });   // true
  * Num.parseInteger("42");                 // Ok(42)

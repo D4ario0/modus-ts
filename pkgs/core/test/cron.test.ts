@@ -1,6 +1,6 @@
 import { expect, test } from "vite-plus/test";
-import { Cron, Equal, Hash, Temporal } from "@modus.ts/core";
-import * as direct from "@modus.ts/core/Cron";
+import { Cron, Equal, Hash, Temporal } from "modus.ts";
+import * as direct from "modus.ts/Cron";
 
 const instant = (s: string) => Temporal.Instant.from(s);
 const from = instant("2024-01-01T00:00:00Z");

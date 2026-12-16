@@ -1,10 +1,10 @@
-# @modus.ts/core
+# modus.ts
 
-Import from `@modus.ts/core` or use a subpath such as `@modus.ts/core/Result`
+Import from `modus.ts` or use a subpath such as `modus.ts/Result`
 for the dependency-free result runtime.
 
 ```ts
-import { Result } from "@modus.ts/core";
+import { Result } from "modus.ts";
 
 function divide(a: number, b: number): Result<number, "division by zero"> {
   return b === 0 ? Result.error("division by zero" as const) : Result.ok(a / b);
@@ -19,7 +19,7 @@ failure and keeps both steps' error types. `Result.flatMap` takes a synchronous
 callback. `AsyncResult.flatMap` also accepts a promised Result.
 
 ```ts
-import { Num } from "@modus.ts/core";
+import { Num } from "modus.ts";
 
 const percent = Num.parse("4")
   .flatMap(value => Num.divide(100, value))
@@ -41,7 +41,7 @@ returning the lazy generator. Use `Iter.chunkValues` and `AsyncIter.chunkValues`
 for plain values and `Iter.chunk` for Result items.
 
 ```ts
-import { Arr, Str, Result } from "@modus.ts/core";
+import { Arr, Str, Result } from "modus.ts";
 
 function batches(label: string, width: number, size: number) {
   return Result.gen(function* () {
@@ -58,7 +58,7 @@ inherited constructor. The protected `this.deps` is a shallow readonly view
 of that object. Each instance keeps the references you pass in.
 
 ```ts
-import { Result, Service } from "@modus.ts/core";
+import { Result, Service } from "modus.ts";
 
 class Users extends Service<{
   lookup: (id: string) => Result<string, "missing">;
@@ -90,7 +90,7 @@ Use `pipe` to transform a value immediately and `flow` to build a reusable funct
 Both pass each return value directly to the next step, including promises and Results.
 
 ```ts
-import { flow, pipe } from "@modus.ts/core/Function";
+import { flow, pipe } from "modus.ts/Function";
 
 const normalize = flow((s: string) => s.trim(), s => s.toLowerCase());
 const length = pipe("  Ada ", normalize, s => s.length); // 3
@@ -102,7 +102,7 @@ A `Deferred` shares one `AsyncResult` with all waiters. The first call to
 `succeed`, `fail`, or `complete` wins. Later attempts return `false`.
 
 ```ts
-import { Deferred } from "@modus.ts/core";
+import { Deferred } from "modus.ts";
 
 const ready = Deferred.make<string, "cancelled">();
 const greeting = Deferred.await(ready).map(name => `Hello, ${name}!`);
@@ -117,7 +117,7 @@ is required. Missing output methods fall back to `log`. Groups and timers
 run the callback even when the target lacks a matching start or end method.
 
 ```ts
-import { Console, Result } from "@modus.ts/core";
+import { Console, Result } from "modus.ts";
 
 const lines: string[] = [];
 const output = Console.make({ log: (...args) => { lines.push(args.join(" ")); } });
@@ -139,7 +139,7 @@ same clock. `Clock.sleep(delay, signal?)` returns an `AsyncResult` with
 `Clock.InvalidDuration` or `Clock.Interrupted` on failure.
 
 ```ts
-import { Cache, Clock, Temporal } from "@modus.ts/core";
+import { Cache, Clock, Temporal } from "modus.ts";
 
 const clock = Clock.manual();
 const created = Cache.make<string, number>({ capacity: 1, ttl: 5000, clock });
@@ -186,7 +186,7 @@ with `CronSearchError` if no instant is available. `sequence` yields Results
 and ends after the first error.
 
 ```ts
-import { Alarm, Cron } from "@modus.ts/core";
+import { Alarm, Cron } from "modus.ts";
 
 const weekdays = Cron.parse("0 9 * * MON-FRI", {
   timeZone: "America/Guayaquil",
@@ -222,7 +222,7 @@ rejects the operation with a Panic. `Cache.getOrLoad` shares in-flight work
 per key and caches successful values only.
 
 ```ts
-import { Cache, Result, Schedule } from "@modus.ts/core";
+import { Cache, Result, Schedule } from "modus.ts";
 
 const prices = Cache.make<string, number, "busy" | Schedule.RetryError>({ capacity: 100, ttl: 60_000 });
 const policy = Schedule.jitter(Schedule.exponential(100, { retries: 3 }));
@@ -249,7 +249,7 @@ Local semaphores allocate and release permits synchronously. A waiting
 even when a smaller request could fit first.
 
 ```ts
-import { Semaphore } from "@modus.ts/core";
+import { Semaphore } from "modus.ts";
 
 const uploads = Semaphore.make(4);
 if (uploads.ok) {
@@ -268,7 +268,7 @@ Core calls the factory once with the validated capacity. Bind it to a shared
 resource in your application and use the same capacity for every participant.
 
 ```ts
-import { Semaphore } from "@modus.ts/core";
+import { Semaphore } from "modus.ts";
 
 function uploads<E>(connect: (capacity: number) => Semaphore.Backend<E>) {
   return Semaphore.make(4, { backend: connect });
@@ -294,7 +294,7 @@ The precision is the number of fractional digits. Short fractions are padded
 and extra digits are rejected, including trailing zeros.
 
 ```ts
-import { Num } from "@modus.ts/core";
+import { Num } from "modus.ts";
 
 const cents = Num.parseFixed("12.3", 2); // Ok(1230)
 const price = cents.flatMap(n => Num.formatFixed(n, 2)); // Ok("12.30")
@@ -311,7 +311,7 @@ Each call to `withSeed` creates an independent, repeatable sequence. Neither
 generator is suitable for secrets.
 
 ```ts
-import { Random } from "@modus.ts/core";
+import { Random } from "modus.ts";
 
 const rng = Random.withSeed("game");
 const roll = rng.nextIntBetween(1, 6); // Result<number, Random.InvalidRangeError>
@@ -331,7 +331,7 @@ support when available. `DateTime` parses strings into Temporal values and retur
 a `Result`. Each tagged error includes the input and original cause.
 
 ```ts
-import { DateTime, Temporal } from "@modus.ts/core";
+import { DateTime, Temporal } from "modus.ts";
 
 const date = DateTime.parseDate("2024-02-29");
 if (date.isOk()) console.log(date.value.add({ days: 1 }).toString()); // 2024-03-01
@@ -373,7 +373,7 @@ Use any Standard Schema v1 validator. Modus preserves the validator's output
 type and the original issues, including nested paths.
 
 ```ts
-import { Schema } from "@modus.ts/core";
+import { Schema } from "modus.ts";
 import * as z from "zod";
 
 const Port = z.number().int().min(1).max(65535);
@@ -399,7 +399,7 @@ thrown value, so callers can distinguish validator failures from invalid input.
 | `Data.TaggedError(tag)` | By identity | Yes | Yes |
 
 ```ts
-import { Data, Equal, Hash } from "@modus.ts/core";
+import { Data, Equal, Hash } from "modus.ts";
 
 class User extends Data.Class<{ id: number }> {}
 class Added extends Data.TaggedClass("Added")<{ user: User }> {}
@@ -432,7 +432,7 @@ Use a distinct tag for each expected failure. Each class is a native Error
 with a literal `_tag`, a matching `name`, and readonly payload fields.
 
 ```ts
-import { Result, TaggedError } from "@modus.ts/core";
+import { Result, TaggedError } from "modus.ts";
 
 class Missing extends TaggedError("Missing")<{ id: string }> {}
 class Forbidden extends TaggedError("Forbidden") {}

@@ -52,7 +52,7 @@ export function isAsyncGenerator(obj: any): obj is AsyncGenerator {
  *
  * @example
  * ```ts
- * import { assertUnreachable } from "@modus.ts/core";
+ * import { assertUnreachable } from "modus.ts";
  *
  * function status(reason: "missing" | "denied") {
  *   switch (reason) {

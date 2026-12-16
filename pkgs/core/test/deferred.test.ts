@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test, expectTypeOf } from "vite-plus/test";
-import { AsyncResult, Deferred as root, Result } from "@modus.ts/core";
-import * as Deferred from "@modus.ts/core/Deferred";
+import { AsyncResult, Deferred as root, Result } from "modus.ts";
+import * as Deferred from "modus.ts/Deferred";
 
 test("await supports chaining before and after completion", async () => {
   assert.equal(root, Deferred);

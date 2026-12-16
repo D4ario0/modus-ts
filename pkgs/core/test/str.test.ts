@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vite-plus/test";
-import { Panic, Str } from "@modus.ts/core";
-import * as direct from "@modus.ts/core/Str";
+import { Panic, Str } from "modus.ts";
+import * as direct from "modus.ts/Str";
 
 test("package exports and plain composition", () => {
   assert.equal(direct.trim, Str.trim);

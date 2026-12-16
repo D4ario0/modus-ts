@@ -9,7 +9,7 @@
  *
  * @example
  * ```ts
- * import { Ref } from "@modus.ts/core";
+ * import { Ref } from "modus.ts";
  *
  * const count = Ref.make(0);
  * const stop = count.subscribe(n => console.log(n)); // logs 0 now

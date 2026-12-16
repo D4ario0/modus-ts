@@ -127,7 +127,7 @@ type AccountForThrowing<T extends any[]> = {
  *
  * @example
  * ```ts
- * import { Result } from "@modus.ts/core";
+ * import { Result } from "modus.ts";
  *
  * const count = Result.fromAsync(Promise.resolve(["a", "b"])).map(items => items.length);
  * const result = await count;
@@ -1556,7 +1556,7 @@ export class ResultFactory {
    *
    * @example
    * ```ts
-   * import { Result } from "@modus.ts/core";
+   * import { Result } from "modus.ts";
    *
    * const doubled = Result.ok(21).map(n => n * 2);
    * console.log(doubled.value); // 42
@@ -1574,7 +1574,7 @@ export class ResultFactory {
    *
    * @example
    * ```ts
-   * import { Result, TaggedError } from "@modus.ts/core";
+   * import { Result, TaggedError } from "modus.ts";
    *
    * class Missing extends TaggedError("Missing")<{ id: string }> {}
    * const failure = Result.error(new Missing({ id: "42" }));

@@ -27,7 +27,7 @@
  *
  * @example
  * ```ts
- * import { AsyncIter, TextStream } from "@modus.ts/core";
+ * import { AsyncIter, TextStream } from "modus.ts";
  *
  * const res = await fetch(url);
  * const firstTen = await AsyncIter.collectResult(

@@ -7,7 +7,7 @@
  *
  * @example
  * ```ts
- * import { Arr } from "@modus.ts/core";
+ * import { Arr } from "modus.ts";
  *
  * const users = [
  *   { name: "Ada", team: "core", age: 36 },

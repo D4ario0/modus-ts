@@ -10,7 +10,7 @@
  *
  * @example
  * ```ts
- * import { Str } from "@modus.ts/core";
+ * import { Str } from "modus.ts";
  *
  * Str.camelCase("user_id"); // "userId"
  * Str.pascalCase("http-server"); // "HttpServer"

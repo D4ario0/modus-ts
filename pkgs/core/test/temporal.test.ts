@@ -1,7 +1,7 @@
 import { expect, expectTypeOf, it } from "vite-plus/test";
-import { DateTime, Temporal, type Result } from "@modus.ts/core";
-import * as direct from "@modus.ts/core/DateTime";
-import { Temporal as api } from "@modus.ts/core/Temporal";
+import { DateTime, Temporal, type Result } from "modus.ts";
+import * as direct from "modus.ts/DateTime";
+import { Temporal as api } from "modus.ts/Temporal";
 
 it("returns standard Temporal values from both entry points", () => {
   expect(api).toBe(Temporal);

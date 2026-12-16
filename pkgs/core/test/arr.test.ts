@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vite-plus/test";
-import { Arr, Num, Result, isPanic } from "@modus.ts/core";
-import * as direct from "@modus.ts/core/Arr";
+import { Arr, Num, Result, isPanic } from "modus.ts";
+import * as direct from "modus.ts/Arr";
 
 const fail = (): never => { throw Error("callback"); };
 

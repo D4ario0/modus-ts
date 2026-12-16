@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vite-plus/test";
-import { Obj, isPanic } from "@modus.ts/core";
-import * as direct from "@modus.ts/core/Obj";
+import { Obj, isPanic } from "modus.ts";
+import * as direct from "modus.ts/Obj";
 
 test("object predicates distinguish records, instances and null", () => {
   assert.equal(direct.get, Obj.get);

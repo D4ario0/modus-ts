@@ -4,7 +4,7 @@
  *
  * @example
  * ```ts
- * import { Console } from "@modus.ts/core";
+ * import { Console } from "modus.ts";
  * Console.withGroup(() => Console.info("ready"), { label: "Startup" });
  * const total = Console.withTime(() => 2 + 3, "sum"); // 5
  * ```

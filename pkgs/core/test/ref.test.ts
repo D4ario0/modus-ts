@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vite-plus/test";
-import { Ref as root, isPanic } from "@modus.ts/core";
-import * as Ref from "@modus.ts/core/Ref";
+import { Ref as root, isPanic } from "modus.ts";
+import * as Ref from "modus.ts/Ref";
 
 test("ref notifies on change only, using structural equality", () => {
   assert.equal(Ref, root);

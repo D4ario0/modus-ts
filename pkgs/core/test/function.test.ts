@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vite-plus/test";
-import { Arr, Num, flow, pipe, isPanic } from "@modus.ts/core";
-import * as direct from "@modus.ts/core/Function";
+import { Arr, Num, flow, pipe, isPanic } from "modus.ts";
+import * as direct from "modus.ts/Function";
 
 test("pipe passes each result directly to the next step", () => {
   assert.equal(pipe, direct.pipe);

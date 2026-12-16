@@ -66,7 +66,7 @@ function validatorError(cause: unknown): ValidatorError {
  *
  * @example
  * ```ts
- * import { Schema } from "@modus.ts/core";
+ * import { Schema } from "modus.ts";
  * import * as z from "zod";
  *
  * const Length = z.string().transform(text => text.length);
@@ -108,7 +108,7 @@ export function parse(
  *
  * @example
  * ```ts
- * import { Schema } from "@modus.ts/core";
+ * import { Schema } from "modus.ts";
  * import * as v from "valibot";
  *
  * const User = v.object({ name: v.string() });

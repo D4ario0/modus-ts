@@ -1,6 +1,6 @@
 import { expect, expectTypeOf, test, vi } from "vite-plus/test";
-import { AsyncResult, Result, Service } from "@modus.ts/core";
-import { Service as Direct } from "@modus.ts/core/Service";
+import { AsyncResult, Result, Service } from "modus.ts";
+import { Service as Direct } from "modus.ts/Service";
 
 class Users extends Service<{
   lookup: (id: number) => Result<string, "missing">;

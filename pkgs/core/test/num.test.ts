@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vite-plus/test";
-import { Num, isPanic, type Result } from "@modus.ts/core";
-import * as direct from "@modus.ts/core/Num";
+import { Num, isPanic, type Result } from "modus.ts";
+import * as direct from "modus.ts/Num";
 
 const max = Number.MAX_SAFE_INTEGER;
 

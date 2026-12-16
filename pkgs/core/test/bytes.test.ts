@@ -1,7 +1,7 @@
 import { test, describe, vi } from "vite-plus/test";
 import assert from "node:assert/strict";
-import { Bytes } from "@modus.ts/core";
-import * as direct from "@modus.ts/core/Bytes";
+import { Bytes } from "modus.ts";
+import * as direct from "modus.ts/Bytes";
 
 const u = (...n: number[]) => new Uint8Array(n);
 

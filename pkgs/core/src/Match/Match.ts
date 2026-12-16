@@ -38,7 +38,7 @@ function dispatch(error: Tagged, handlers: HandlerMap) {
  *
  * @example
  * ```ts
- * import { Match } from "@modus.ts/core";
+ * import { Match } from "modus.ts";
  *
  * type Failure = { _tag: "Missing"; id: string } | { _tag: "Denied" };
  * function describe(error: Failure) {
@@ -59,7 +59,7 @@ export function match<E extends Tagged, H extends Handlers<E>>(
  *
  * @example
  * ```ts
- * import { Match } from "@modus.ts/core";
+ * import { Match } from "modus.ts";
  *
  * const describe = Match.match({
  *   Missing: (e: { id: string }) => `No item ${e.id}`,

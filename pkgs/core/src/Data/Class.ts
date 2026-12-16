@@ -31,7 +31,7 @@ export class Value implements Equal.Equal {
  *
  * @example
  * ```ts
- * import { Data, Equal } from "@modus.ts/core";
+ * import { Data, Equal } from "modus.ts";
  * class User extends Data.Class<{ id: number }> {}
  * Equal.equals(new User({ id: 1 }), new User({ id: 1 })); // true
  * ```

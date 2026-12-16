@@ -1,10 +1,10 @@
 import { test, describe } from "vite-plus/test";
 import assert from "node:assert/strict";
-import { Result, Iter, AsyncIter, TextStream, Stream, Panic, isPanic } from "@modus.ts/core";
-import * as direct from "@modus.ts/core/Stream";
-import * as sync from "@modus.ts/core/Stream/Iter";
-import * as asyncIter from "@modus.ts/core/Stream/AsyncIter";
-import * as text from "@modus.ts/core/Stream/TextStream";
+import { Result, Iter, AsyncIter, TextStream, Stream, Panic, isPanic } from "modus.ts";
+import * as direct from "modus.ts/Stream";
+import * as sync from "modus.ts/Stream/Iter";
+import * as asyncIter from "modus.ts/Stream/AsyncIter";
+import * as text from "modus.ts/Stream/TextStream";
 
 test("stream helpers share implementations across public exports", () => {
   assert.equal(Stream.Iter.collectResult, sync.collectResult);

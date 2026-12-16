@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { test, expectTypeOf } from "vite-plus/test";
-import { AsyncResult, Cache, Deferred, Result, Schedule, Semaphore } from "@modus.ts/core";
-import * as directCache from "@modus.ts/core/Cache";
-import * as directDeferred from "@modus.ts/core/Deferred";
-import * as directSchedule from "@modus.ts/core/Schedule";
-import * as directSemaphore from "@modus.ts/core/Semaphore";
+import { AsyncResult, Cache, Deferred, Result, Schedule, Semaphore } from "modus.ts";
+import * as directCache from "modus.ts/Cache";
+import * as directDeferred from "modus.ts/Deferred";
+import * as directSchedule from "modus.ts/Schedule";
+import * as directSemaphore from "modus.ts/Semaphore";
 
 test("concurrent callers share one retry sequence and release all permits", async () => {
   const cache = directCache

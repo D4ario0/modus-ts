@@ -5,7 +5,7 @@
  *
  * @example
  * ```ts
- * import { Deferred } from "@modus.ts/core";
+ * import { Deferred } from "modus.ts";
  *
  * const ready = Deferred.make<string>();
  * Deferred.succeed(ready, "ready");

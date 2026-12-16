@@ -23,7 +23,7 @@ export namespace Result {
    *
    * @example
    * ```ts
-   * import type { Result } from "@modus.ts/core";
+   * import type { Result } from "modus.ts";
    *
    * type Lookup = Result<number, "missing" | "denied">;
    * type Failure = Result.InferError<Lookup>; // "missing" | "denied"
@@ -40,7 +40,7 @@ export namespace Result {
    *
    * @example
    * ```ts
-   * import type { AsyncResult, Result } from "@modus.ts/core";
+   * import type { AsyncResult, Result } from "modus.ts";
    *
    * type Count = Result.InferValue<AsyncResult<number, Error>>; // number
    * ```
@@ -57,7 +57,7 @@ export namespace Result {
    *
    * @example
    * ```ts
-   * import { Result } from "@modus.ts/core";
+   * import { Result } from "modus.ts";
    *
    * function* count() {
    *   const items = yield* Result.ok(["apple", "pear"]);
@@ -87,7 +87,7 @@ type Error<Err> = [Err] extends [never] ? never : Result.Error<Err>;
  *
  * @example
  * ```ts
- * import { Result } from "@modus.ts/core";
+ * import { Result } from "modus.ts";
  *
  * function divide(a: number, b: number): Result<number, "zero"> {
  *   return b === 0 ? Result.error("zero") : Result.ok(a / b);
@@ -107,7 +107,7 @@ export type Result<Value, Err> = Ok<Value> | Error<Err>;
  *
  * @example
  * ```ts
- * import { Result } from "@modus.ts/core";
+ * import { Result } from "modus.ts";
  *
  * const total = Result.gen(function* () {
  *   const price = yield* Result.ok(12);

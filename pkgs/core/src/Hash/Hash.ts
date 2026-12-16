@@ -43,7 +43,7 @@ export function fields(value: object, visit = hash): number {
  *
  * @example
  * ```ts
- * import { Hash } from "@modus.ts/core";
+ * import { Hash } from "modus.ts";
  * Hash.hash({ a: 1, b: 2 }) === Hash.hash({ b: 2, a: 1 }); // true
  * ```
  */

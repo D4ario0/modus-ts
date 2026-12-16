@@ -13,7 +13,7 @@
  *
  * @example
  * ```ts
- * import { Iter, Num } from "@modus.ts/core";
+ * import { Iter, Num } from "modus.ts";
  *
  * const numbers = Iter.collectResult(
  *   Iter.mapOk(["1", "2"].map(Num.parseInteger), n => n * 2),

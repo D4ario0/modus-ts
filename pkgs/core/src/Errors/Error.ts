@@ -66,7 +66,7 @@ export type ValidProps<P, Base> = {
  *
  * @example
  * ```ts
- * import { Data } from "@modus.ts/core";
+ * import { Data } from "modus.ts";
  * class InvalidAge extends Data.Error<{ age: number }> {}
  * const error = new InvalidAge({ age: -1 });
  * ```

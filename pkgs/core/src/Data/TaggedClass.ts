@@ -33,7 +33,7 @@ export interface TaggedClassConstructor<Tag extends string> {
  *
  * @example
  * ```ts
- * import { Data } from "@modus.ts/core";
+ * import { Data } from "modus.ts";
  * class Added extends Data.TaggedClass("Added")<{ id: number }> {}
  * class Cleared extends Data.TaggedClass("Cleared") {}
  * function describe(event: Added | Cleared) {

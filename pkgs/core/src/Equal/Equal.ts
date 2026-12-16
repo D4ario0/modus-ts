@@ -32,7 +32,7 @@ export function fields(a: object, b: object, compare = equals): boolean {
  *
  * @example
  * ```ts
- * import { Equal } from "@modus.ts/core";
+ * import { Equal } from "modus.ts";
  * Equal.equals({ ids: [1, 2] }, { ids: [1, 2] }); // true
  * ```
  */

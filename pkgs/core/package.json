@@ -1,6 +1,6 @@
 {
-  "name": "@modus.ts/core",
-  "version": "0.1.0",
+  "name": "modus.ts",
+  "version": "0.2.0",
   "files": [
     "src",
     "NOTICE",

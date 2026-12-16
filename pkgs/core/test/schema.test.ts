@@ -1,8 +1,8 @@
 import { expect, expectTypeOf, it, vi } from "vite-plus/test";
 import * as v from "valibot";
 import * as z from "zod";
-import { AsyncResult, Panic, Result, Schema } from "@modus.ts/core";
-import { parse } from "@modus.ts/core/Schema";
+import { AsyncResult, Panic, Result, Schema } from "modus.ts";
+import { parse } from "modus.ts/Schema";
 
 function standard(validate: Schema.StandardSchemaV1["~standard"]["validate"]): Schema.StandardSchemaV1 {
   return { "~standard": { version: 1, vendor: "test", validate } };

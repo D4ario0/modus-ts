@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test, expectTypeOf } from "vite-plus/test";
-import { Random } from "@modus.ts/core";
-import * as direct from "@modus.ts/core/Random";
+import { Random } from "modus.ts";
+import * as direct from "modus.ts/Random";
 
 test("random generators replay independently with string and numeric seeds", () => {
   assert.equal(direct.withSeed, Random.withSeed);

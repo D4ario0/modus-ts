@@ -9,8 +9,8 @@ import {
   Result,
   Schedule,
   Temporal,
-} from "@modus.ts/core";
-import * as direct from "@modus.ts/core/Clock";
+} from "modus.ts";
+import * as direct from "modus.ts/Clock";
 
 afterEach(() => {
   vi.useRealTimers();

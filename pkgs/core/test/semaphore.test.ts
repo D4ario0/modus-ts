@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test, expectTypeOf } from "vite-plus/test";
-import * as Semaphore from "@modus.ts/core/Semaphore";
-import { isPanic, Result, Semaphore as root } from "@modus.ts/core";
+import * as Semaphore from "modus.ts/Semaphore";
+import { isPanic, Result, Semaphore as root } from "modus.ts";
 test("semaphore grants weighted requests in FIFO order and releases only once", async () => {
   const s = Semaphore.make(3).getOrThrow();
   const first = (await Semaphore.acquire(s, 2)).getOrThrow();
