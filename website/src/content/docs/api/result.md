@@ -37,7 +37,8 @@ const heading = firstLine("Ada\nLin").match({
 Use `map` when the next step returns a plain value, and `andThen` when it returns another Result. Both skip their callback if the Result is already an `Err`.
 
 ```ts
-import { Num, Url } from "modus.ts";
+import { Num } from "modus.ts";
+import { Url } from "@modus.ts/http";
 
 const describe = (link: string) =>
   Url.parse(link)

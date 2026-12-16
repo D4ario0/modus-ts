@@ -32,6 +32,8 @@ const total = pipe([" 12", "3", "0"], cells => Arr.traverse(cells, parseQuantity
 
 ## Fluent Arr, Map, Set
 
+Import `Arr` from `modus.ts` and `Map`, `Set` and `Tuple` from `@modus.ts/data-structures`. Array conversions return native maps and sets.
+
 `Arr.make(...)`, `Map.make([k, v], ...)`, `Set.make(...)` (and `from`, `empty<K, V>()`) return
 immutable, iterable wrappers with chainable `map`/`filter`/`set`/`add`/`difference`… Updates return
 new versions; immutability is shallow.
@@ -55,7 +57,8 @@ fields. Implement `[Equal.symbol](other)` on your own classes to opt in.
 ## Concurrency
 
 ```ts
-import { Deferred, Queue, Semaphore } from "modus";
+import { Deferred, Semaphore } from "modus.ts";
+import { Queue } from "@modus.ts/data-structures";
 
 const limit = Semaphore.make(4);
 const results = await Promise.all(urls.map(url => Semaphore.withPermits(limit, 1, () => download(url))));
@@ -91,15 +94,15 @@ invalidating a key stops a pending load from writing back. The third type parame
 ## Logging
 
 ```ts
-import { Logger } from "modus";
+import { Logger, Sink, Formatter } from "@modus.ts/log";
 
-const app = Logger.create({ logger: Logger.consoleJson, minimumLevel: "Info", annotations: { service: "billing" } });
-const request = app.child({ requestId });
+const app = Logger.create({ sinks: [Sink.console({ formatter: Formatter.json })], minimumLevel: "Info", annotations: { service: "billing" } });
+const request = app.with({ requestId });
 request.info("invoice saved", { rows: 3 });
 if (request.isEnabled("Debug")) request.debug("diagnostics", expensiveDetails());
 ```
 
 Default is pretty console output at `Info`. Children inherit level and destination and add context.
-`Logger.combine` fans out to several destinations. Formatters don't redact, so never log secrets.
-File logging is `Logger.toFile` from `@modus/platform-node`. `Console.withGroup` / `Console.withTime`
+`Sink.combine` fans out to several destinations. Formatters don't redact, so never log secrets.
+File logging is `toFile` from `@modus.ts/platform-node/Logger`. `Console.withGroup` / `Console.withTime`
 close the group or timer even when the callback rejects.

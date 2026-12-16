@@ -1,8 +1,7 @@
 # HTTP with Modus
 
-Modules: `HttpClient`, `HttpBody`, `HttpStatus`, `Cookies`, `Url`, `UrlParams`. Import from `modus`,
-`modus/http`, or one module such as `modus/http/HttpClient`. Full API:
-`https://d4ario0.github.io/modus-ts/api/httpclient.md` (and `httpbody.md`, `httpstatus.md`, `cookies.md`, `url.md`, `urlparams.md`).
+Modules: `HttpClient`, `HttpBody`, `HttpStatus`, `Cookies`, `Url`, `Url.UrlParams`. Import from `@modus.ts/http` or one module such as `@modus.ts/http/HttpClient`. Full API:
+`https://d4ario0.github.io/modus-ts/api/httpclient.md` (and `httpbody.md`, `httpstatus.md`, `cookies.md`, `url.md`).
 
 ## HttpClient.fetch
 
@@ -10,7 +9,8 @@ Takes native Fetch inputs and options, plus `output` (a Standard Schema), `as`, 
 Returns `Promise<Result<…>>`, so inside `Result.gen` write `yield* Result.await(HttpClient.fetch(…))`.
 
 ```ts
-import { HttpBody, HttpClient, Result } from "modus";
+import { Result } from "modus.ts";
+import { HttpBody, HttpClient } from "@modus.ts/http";
 import * as z from "zod";
 
 const User = z.object({ id: z.number(), name: z.string() });
@@ -55,7 +55,7 @@ Bodies are read once. To stream, use `as: "response"` and iterate `HttpBody.stre
 ## Named routes
 
 ```ts
-const api = HttpClient.create({
+const api = HttpClient.make({
   baseURL: "https://example.com/api",
   headers: { authorization: `Bearer ${token}` },
   timeoutMs: 5000,
@@ -94,13 +94,13 @@ const handler = async (req: Request) =>
 ## URLs and query parameters
 
 - `Url.parse(text, base?)` → `Result<URL, Url.ParseError>`.
-- `UrlParams.get(params, key)` → `string | undefined`. `UrlParams.set(params, fields)` returns new params. `UrlParams.toRecord(params)` → `Record<string, string[]>`.
-- `UrlParams.decode(schema, params)` gives the schema an **array of strings for every present key**, even when it appears once. The schema decides how to handle duplicates and how to convert strings to numbers or booleans.
+- `Url.UrlParams.get(params, key)` → `string | undefined`. `Url.UrlParams.set(params, fields)` returns new params. `Url.UrlParams.toRecord(params)` → `Record<string, string[]>`.
+- `Url.UrlParams.decode(schema, params)` gives the schema an **array of strings for every present key**, even when it appears once. The schema decides how to handle duplicates and how to convert strings to numbers or booleans.
 
 ## Cookies
 
 ```ts
-import { Cookies } from "modus";
+import { Cookies } from "@modus.ts/http";
 
 Cookies.get(req.headers.get("cookie"), "theme"); // "dark" | undefined; accepts a missing header
 Cookies.parse("city=New%20York; lang=en");       // { city: "New York", lang: "en" }
@@ -116,7 +116,8 @@ Append each `Set-Cookie` value separately. To expire a cookie, reuse its origina
 Wrap the call in `Schedule.retry` and stop retrying on errors that won't improve:
 
 ```ts
-import { HttpClient, Schedule } from "modus";
+import { Schedule } from "modus.ts";
+import { HttpClient } from "@modus.ts/http";
 
 const policy = Schedule.whileError(
   Schedule.jitter(Schedule.exponential(200, { retries: 3 })),

@@ -1,6 +1,6 @@
 import type { Loader } from 'astro/loaders';
 import { join } from 'node:path';
-import { packageModules, companionPackages, publicModules, library } from './public-modules';
+import { packageModules, packageOverviews, companionPackages, publicModules, library } from './public-modules';
 import {
   Application, Comment, ContainerReflection, ReferenceReflection, ReflectionKind, type DeclarationReflection, type SignatureReflection,
 } from 'typedoc';
@@ -173,7 +173,7 @@ async function convert(root: string, modules: ReturnType<typeof publicModules>) 
     const { sections, kinds, exports } = groupedMembers(mod, path);
     const meta = `<p class="api-meta">${exports} export${exports === 1 ? '' : 's'} · ` +
       `${sections.length} group${sections.length === 1 ? '' : 's'}</p>`;
-    const body = [code(statement), intro, meta, ...sections].join('\n\n');
+    const body = [code(statement), entry.narrative, intro, meta, ...sections].filter(Boolean).join('\n\n');
     return { id, title, description, body, kinds };
   });
 }
@@ -227,7 +227,11 @@ export function typedocLoader(guides: Loader): Loader {
     name: 'modus-docs',
     async load(context) {
       await guides.load(context);
-      for (const { id, title, description, body, kinds } of await reference()) {
+      const pages = [
+        ...packageOverviews().map(page => ({ ...page, kinds: [] as [string, string][] })),
+        ...await reference(),
+      ];
+      for (const { id, title, description, body, kinds } of pages) {
         const filePath = `src/content/docs/${id}.md`;
         const data = await context.parseData({ id, data: { title, description }, filePath });
         const rendered = reslug(await context.renderMarkdown(body), kinds);

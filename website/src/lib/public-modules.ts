@@ -1,10 +1,10 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 
 const pkgs = fileURLToPath(new URL('../../../pkgs/', import.meta.url));
-export const library = join(pkgs, 'modus/');
+export const library = join(pkgs, 'core/');
 
 export interface ModuleEntry {
   title: string;
@@ -15,36 +15,76 @@ export interface ModuleEntry {
   root: string;
   /** Import line shown when the module summary does not already contain it. */
   statement: string;
+  /** Hand-written `docs/<Module>.mdx` of the package, shown before the generated API. */
+  narrative?: string;
 }
 
-// Extras exposes only subpaths. Discover them from the package's public exports.
-const extrasRoot = join(pkgs, 'extras/');
-const extras = JSON.parse(readFileSync(join(extrasRoot, 'package.json'), 'utf8')) as {
-  name: string;
-  exports: Record<string, string>;
-};
+/**
+ * Companion packages. Each may hold a `docs/` folder: `docs/index.mdx` is the package overview page
+ * and `docs/<Module>.mdx` is the narrative shown above that module's JSDoc-generated API.
+ */
 export const companionPackages = [
-  { id: 'extras', name: extras.name, root: extrasRoot,
-    files: Object.keys(extras.exports).map(key => key.slice(2)) },
-  { id: 'node', name: '@modus.ts/platform-node', label: 'Node', root: join(pkgs, 'platform-node/'),
+  { id: 'data-structures', name: '@modus.ts/data-structures', root: join(pkgs, '@data-structures/'),
+    files: ['Map', 'Set', 'Tuple', 'NamedTuple', 'Queue', 'PriorityQueue', 'Graph', 'Trie'] },
+  { id: 'log', name: '@modus.ts/log', root: join(pkgs, '@log/'), files: ['Logger', 'LogLevel', 'LogRecord', 'Filter', 'Formatter', 'Sink'] },
+  { id: 'http', name: '@modus.ts/http', root: join(pkgs, '@http/'),
+    files: ['HttpClient', 'HttpError', 'HttpBody', 'MediaType', 'FormData', 'HttpStatus', 'Cookies', 'Url'] },
+  { id: 'encoding', name: '@modus.ts/encoding', root: join(pkgs, '@encoding/'),
+    files: ['EncodingError', 'Base45', 'Base64', 'Hex', 'Utf8', 'Csv', 'Json', 'Xml', 'Toml', 'Yaml'] },
+  { id: 'crypto', name: '@modus.ts/crypto', label: 'Crypto', root: join(pkgs, '@crypto/'),
+    files: ['Web', 'Sync', 'SecureRandom', 'CryptoError'] },
+  { id: 'math', name: '@modus.ts/math', label: 'Math', root: join(pkgs, '@math/'),
+    files: ['BigDecimal', 'Rational', 'Stats', 'IntegerMath', 'MathError'] },
+  { id: 'i18n', name: '@modus.ts/i18n', label: 'i18n', root: join(pkgs, '@i18n/'),
+    files: ['Locale', 'Translations', 'Format'] },
+  { id: 'node', name: '@modus.ts/node', label: 'Node', root: join(pkgs, '@platform-node/'),
     files: ['Crypto', 'FileSystem', 'Logger', 'Path'] },
-  { id: 'browser', name: '@modus.ts/platform-browser', label: 'Browser', root: join(pkgs, 'platform-browser/'),
+  { id: 'browser', name: '@modus.ts/browser', label: 'Browser', root: join(pkgs, '@platform-browser/'),
     files: ['FileSystem', 'LocalStorage'] },
 ];
 
-export function packageModules(pkg: (typeof companionPackages)[number]) {
+type Companion = (typeof companionPackages)[number];
+
+/** Packages whose modules sit at the top level of the API (`api/json`), not under `api/<package>/`. */
+const shared = ['data-structures', 'log', 'http', 'encoding'];
+/** Packages whose modules are imported by subpath, because the root only re-exports some of them. */
+const subpath = ['encoding', 'math', 'i18n'];
+
+/** A `.mdx` file's frontmatter and body. Plain Markdown only: it is rendered like the generated pages. */
+function mdx(path: string) {
+  if (!existsSync(path)) return undefined;
+  const text = readFileSync(path, 'utf8');
+  const match = text.match(/^---\n([\s\S]*?)\n---\n?/);
+  const field = (name: string) => match?.[1]!.match(new RegExp(`^${name}:\\s*(.+)$`, 'm'))?.[1]!.replace(/^["']|["']$/g, '');
+  return { title: field('title'), description: field('description'), body: text.slice(match?.[0].length ?? 0).trim() };
+}
+
+/** The `docs/index.mdx` overview page of each package that has one. */
+export function packageOverviews() {
+  return companionPackages.flatMap(pkg => {
+    const page = mdx(join(pkg.root, 'docs/index.mdx'));
+    return page ? [{
+      id: `api/${pkg.id}`, root: pkg.root, pkg,
+      title: page.title ?? pkg.name, description: page.description ?? pkg.name + ' overview', body: page.body,
+    }] : [];
+  });
+}
+
+export function packageModules(pkg: Companion) {
   const modules = new Map<string, ModuleEntry>();
   for (const title of pkg.files) {
-    const path = pkg.id === 'extras'
-      ? join(pkg.root, extras.exports['./' + title]!)
-      : join(pkg.root, 'src', title + '.ts');
+    const path = join(pkg.root, 'src', title + '.ts');
     const doc = ts.createSourceFile(path, readFileSync(path, 'utf8'), ts.ScriptTarget.Latest, true);
     const summary = ts.getJSDocCommentsAndTags(doc.statements[0]!).find(ts.isJSDoc)?.comment;
     modules.set(path, {
-      title, id: `api/${pkg.id}/${title.toLowerCase()}`, root: pkg.root,
+      title, root: pkg.root,
+      id: shared.includes(pkg.id) ? `api/${title.toLowerCase()}` : `api/${pkg.id}/${title.toLowerCase()}`,
       summary: typeof summary === 'string' ? summary.split('\n\n')[0]!.replace(/\s+/g, ' ') : undefined,
-      statement: pkg.id === 'extras'
-        ? `import * as ${title === 'Math' ? 'IntegerMath' : title} from "${pkg.name}/${title}";`
+      narrative: mdx(join(pkg.root, 'docs', title + '.mdx'))?.body,
+      statement: pkg.id === 'node' && title === 'Logger'
+        ? 'import * as Logger from "@modus.ts/node/Logger";'
+        : subpath.includes(pkg.id)
+        ? `import * as ${title} from "${pkg.name}/${title}";`
         : `import { ${title} } from "${pkg.name}";`,
     });
   }
@@ -69,13 +109,5 @@ export function publicModules() {
       statement: `import { ${title} } from "modus.ts";`,
     });
   }
-  modules.set(join(src, 'crypto/CryptoError.ts'), {
-    title: 'CryptoError', summary: 'Typed cryptographic failures.', id: 'api/cryptoerror', root: library,
-    statement: 'import { CryptoError, isCryptoError } from "modus.ts";',
-  });
-  modules.set(join(src, 'encoding/Yaml.ts'), {
-    title: 'Yaml', summary: 'YAML parsing and serialization.', id: 'api/yaml', root: library,
-    statement: 'import * as Yaml from "modus.ts/encoding/Yaml";',
-  });
   return modules;
 }

@@ -16,12 +16,13 @@ For the full list of constructors and methods, see the [Result reference](/api/r
 This function reads the quantity from a cart link such as `https://shop.example/cart?sku=TEE-01&qty=2`:
 
 ```ts
-import { Num, Result, Url, UrlParams } from "modus.ts";
+import { Num, Result } from "modus.ts";
+import { Url } from "@modus.ts/http";
 
 const readQuantity = (link: string) =>
   Result.gen(function* () {
     const url = yield* Url.parse(link);
-    const qty = UrlParams.get(url.searchParams, "qty") ?? "1";
+    const qty = Url.UrlParams.get(url.searchParams, "qty") ?? "1";
     const quantity = yield* Num.parseInteger(qty);
     return Result.ok(quantity);
   });
@@ -35,7 +36,7 @@ quantity.match({
 });
 ```
 
-Mix fallible and plain steps freely. `UrlParams.get` returns a string or `undefined`, so it needs no `yield*`. If `Url.parse` fails, nothing after it runs.
+Mix fallible and plain steps freely. `Url.UrlParams.get` returns a string or `undefined`, so it needs no `yield*`. If `Url.parse` fails, nothing after it runs.
 
 Always return a Result from the generator, usually `Result.ok(value)` or `Result.err(error)`. Returning a bare value is a bug and raises a `Panic`.
 
@@ -133,7 +134,8 @@ Resources declared with `using` or `await using` are disposed the same way. If t
 Keep separate error types while callers handle them differently. When a caller only needs to know that the import failed, wrap the whole union in one error with `mapError`, and keep the original as `cause` for logs:
 
 ```ts
-import { Num, Result, TaggedError, Url } from "modus.ts";
+import { Num, Result, TaggedError } from "modus.ts";
+import { Url } from "@modus.ts/http";
 
 class ImportFailed extends TaggedError("ImportFailed")<{
   cause: Url.ParseError | Num.ParseError;

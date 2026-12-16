@@ -5,7 +5,7 @@ import starlight from '@astrojs/starlight';
 import { llmsDev } from './src/lib/llms-dev.ts';
 import llms from 'astro-llms-md';
 import { groupForId, moduleGroups } from './src/lib/module-groups.ts';
-import { library, packageModules, companionPackages, publicModules } from './src/lib/public-modules.ts';
+import { library, packageModules, packageOverviews, companionPackages, publicModules } from './src/lib/public-modules.ts';
 import tailwindcss from '@tailwindcss/vite';
 import { baseLinks } from './src/lib/base-links.ts';
 
@@ -18,6 +18,7 @@ const modules = [
   ...publicModules().values(),
   // Result re-exports external declarations, so its reference is written in Markdown.
   { id: 'api/result', title: 'Result' },
+  ...packageOverviews().map(({ id, title }) => ({ id, title })),
   ...companionPackages.flatMap(pkg => [...packageModules(pkg).values()]),
 ].sort((a, b) => a.title.localeCompare(b.title));
 const apiGroups = moduleGroups.map(({ id, label }) => ({

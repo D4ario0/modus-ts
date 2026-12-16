@@ -2,6 +2,9 @@ packages:
   - pkgs/*
   - website
 allowBuilds:
+  esbuild: true
   workerd: true
 patchedDependencies:
   astro-llms-md@3.0.4: patches/astro-llms-md@3.0.4.patch
+catalog:
+  "vite-plus": ^1.10.0

@@ -10,7 +10,7 @@ description: Fetch JSON with typed failures, validate responses, define named ro
 Pass a schema as `output`, and the call succeeds only for a 2xx response whose body matches it. Any Standard Schema library works.
 
 ```ts
-import { HttpClient } from "modus.ts";
+import { HttpClient } from "@modus.ts/http";
 import * as z from "zod";
 
 const User = z.object({ id: z.number(), name: z.string() });
@@ -27,6 +27,102 @@ result.match({
 ```
 
 A plain object or array passed as `body` is sent as JSON, with `Content-Type: application/json` unless you set another. Native bodies such as `FormData` or `Blob` pass through unchanged.
+
+## Media types
+
+Use `MediaType` constants with native headers and framework response builders.
+The helpers inspect a single Content-Type value and leave the body unread.
+
+```ts
+import { MediaType } from "@modus.ts/http";
+
+const headers = new Headers({ "Content-Type": MediaType.xml });
+const contentType = headers.get("content-type");
+MediaType.isXml(contentType); // true
+MediaType.isJson("application/problem+json"); // true
+MediaType.parse("text/csv; charset=UTF-8").unwrap().parameters.charset; // "UTF-8"
+```
+
+Missing or malformed values return `Err(MediaType.ParseError)` from `parse` and
+`false` from the predicates. For XML, request `as: "text"` and pass the resulting
+string to `Xml.parse` from `@modus.ts/encoding`.
+
+## Forms and uploads
+
+Pass a native form as the request body. Fetch sets the multipart boundary, so
+leave the Content-Type header unset.
+
+```ts
+import { FormData, HttpClient } from "@modus.ts/http";
+
+function upload(files: File[]) {
+  const body = FormData.fromRecord({ title: "Notes", attachment: files });
+  return HttpClient.fetch("/uploads", { method: "POST", body, as: "response" });
+}
+```
+
+On the server, read the body once with `HttpBody.formData(request)`. After checking
+the result, use `FormData.getString(form, "title")` and `FormData.getFiles(form, "attachment")`.
+The single-value getters return the first matching type or `undefined`.
+
+`FormData.decode(schema, form)` and `decodeAsync` validate the same grouped fields as
+`toRecord`. Each present key holds an array, even for one value. For example, a Zod
+schema for this upload is `z.object({ title: z.array(z.string()).length(1), attachment: z.array(z.file()).min(1) })`.
+
+`set`, `append` and `remove` return copies. `merge` concatenates forms in order and
+keeps duplicate names.
+
+## Query parameters, authentication and retries
+
+Use the same options on a single fetch or a client. A route's query schema checks the
+caller's fields before dispatch. Its transformed values override client defaults.
+
+```ts
+import { HttpClient } from "@modus.ts/http";
+import { Schedule } from "modus.ts";
+import * as z from "zod";
+
+const searchClient = (getToken: () => Promise<string>) => HttpClient.make({
+  baseURL: "https://api.example.org/v1",
+  auth: { type: "Bearer", token: getToken },
+  query: { locale: "en" },
+  timeoutMs: 5000,
+  retry: Schedule.fixed(300, { retries: 2 }),
+  routes: {
+    search: {
+      path: "/projects/:id/items",
+      query: z.object({ page: z.number().int().positive(), tag: z.array(z.string()) }),
+      output: z.array(z.object({ name: z.string() })),
+    },
+  },
+})
+  .onRequest(({ headers }) => { headers.set("x-request-id", crypto.randomUUID()); })
+  .onSuccess(items => { console.log(items.length); })
+  .onError(error => { console.error(error._tag); });
+
+const search = (token: string) => searchClient(async () => token).search({
+  params: { id: "demo" },
+  query: { page: 1, tag: ["red", "blue"] },
+});
+```
+
+- Query arrays repeat the key. Use `null` or an empty array to remove a key and
+  `undefined` to leave the URL value alone.
+- Bearer token providers run on every attempt. Basic and Custom auth are also supported.
+  An explicit Authorization header wins. Pass `auth: false` to disable a client's auth provider.
+- Retries are off by default. A number sets the extra attempts with exponential backoff
+  starting at 250 ms and capped at 30 seconds. A Modus schedule can set a different delay
+  or stop early. Only bodyless GET and HEAD requests retry, on transport failures or
+  HTTP 408, 429, 500, 502, 503 and 504. The timeout spans attempts and waits.
+- Share callbacks in a `plugins` array. Client plugins run first, then fluent hooks,
+  call plugins and call callbacks. Each attempt runs `onRequest` and each received response
+  runs `onResponse`. Read a clone if the hook needs the body. `onRetry` runs before a wait.
+- Each fluent hook returns a new client. Repeated registrations run in order.
+  The five hook names are reserved as client methods.
+- After dispatch, `onSuccess(value, response)` receives the transformed value or raw
+  response. `onError(error, response)` receives the final failure and the response
+  when available. Raw response mode treats every status as success.
+  Route parameter and input validation failures return before these hooks run.
 
 ## Choose how the body is read
 
@@ -48,7 +144,8 @@ const page = await HttpClient.fetch("https://example.com/", { as: "text" });
 With `as: "response"`, every HTTP status counts as `Ok`, and only transport failures are errors. Add [checkStatus](/api/httpclient/#checkstatus) when you want to accept only 2xx. Status errors keep the response, so you can still read the error body.
 
 ```ts
-import { HttpBody, HttpClient, Result } from "modus.ts";
+import { Result } from "modus.ts";
+import { HttpBody, HttpClient } from "@modus.ts/http";
 
 const readText = (url: URL) =>
   Result.gen(async function* () {
@@ -65,7 +162,7 @@ The timeout covers reading the body too. A body can only be read once. To read i
 [create](/api/httpclient/#create) builds a typed client whose routes share a base URL and default options. Write `:name` for a path parameter. Parameter values are URL-encoded, and empty values, `.` and `..` are rejected.
 
 ```ts
-const api = HttpClient.create({
+const api = HttpClient.make({
   baseURL: "https://example.com/api",
   headers: { authorization: "Bearer token" },
   routes: {
@@ -100,7 +197,7 @@ Each route gets its own argument and result types. An `input` schema validates `
 Pass `request.headers.get("cookie")` straight to `Cookies.get`; a missing header is fine. A missing cookie returns `undefined`, so `??` supplies a default, while a cookie set to an empty string is kept.
 
 ```ts
-import { Cookies } from "modus.ts";
+import { Cookies } from "@modus.ts/http";
 
 function readTheme(request: Request) {
   return Cookies.get(request.headers.get("cookie"), "theme") ?? "light";
@@ -120,7 +217,8 @@ cookies.city;  // "New York"
 This handler saves a theme for one hour and clears an outdated cookie. `Result.all` combines both cookies into one Result, so a single `match` decides the response. Use `headers.append` for each cookie, because `set` would replace the earlier one. To expire a cookie, use the same path and domain it was set with.
 
 ```ts
-import { Cookies, Result } from "modus.ts";
+import { Result } from "modus.ts";
+import { Cookies } from "@modus.ts/http";
 
 function saveTheme(theme: "dark" | "light") {
   const scope = { path: "/" };
@@ -145,7 +243,8 @@ function saveTheme(theme: "dark" | "light") {
 Pass raw values to `stringify`; it encodes each one and joins them into a single header. `stringify`, `serialize` and `remove` all return a `Result`. On failure, `error.reason._tag` names the problem, such as `InvalidCookieName` for a name that contains a space.
 
 ```ts
-import { Cookies, HttpClient, Result } from "modus.ts";
+import { Result } from "modus.ts";
+import { Cookies, HttpClient } from "@modus.ts/http";
 
 const response = await Result.gen(async function* () {
   const cookie = yield* Cookies.stringify({ city: "New York", theme: "dark" });

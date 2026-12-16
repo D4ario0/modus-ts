@@ -14,19 +14,20 @@ Modus uses [better-result](https://github.com/dmmulroy/better-result) for this. 
 A shop puts the quantity in its cart links: `https://shop.example/cart?sku=TEE-01&qty=2`. Reading it takes two steps that can fail. The link might not be a valid URL, and `qty` might not be a number.
 
 ```ts
-import { Num, Result, Url, UrlParams } from "modus.ts";
+import { Num, Result } from "modus.ts";
+import { Url } from "@modus.ts/http";
 
 const readQuantity = (link: string) =>
   Result.gen(function* () {
     const url = yield* Url.parse(link);
-    const qty = UrlParams.get(url.searchParams, "qty") ?? "1";
+    const qty = Url.UrlParams.get(url.searchParams, "qty") ?? "1";
     const quantity = yield* Num.parseInteger(qty);
     return Result.ok(quantity);
   });
 // (link: string) => Result<number, Url.ParseError | Num.ParseError>
 ```
 
-`UrlParams.get` cannot fail. It returns `undefined` for a missing key, so `?? "1"` supplies a default. The other two steps return Results, and `yield*` stops at the first failure.
+`Url.UrlParams.get` cannot fail. It returns `undefined` for a missing key, so `?? "1"` supplies a default. The other two steps return Results, and `yield*` stops at the first failure.
 
 `readQuantity` is an ordinary function, and each call returns one finished outcome. `Result.gen` runs immediately, so reading the result twice doesn't parse the link twice. Because failures are values, a list of links gives you a list of outcomes rather than an exception halfway through:
 

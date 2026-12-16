@@ -4,22 +4,22 @@ Pick the host once, at the application boundary. Shared code imports only `modus
 
 | Import | Gives you |
 |---|---|
-| `modus/platform` | Web `Crypto`, `Console`, `Logger`, `LogLevel`, the `FileSystem` interface and `FileSystemError`. No Node built-ins. |
-| `@modus/platform-node` | Node `FileSystem` and `Path`, synchronous SHA-2/HMAC, terminal and file logging |
-| `@modus/platform-browser` | Reading/writing user-provided files, typed `localStorage` |
+| `modus/platform` | `Console`, the `FileSystem` interface and `FileSystemError`. No Node built-ins. |
+| `@modus.ts/node` | Node `FileSystem` and `Path`, synchronous SHA-2/HMAC, terminal and file logging |
+| `@modus.ts/browser` | Reading/writing user-provided files, typed `localStorage` |
 
-Install the core next to them: `pnpm add modus @modus/platform-node` (`modus` is a peer dependency).
+Install the core next to them: `pnpm add modus @modus.ts/node` (`modus` is a peer dependency).
 
-## @modus/platform-node
+## @modus.ts/node
 
-Exports `FileSystem`, `Path` (`node:path` unchanged), `Crypto`, `Logger`, `Console`, `LogLevel`,
-`FileSystemError`. Narrow subpaths: `@modus/platform-node/FileSystem`, `/Path`, `/Crypto`, `/Logger`.
+Exports `FileSystem`, `Path` (`node:path` unchanged), `Crypto`, `Console`,
+`FileSystemError`. Narrow subpaths: `@modus.ts/node/FileSystem`, `/Path`, `/Crypto`. Install `@modus.ts/log` for the optional `@modus.ts/node/Logger` sinks.
 
 Every file operation returns `Promise<Result<…, FileSystemError>>`. Paths are strings or `file:` URLs.
 `error.code` holds the Node code (`"ENOENT"`, `"EACCES"`, `"EEXIST"`…), so branch on it.
 
 ```ts
-import { FileSystem, Path } from "@modus/platform-node";
+import { FileSystem, Path } from "@modus.ts/node";
 
 const file = await FileSystem.readFile(Path.join("data", "invoice.xml"));
 const status = file.match({
@@ -34,17 +34,17 @@ const status = file.match({
 - `exists` → `Ok(false)` for a missing path, but permission errors stay `Err` ("can't tell" is not "no").
 - Also `readDirectory` and `stat`.
 
-`Crypto` adds synchronous `digest`, `sha256Hex`, `hmac`, `hmacHex` and `timingSafeEqual` (SHA-256/384/512)
-to everything in `modus/crypto`:
+Use `@modus.ts/crypto` for portable Web Crypto. Node’s `Crypto` is a separate OpenSSL adapter for features such as X.509. Its hash operations return synchronous results.
 
 ```ts
-const fingerprint = (await FileSystem.readFile("invoice.xml")).andThen(Crypto.sha256Hex);
+import { Hash } from "@modus.ts/node/Crypto";
+
+const fingerprint = Hash.digest("SHA-256", "invoice");
 ```
 
-## @modus/platform-browser
+## @modus.ts/browser
 
-Exports `FileSystem`, `LocalStorage`, plus the shared `Console`, `Crypto`, `Logger`, `LogLevel`,
-`FileSystemError`. Importing it never opens pickers or touches storage, so it is SSR-safe.
+Exports `FileSystem`, `LocalStorage`, and a compatibility alias for Web Crypto. Importing it never opens pickers or touches storage, so it is SSR-safe.
 
 - `FileSystem.readFile(fileOrBlobOrHandle)` / `readTextFile` read a `File` from an `<input>`, a dropped `Blob`, or a File System Access handle. There are no paths.
 - `FileSystem.writeFile(handle, data)` writes through a handle with `createWritable()` and aborts on failure so a half-written file is never committed. Handles are structural (`ReadHandle`, `WriteHandle`), so tests can pass doubles.
@@ -60,10 +60,10 @@ Subpath imports only. Same conventions as the core.
 | `@modus/extras/Checksum` | `moduloComplement` for check-digit schemes |
 | `@modus/extras/FixedPoint` | `parseFixed("1.20", 2)` → `Ok(120)`, `formatFixed(120, 2)` → `Ok("1.20")` |
 | `@modus/extras/Case` | `kebabCase`, identifier case conversions, `words`, `slugify`, `isSlug` |
-| `@modus/extras/Base45` | RFC 9285 encoding for QR codes. Uppercase, case-sensitive, contains a space (don't trim) |
-| `@modus/extras/PriorityQueue` | Stable immutable min-heap: `from(items, compare)`, `insert`, `pop()` → `[item, rest]` or `undefined` |
-| `@modus/extras/Graph` | Immutable directed/undirected weighted graphs: `addEdge` (Result), `shortestPath`, `topologicalSort`, `bfs`, `dfs`. Inspect `GraphError.code` |
-| `@modus/extras/Trie` | Immutable prefix tree: `insert`, `get`, `has`, `longestPrefixOf`, `keysWithPrefix` (routing, autocomplete) |
+| `@modus.ts/encoding/Base45` | RFC 9285 encoding for QR codes. Uppercase, case-sensitive, contains a space (don't trim) |
+| `@modus.ts/data-structures/PriorityQueue` | Stable immutable min-heap: `from(items, compare)`, `insert`, `pop()` → `[item, rest]` or `undefined` |
+| `@modus.ts/data-structures/Graph` | Immutable directed/undirected weighted graphs: `addEdge` (Result), `shortestPath`, `topologicalSort`, `bfs`, `dfs`. Inspect `GraphError.code` |
+| `@modus.ts/data-structures/Trie` | Immutable prefix tree: `insert`, `get`, `has`, `longestPrefixOf`, `keysWithPrefix` (routing, autocomplete) |
 
 Basic casing like `Str.capitalize` and `Str.toLowerCase` stays in the core. Import `Math` as
 `IntegerMath` so the global `Math` remains available.

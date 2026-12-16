@@ -1,12 +1,13 @@
 # Crypto
 
-Every module is built on Web Crypto and returns `Promise<Result<…, CryptoError>>` (compose with
-`yield* Result.await(...)`). Import from `modus`, `modus/crypto`, or one module like
-`modus/crypto/Aead`. `@modus/platform-node` and `@modus/platform-browser` re-export them as `Crypto`.
+Install `@modus.ts/crypto` alongside `modus.ts`. Import directly from `@modus.ts/crypto` in browsers, Workers and Node. Web Crypto operations return `Promise<Result<…, CryptoError>>`. The shared `SecureRandom` module is synchronous.
+
+- Use `@modus.ts/crypto/Sync` for synchronous primitives, incremental hashing, BLAKE3, ChaCha or scrypt. For example, `Hash.sha256("hello")` returns bytes immediately.
+- Use `@modus.ts/node/Crypto` for X.509 or when you require OpenSSL. Its API differs from the browser’s `Crypto`, which aliases the Web Crypto modules.
 
 | Task | Module |
 |---|---|
-| SHA-2 fingerprint (and `Digest.sha1` for legacy formats only) | `Digest` |
+| SHA-2 fingerprint (and `Hash.sha1` for legacy formats only) | `Hash` |
 | Authenticate messages with a shared key | `Mac` (HMAC) |
 | Random bytes, integers, shuffles, identifiers | `SecureRandom` (not `Random`, which is non-cryptographic) |
 | Encrypt and authenticate | `Aead` (AES-GCM) |
@@ -18,12 +19,12 @@ Every module is built on Web Crypto and returns `Promise<Result<…, CryptoError
 | Wrap keys for transport | `KeyWrap` (AES-KW, RSA-OAEP) |
 | AES-CTR / AES-CBC for an existing protocol | `Cipher`. These don't detect tampering; verify the protocol's MAC first. |
 
-Need synchronous SHA-2/HMAC in Node? Use `Crypto.sha256Hex`, `Crypto.hmacHex`, `Crypto.digest`, `Crypto.hmac` and `Crypto.timingSafeEqual` from `@modus/platform-node`.
-
 ## Encrypt and decrypt
 
 ```ts
-import { Aead, Base64, Result, Utf8 } from "modus";
+import { Aead } from "@modus.ts/crypto";
+import { Base64, Utf8 } from "@modus.ts/encoding";
+import { Result } from "modus.ts";
 
 const seal = (message: string, key: CryptoKey) =>
   Result.gen(async function* () {
@@ -67,5 +68,3 @@ counts outside 600,000–2,000,000 before doing expensive work.
 - `KeyAgreement` gives 32 bytes of shared secret: authenticate the peer's public key separately and run it through `Kdf.hkdf` with a distinct context string per purpose.
 - Every operation can fail with `CryptoError`. Inspect `error.operation` and `error.reason._tag` to tell an unsupported algorithm from an invalid key or failed decryption. Algorithm support depends on the host; `WebCrypto.get()` finds the provider.
 - Compare secrets with `Bytes.equalsConstantTime`, never `===` on strings.
-
-Full API: `https://d4ario0.github.io/modus-ts/api/<module>.md`, e.g. `api/aead.md`, `api/password.md`.

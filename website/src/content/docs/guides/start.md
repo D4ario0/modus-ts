@@ -101,15 +101,19 @@ import * as Str from "modus.ts/str";
 Str.trim("  Invoice Number "); // "Invoice Number"
 ```
 
-YAML support is available only as `modus.ts/encoding/Yaml`, because it needs the optional `yaml` dependency.
+Import `Yaml` from `@modus.ts/encoding`. No additional YAML dependency is required.
 
 ## Add the companion packages
 
 `modus.ts` runs on any JavaScript host. Add a companion package when you need more:
 
-- `@modus.ts/platform-node` adds the file system, paths and file logging for Node.
+- `@modus.ts/data-structures` adds immutable maps, sets, typed tuples, asynchronous FIFO queues, priority queues, graphs and tries.
+- `@modus.ts/log` adds structured logging, filters and sinks.
+- `@modus.ts/platform-node` adds files and paths. Its optional `/Logger` subpath provides file and terminal sinks with `@modus.ts/log`.
 - `@modus.ts/platform-browser` adds user-selected files and typed `localStorage`.
-- `@modus.ts/extras` adds integer math, checksums, fixed-point numbers, case conversion and Base45.
+- `@modus.ts/http` provides a Fetch client, body readers, status codes, cookies and URL helpers.
+- `@modus.ts/encoding` includes Base45 for QR codes.
+- `@modus.ts/extras` adds integer math, checksums, fixed-point numbers and case conversion.
 
 Install them the same way as `modus.ts`, with `"workspace:*"`. Each package lists its modules in the [API reference](/docs/references/).
 

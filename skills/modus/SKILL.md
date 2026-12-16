@@ -17,9 +17,9 @@ signature instead of guessing (see "Looking things up").
 
 1. Check `package.json` for `modus` and which companions are installed. Pick imports to match:
    - `modus`: runs on any JavaScript host, imports no Node built-ins.
-   - `@modus/platform-node`: files (`FileSystem`), `Path`, synchronous hashing/HMAC (`Crypto`), file and terminal logging.
+   - `@modus.ts/node` provides files (`FileSystem`), `Path`, Node-specific crypto such as X.509, and optional logging.
    - `@modus/platform-browser`: reading/writing user-provided files, typed `LocalStorage`.
-   - `@modus/extras`: integer math, checksums, fixed-point, casing/slugs, Base45, `PriorityQueue`, `Graph`, `Trie`. Subpath imports only, e.g. `import * as Case from "@modus/extras/Case"`.
+   - `@modus/extras`: integer math, checksums, fixed-point, casing/slugs. Subpath imports only, e.g. `import * as Case from "@modus/extras/Case"`.
    Companions have `modus` as a peer dependency, so install `modus` alongside them.
 2. If validating data, see which Standard Schema library the project uses (Zod, Valibot, ArkType). Modus accepts any of them and ships none.
 3. Keep shared code on `modus` and only touch platform packages at the edge of the application.
@@ -28,13 +28,13 @@ signature instead of guessing (see "Looking things up").
 
 Don't invent function names or options. In order of preference:
 
-- The installed source: `node_modules/modus/src/` (and `node_modules/@modus/*/src/`) is TypeScript with JSDoc on every export. Grep for the module, e.g. `node_modules/modus/src/http/HttpClient.ts`.
+- The installed source: `node_modules/modus/src/` (and `node_modules/@modus/*/src/`) is TypeScript with JSDoc on every export. Grep for the module, e.g. `node_modules/@modus.ts/http/src/HttpClient.ts`.
 - The docs site, which has Markdown for agents: `https://d4ario0.github.io/modus-ts/llms.txt` lists every page, and each API page is at `https://d4ario0.github.io/modus-ts/api/<module>.md` (lowercase, e.g. `api/httpclient.md`).
 - The reference files in this skill (listed at the end) for the main workflows.
 
 ## Conventions
 
-- **Plain in, plain out.** Transformations that cannot fail return a value. A lookup that misses returns `undefined` (`UrlParams.get`, `Cookies.get`, `Arr.firstBy`), not a Result.
+- **Plain in, plain out.** Transformations that cannot fail return a value. A lookup that misses returns `undefined` (`Url.UrlParams.get`, `Cookies.get`, `Arr.firstBy`), not a Result.
 - **Expected failures are `Result<T, E>`.** `E` is a tagged error owned by the module (`Num.ParseError`, `Url.ParseError`, `Json.JsonError`, `Csv.CsvError`, `HttpStatus.NotFoundError`, `CryptoError`…). Each has a `message` and a namespaced `_tag` such as `"Num.ParseError"` or `"HttpStatus.NotFoundError"` (`Schema`'s errors are plain `"SchemaError"` / `"AsyncSchemaError"`). Match on the exact tag string.
 - **`v` is the value.** The value being transformed is the first parameter. Modules are namespaces: `Base64.encode(v)`, `Str.trim(v)`, `Num.parseInteger(v)`.
 - **A throw is a defect.** A callback or schema that throws becomes a `Panic` with the original error as `cause`. Catch it once at the application edge with `isPanic`; don't wrap Modus calls in `try/catch`.
@@ -47,14 +47,15 @@ Use `Result.gen` for any sequence of two or more fallible steps. `yield*` unwrap
 at the first `Err`; TypeScript infers the error type as the union of everything yielded.
 
 ```ts
-import { Num, Result, TaggedError, Url, UrlParams } from "modus";
+import { Num, Result, TaggedError } from "modus.ts";
+import { Url } from "@modus.ts/http";
 
 class SeatLimit extends TaggedError("SeatLimit")<{ seats: number; message: string }> {}
 
 const readSeats = (link: string) =>
   Result.gen(function* () {
     const url = yield* Url.parse(link);                         // fallible: yield*
-    const raw = UrlParams.get(url.searchParams, "seats") ?? "1"; // plain: call directly
+    const raw = Url.UrlParams.get(url.searchParams, "seats") ?? "1"; // plain: call directly
     const seats = yield* Num.parseInteger(raw);
     if (seats > 50) yield* new SeatLimit({ seats, message: "Up to 50 seats" }); // yield your own error
     return Result.ok(seats);                                     // always return a Result
@@ -101,24 +102,26 @@ const respond = (body: string) =>
 | Parse numbers, rounding, sums and averages | `Num` (`parse`, `parseInteger`, `sum`, `averageBy`) |
 | Exact decimals, fractions, big integers | `BigDecimal`, `Rational`, `BigInt` |
 | Strings, Unicode casing, truncation, lines | `Str` |
-| Arrays, records, maps, sets, tuples, equality | `Arr`, `Obj`, `Map`, `Set`, `Tuple`, `Equal` |
+| Arrays, records and equality | `Arr`, `Obj`, `Equal` |
+| Data structures (`@modus.ts/data-structures`) | `Map`, `Set`, `Tuple`, `NamedTuple`, `Queue`, `PriorityQueue`, `Graph`, `Trie` |
 | Bytes and encodings | `Bytes`, `Utf8`, `Hex`, `Base64` |
 | JSON / TOML / YAML / CSV / XML | `Json`, `Toml`, `Yaml` (subpath), `Csv`, `Xml`. See `references/data.md` |
 | Validate unknown data | `Schema.parse` / `Schema.parseAsync`, or `Json.decode(schema, text)` |
 | Chunked bytes, lines, async iteration | `TextStream`, `AsyncIter`, `Iter`. See `references/data.md` |
-| HTTP requests, bodies, status, cookies, URLs | `HttpClient`, `HttpBody`, `HttpStatus`, `Cookies`, `Url`, `UrlParams`. See `references/http.md` |
+| HTTP requests, bodies, status, cookies, URLs | `HttpClient`, `HttpBody`, `HttpStatus`, `Cookies`, `Url`, `Url.UrlParams`. See `references/http.md` |
 | Dates, times, zones, durations | `Date`, `Time`, `DateTime`, `Instant`, `Duration`. See `references/dates.md` |
-| Hashing, HMAC, encryption, signatures, passwords | `Digest`, `Mac`, `Aead`, `Signature`, `Password`, `Kdf`, `SecureRandom`. See `references/crypto.md` |
-| Concurrency limits, queues, retries, caching | `Semaphore`, `Queue`, `Deferred`, `Schedule`, `Cache`. See `references/collections-concurrency.md` |
-| Logging | `Logger`, `Console`, `LogLevel` |
+| Hashing, HMAC, encryption, signatures, passwords | `@modus.ts/crypto` exports `Hash`, `Mac`, `Aead`, `Signature`, `Password`, `Kdf`, `SecureRandom`. See `references/crypto.md` |
+| Concurrency limits, retries, caching | `Semaphore`, `Deferred`, `Schedule`, `Cache`. See `references/collections-concurrency.md` |
+| Console | `Console` |
+| Logging (`@modus.ts/log`) | `Logger`, `LogLevel`, `LogRecord`, `Sink`, `Filter`, `Formatter` |
 | Composition | `pipe(value, …steps)`, `flow(…steps)` |
 | Files, paths, localStorage, extras | `references/platforms-extras.md` |
 
 ## Import gotchas
 
-- `Date`, `Map` and `Set` shadow JavaScript globals. Alias them when you need both: `import { Date as CalendarDate, Map as Maps, Set as Sets } from "modus"`. `Modus.Map`/`Set` constructors return fluent wrappers, so native `instanceof Map` fails; call `.toMap()` / `.toSet()` for a native copy.
+- `Date`, `Map` and `Set` shadow JavaScript globals. Alias them when you need both: `import { Map as Maps, Set as Sets } from "@modus.ts/data-structures"`. `Map`/`Set` constructors return fluent wrappers, so native `instanceof Map` fails; call `.toMap()` / `.toSet()` for a native copy.
 - `Yaml` is not in the root export because it needs the optional `yaml` peer: `import * as Yaml from "modus/encoding/Yaml"`.
-- Subpaths exist for a smaller dependency graph: `modus/result`, `modus/str`, `modus/num`, `modus/http`, `modus/http/HttpClient`, `modus/crypto/Aead`, `modus/duration`, … Check `node_modules/modus/package.json` `exports` before inventing one.
+- Subpaths exist for a smaller dependency graph: `modus/result`, `modus/str`, `modus/num`, `@modus.ts/http`, `@modus.ts/http/HttpClient`, `@modus.ts/crypto/Sync`, `modus/duration`, … Check `node_modules/modus/package.json` `exports` before inventing one.
 - Platform code goes through `modus/platform`, `@modus/platform-node` or `@modus/platform-browser`, not Node built-ins sprinkled in shared modules.
 
 ## Migrating existing code
