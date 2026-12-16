@@ -1,0 +1,31 @@
+---
+title: Ip
+---
+
+An `Address` is `{ version, bytes }` with 4 or 16 network-order bytes. A `Network` is `{ address, prefix }` with every bit after the prefix zero.
+
+## Parse and format
+
+```ts
+import { Ip } from "@modus.ts/net";
+
+Ip.parse("192.0.2.1");          // Ok({ version: 4, bytes: [192, 0, 2, 1] })
+Ip.parse("::ffff:192.0.2.1");   // Ok, version 6
+Ip.parse("010.0.0.1");          // Error InvalidAddress: leading zeros are ambiguous
+Ip.format(Ip.parse("2001:0DB8::0001").getOrThrow()); // "2001:db8::1"
+```
+
+`parse` accepts dotted-decimal IPv4 without leading zeros, and IPv6 with at most one `::` and an optional IPv4 tail. Zone IDs such as `%eth0` and inputs longer than 64 characters are rejected. `format` writes RFC 5952: lowercase, no leading zeros, and the first longest run of two or more zero groups as `::`. IPv6 is always written in hex groups, so `::ffff:192.0.2.1` formats as `::ffff:c000:201`. `fromBytes` copies 4 or 16 bytes into an address, and `equals` compares two addresses.
+
+## Networks
+
+```ts
+import { Ip } from "@modus.ts/net";
+
+const network = Ip.parseNetwork("2001:db8::/32").getOrThrow();
+Ip.contains(network, Ip.parse("2001:db8::1").getOrThrow()); // true
+Ip.formatNetwork(network);                                   // "2001:db8::/32"
+Ip.parseNetwork("10.0.0.1/8");                               // Error InvalidNetwork: host bits set
+```
+
+`network(address, prefix)` builds the same value from parts. `contains` never matches across versions, so an IPv4-mapped IPv6 address is not inside an IPv4 network. `toMaskBytes` and `fromMaskBytes` convert to and from an address followed by its netmask (8 or 32 bytes), the form X.509 name constraints use. `fromMaskBytes` rejects non-contiguous masks and host bits outside the mask.

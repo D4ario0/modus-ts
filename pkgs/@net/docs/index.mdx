@@ -1,0 +1,27 @@
+---
+title: "@modus.ts/net"
+description: Network values without I/O. Parse, format and compare IPv4 and IPv6 addresses and CIDR networks.
+---
+
+```sh
+pnpm add @modus.ts/net modus.ts
+```
+
+Use **`@modus.ts/net`** to validate and compare IP addresses and ranges, for example in allow lists or certificate name constraints. It does no DNS lookups or networking and imports no Node built-ins.
+
+```ts
+import { Ip } from "@modus.ts/net";
+
+const allowed = Ip.parseNetwork("10.0.0.0/8").getOrThrow();
+const client = Ip.parse("10.1.2.3");
+const permitted = client.ok && Ip.contains(allowed, client.value); // true
+```
+
+| Module | Use it for |
+|---|---|
+| `Ip` | Strict address and CIDR parsing, RFC 5952 formatting, byte and netmask conversion, containment |
+| `NetError` | The error every parser returns, with kind `InvalidAddress` or `InvalidNetwork` |
+
+## Handling failures
+
+Parsers return a `Result`. A failure is a `NetError`: `InvalidAddress` for text or bytes that are not an address, and `InvalidNetwork` for a bad prefix, a non-contiguous mask or host bits set after the prefix.
