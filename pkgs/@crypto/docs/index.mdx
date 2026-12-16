@@ -1,0 +1,55 @@
+---
+title: "@modus.ts/crypto"
+description: Hashing, MACs, encryption, signatures and key derivation, on Web Crypto or audited pure TypeScript.
+---
+
+```sh
+pnpm add @modus.ts/crypto modus.ts
+```
+
+Start with **`@modus.ts/crypto`** in browsers, Workers and Node. Use the same imports when you move between runtimes.
+
+```ts
+import { Hash, SecureRandom } from "@modus.ts/crypto";
+
+const digest = await Hash.digest("hello"); // SHA-256, Result<Uint8Array, CryptoError>
+const id = SecureRandom.uuidV4();          // synchronous Result
+```
+
+## When to use another import
+
+| Need | Import from | Example |
+|---|---|---|
+| Web Crypto, including AES-GCM, signatures, passwords and `CryptoKey` operations | `@modus.ts/crypto` | `await Aead.generateKey()` |
+| Random bytes or IDs, even in synchronous code | `@modus.ts/crypto` | `SecureRandom.randomBytes(32)` |
+| Synchronous primitives, incremental hashing, BLAKE3, ChaCha or scrypt | `@modus.ts/crypto/Sync` | `Hash.sha256("hello")` |
+| Node-specific features such as X.509, or a requirement to use OpenSSL | `@modus.ts/node/Crypto` | `X509.parse(pem)` |
+
+For example, when a message arrives in chunks, keep one incremental hasher.
+
+```ts
+import { Hash } from "@modus.ts/crypto/Sync";
+
+const digest = Hash.sha256.create()
+  .update("he")
+  .flatMap(hash => hash.update("llo"))
+  .flatMap(hash => hash.digest()); // Result<Uint8Array, CryptoError>
+```
+
+Web Crypto operations return a promise of a `Result`. Sync works with byte keys and returns plain values or a `Result` for expected failures. The Node adapter has its own signatures. For example, `Hash.digest("SHA-256", "hello")` returns a synchronous `Result`.
+
+## Existing imports
+
+`@modus.ts/crypto/Web`, the root `Web` namespace and the browser package’s `Crypto` all expose the same Web Crypto operations. Replace `Web.Hash.digest` or browser `Crypto.Hash.digest` with `Hash.digest` imported from the root. For existing `Sync.Hash` calls, use `import * as Sync from "@modus.ts/crypto/Sync"`. Node’s `Crypto` is a separate adapter.
+
+## Handling failures
+
+One-shot hashes and HMACs return plain values. Incremental `update` and `digest`, all KDF calls, and cipher creation, encryption and decryption return a `Result` with a `CryptoError` on failure. Inspect `error.reason._tag` for invalid keys, invalid arguments or provider failures.
+
+## Interoperability
+
+`Sync.Aead` draws a fresh random nonce by default and returns it as `iv`, the same shape as `Web.Aead`. AES-GCM output from either side opens on the other.
+
+## Legacy algorithms
+
+SHA-1, MD5, RIPEMD-160 and AES-CBC live in `Sync.Legacy` on purpose. They exist to read existing data. Do not choose them for new designs. The Node adapter supports 3DES and X.509. Neither package parses PKCS#12.

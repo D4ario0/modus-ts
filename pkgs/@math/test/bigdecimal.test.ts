@@ -1,0 +1,101 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { Equal, Hash } from "modus.ts";
+import { BigDecimal, MathError } from "@modus.ts/math";
+
+const d = (text: string) => BigDecimal.parse(text).getOrThrow();
+
+test("decimal arithmetic is exact where binary floats are not", () => {
+  assert.equal(d("0.1").add(d("0.2")).toString(), "0.3");
+  assert.equal(d("19.99").mul(BigDecimal.fromInt(3)).toString(), "59.97");
+  assert.equal(d("1").sub(d("0.9")).toString(), "0.1");
+  assert.equal(BigDecimal.sum([d("0.1"), d("0.2"), d("0.3")]).toString(), "0.6");
+  assert.equal(BigDecimal.sum([]).toString(), "0");
+});
+
+test("values are normalized so equality and hashing ignore trailing zeros", () => {
+  assert.ok(Equal.equals(d("1.50"), d("1.5")));
+  assert.ok(Equal.equals(d("100"), d("1e2")));
+  assert.ok(!Equal.equals(d("1.5"), d("1.51")));
+  assert.equal(Hash.hash(d("2.0")), Hash.hash(d("2")));
+  assert.ok(Equal.equals(BigDecimal.make(0n, 5), BigDecimal.zero));
+  assert.equal(d("-0").toString(), "0");
+});
+
+test("parse accepts decimal syntax and rejects everything else", () => {
+  assert.equal(d("-1.50e2").toString(), "-150");
+  assert.equal(d(".5").toString(), "0.5");
+  assert.equal(d("5.").toString(), "5");
+  assert.equal(d("1e-3").toString(), "0.001");
+  for (const bad of ["", " 1", "1 ", "NaN", "Infinity", "1_0", "0x10", "1e", "--1", "1e999999"]) {
+    const result = BigDecimal.parse(bad);
+    assert.ok(result.isError(), bad);
+    assert.ok(result.error instanceof MathError && result.error.kind === "Parse");
+  }
+});
+
+test("fromNumber uses the shortest spelling and rejects non-finite numbers", () => {
+  assert.equal(BigDecimal.fromNumber(0.1).getOrThrow().toString(), "0.1");
+  assert.equal(BigDecimal.fromNumber(1e21).getOrThrow().toString(), "1000000000000000000000");
+  assert.ok(BigDecimal.fromNumber(NaN).isError());
+  assert.ok(BigDecimal.fromNumber(Infinity).isError());
+  assert.throws(() => BigDecimal.fromInt(1.5), RangeError);
+});
+
+test("division rounds to the requested scale with each mode", () => {
+  const div = (a: string, b: string, scale: number, rounding?: BigDecimal.Rounding) =>
+    d(a).div(d(b), { scale, rounding }).getOrThrow().toString();
+  assert.equal(div("1", "3", 4), "0.3333");
+  assert.equal(div("2", "3", 4), "0.6667");
+  assert.equal(div("1", "8", 2), "0.12");               // halfEven: tie to even
+  assert.equal(div("1", "8", 2, "halfUp"), "0.13");
+  assert.equal(div("1", "8", 2, "halfDown"), "0.12");
+  assert.equal(div("-1", "8", 2, "halfUp"), "-0.13");
+  assert.equal(div("1", "3", 2, "up"), "0.34");
+  assert.equal(div("1", "3", 2, "down"), "0.33");
+  assert.equal(div("-1", "3", 2, "floor"), "-0.34");
+  assert.equal(div("-1", "3", 2, "ceil"), "-0.33");
+  assert.equal(div("1234", "1", -2), "1200");
+  assert.equal(div("10", "4", 0, "halfEven"), "2");
+  assert.equal(div("0.5", "0.25", 3), "2");
+});
+
+test("division rejects zero divisors and absurd scales", () => {
+  const zero = d("1").div(BigDecimal.zero, { scale: 2 });
+  assert.ok(zero.isError() && zero.error.kind === "DivisionByZero");
+  const scale = d("1").div(d("3"), { scale: 1.5 });
+  assert.ok(scale.isError() && scale.error.kind === "InvalidInput");
+});
+
+test("round and toFixed", () => {
+  assert.equal(d("2.675").round(2).toString(), "2.68");   // halfEven: 7 is odd, tie goes up to 8
+  assert.equal(d("2.665").round(2).toString(), "2.66");
+  assert.equal(d("2.5").round(0).toString(), "2");
+  assert.equal(d("2.5").round(0, "halfUp").toString(), "3");
+  assert.equal(d("1250").round(-2).toString(), "1200");
+  assert.equal(d("2.5").toFixed(2), "2.50");
+  assert.equal(d("0").toFixed(3), "0.000");
+  assert.equal(d("-0.005").toFixed(2, "halfUp"), "-0.01");
+  assert.equal(d("1234.5").toFixed(0, "floor"), "1234");
+  assert.equal(d("7").toFixed(0), "7");
+  assert.throws(() => d("1").round(1.5), RangeError);
+});
+
+test("comparison, sign and conversions", () => {
+  assert.equal(d("1.10").compare(d("1.1")), 0);
+  assert.equal(d("-2").compare(d("1")), -1);
+  assert.equal(d("0.001").compare(d("0.0009")), 1);
+  assert.equal(d("-3.5").abs().toString(), "3.5");
+  assert.equal(d("3.5").neg().sign(), -1);
+  assert.ok(BigDecimal.zero.isZero());
+  assert.equal(d("12345.678").toNumber(), 12345.678);
+  assert.equal(JSON.stringify({ price: d("9.90") }), '{"price":"9.9"}');
+  assert.equal(d("0.00000001").toString(), "0.00000001");
+  assert.equal(d("1e-7").toString(), "0.0000001");
+});
+
+test("precision beyond double range stays exact", () => {
+  const big = d("123456789012345678901234567890.123456789");
+  assert.equal(big.add(d("0.000000001")).toString(), "123456789012345678901234567890.12345679");
+  assert.equal(big.mul(BigDecimal.one).toString(), big.toString());
+});

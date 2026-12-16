@@ -1,0 +1,29 @@
+---
+title: Sync
+---
+
+Pure TypeScript, synchronous, with keys as plain bytes. Everything runs in your own engine, so it behaves the same in browsers, Node, Deno, Bun and workers.
+
+| Module | Use it for |
+|---|---|
+| `Hash` | SHA-256/384/512, SHA3-256/512, BLAKE2b, BLAKE2s and BLAKE3. Each is a `Hasher`: call it for a digest, or `create()` for incremental hashing |
+| `Mac` | `hmac(hasher, key, data)` and a constant-time `verify`, over any `Hasher` |
+| `Kdf` | `hkdf`, `pbkdf2` and `scrypt` |
+| `Aead` | `make(algorithm, key)` returns a `Result` containing `{ seal, open }` for AES-GCM, ChaCha20-Poly1305 and XChaCha20-Poly1305 |
+| `Legacy` | `Legacy.Hash` (SHA-1, MD5, RIPEMD-160) and `Legacy.Cipher` (AES-CBC), for existing data only |
+
+HMAC, HKDF and PBKDF2 over SHA-1 work through `Mac` and `Kdf` by passing a `Legacy.Hash` hasher.
+
+One-shot hashes and HMACs return plain values. Incremental `update` and `digest`, all KDF calls, and cipher creation, encryption and decryption return a `Result` with a `CryptoError` on failure. Inspect `error.reason._tag` for invalid keys, invalid arguments or provider failures.
+
+```ts
+import { Result } from "modus.ts";
+import { Aead } from "@modus.ts/crypto/Sync";
+
+function encrypt(key: Uint8Array, message: string) {
+  return Result.gen(function* () {
+    const box = yield* Aead.make("AES-GCM", key);
+    return box.seal(message);
+  });
+}
+```

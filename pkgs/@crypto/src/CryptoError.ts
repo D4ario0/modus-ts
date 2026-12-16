@@ -1,0 +1,43 @@
+/**
+ * Shared errors for cryptographic operations. Inspect `reason._tag` to handle
+ * a failure, and use `operation` to identify the call that failed.
+ * @module
+ */
+import { TaggedError } from "modus.ts/Result";
+
+/** Stable failure categories independent of the provider's exception messages. */
+export type Reason =
+  | "InvalidArgument" | "InvalidKey" | "UnsupportedAlgorithm" | "ProviderUnavailable"
+  | "DecryptionFailed" | "UnwrapFailed" | "InvalidPasswordHash" | "ProviderError";
+
+/** A failed operation, including its original exception when available. */
+export class CryptoError extends TaggedError("Crypto.CryptoError")<{
+  operation: string;
+  message: string;
+  /** The category, when this library detected the failure itself. Provider failures are classified from `cause`. */
+  kind?: Reason;
+  cause?: unknown;
+}> {
+  /** The stable category of this failure. Provider exceptions are classified by name, never by message. */
+  get reason(): { readonly _tag: Reason } {
+    if (this.kind) return { _tag: this.kind };
+    const { cause, operation } = this;
+    const name = cause instanceof Error || (typeof DOMException !== "undefined" && cause instanceof DOMException)
+      ? cause.name : "";
+    switch (name) {
+      case "NotSupportedError": return { _tag: "UnsupportedAlgorithm" };
+      case "InvalidAccessError":
+      case "DataError": return { _tag: "InvalidKey" };
+      case "TypeError":
+      case "RangeError":
+      case "SyntaxError": return { _tag: "InvalidArgument" };
+      case "OperationError":
+        if (operation.endsWith(".decrypt")) return { _tag: "DecryptionFailed" };
+        if (operation.endsWith(".unwrap")) return { _tag: "UnwrapFailed" };
+    }
+    return { _tag: "ProviderError" };
+  }
+}
+
+/** Check for a Modus crypto error. */
+export const isCryptoError = (v: unknown): v is CryptoError => v instanceof CryptoError;

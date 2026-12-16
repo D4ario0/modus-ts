@@ -1,0 +1,28 @@
+{
+  "name": "@modus.ts/math",
+  "version": "0.1.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./MathError": "./src/MathError.ts",
+    "./BigDecimal": "./src/BigDecimal.ts",
+    "./Rational": "./src/Rational.ts",
+    "./Stats": "./src/Stats.ts",
+    "./IntegerMath": "./src/IntegerMath.ts"
+  },
+  "scripts": {
+    "test": "node --test test/",
+    "typecheck": "tsc -p . && tsc -p tsconfig.browser.json"
+  },
+  "devDependencies": {
+    "modus.ts": "workspace:*",
+    "@types/node": "^26.6.12",
+    "typescript": "^7.0.2"
+  },
+  "peerDependencies": {
+    "modus.ts": "workspace:^"
+  },
+  "files": [
+    "src"
+  ]
+}

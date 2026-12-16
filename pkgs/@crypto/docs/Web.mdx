@@ -1,0 +1,19 @@
+---
+title: Web
+---
+
+Import these modules directly from `@modus.ts/crypto`.
+
+Every function returns a promise of a `Result`, and keys are `CryptoKey` objects. A key created as non-extractable can be used but never read back, so the secret never enters JavaScript.
+
+| Module | Use it for |
+|---|---|
+| `Hash` | `digest` over SHA-256/384/512, and `sha1` for legacy formats |
+| `Mac` | HMAC with a `CryptoKey` |
+| `Aead` | AES-GCM encryption |
+| `Cipher` | AES-CBC and AES-CTR, unauthenticated, for interoperability |
+| `Signature` | Ed25519, ECDSA, RSA-PSS and RSASSA-PKCS1-v1_5 |
+| `Kdf`, `Password` | HKDF and PBKDF2, and salted password hashing |
+| `KeyAgreement`, `KeyFormat`, `KeyWrap` | X25519 and ECDH, key conversion (JWK, PEM, SPKI, PKCS#8, raw) and wrapping |
+
+The Web Crypto provider is looked up when you call, so importing this module has no side effects. `@modus.ts/crypto/WebCrypto` exposes the lookup and lets you pass your own provider.
