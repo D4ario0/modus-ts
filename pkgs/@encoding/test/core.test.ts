@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { AsyncResult, Bytes, Iter, Result, Schema } from "modus.ts";
-import { Hex, Json, Toml, Xml, Yaml } from "@modus.ts/encoding";
+import { AsyncResult, Bytes, Hex, Json, Iter, Result, Schema } from "modus.ts";
+import { Toml, Xml, Yaml } from "@modus.ts/encoding";
 import * as z from "zod";
 
 test("codecs compose with core generators, iterators and error constructors", () => {

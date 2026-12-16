@@ -1,7 +1,7 @@
 # @modus.ts/encoding
 
 Install `@modus.ts/encoding` alongside `modus.ts` 0.2. Import a codec from the
-package root or a subpath such as `@modus.ts/encoding/Json`.
+package root or a subpath such as `@modus.ts/encoding/Toml`. `Base64`, `Hex`, `Json` and `Utf8` now live in `modus.ts`.
 
 ## Results and streams
 
@@ -11,8 +11,8 @@ that you can chain before awaiting. Invalid data returns `SchemaError`.
 Exceptions and rejected validators return `ValidatorError` with the original cause.
 
 ```ts
-import { AsyncIter } from "modus.ts";
-import { Csv, Json } from "@modus.ts/encoding";
+import { AsyncIter, Json } from "modus.ts";
+import { Csv } from "@modus.ts/encoding";
 import * as z from "zod";
 
 const config = z.object({ port: z.number() });
@@ -22,7 +22,6 @@ const lines = await AsyncIter.collectResult(Csv.encodeString([["id"], ["42"]]));
 
 Changes in 0.2 include the following.
 
-- `Hex.random(n)` returns a `Result` with a hex string or `Bytes.RandomBytesError`.
 - `Csv.encodeString` and `Csv.encode` yield a Result per record and stop after
   the first `Csv.StringifyError`. Invalid reader options return a `CsvError`
   with kind `Options` before consuming the source.

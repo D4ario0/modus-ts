@@ -19,17 +19,6 @@ export class Base45DecodeError extends TaggedError("Base45.DecodeError")<{
 }> {}
 
 /**
- * The input was not valid base64 for the alphabet used, or decoded to invalid UTF-8
- * (`decodeStr`, `decodeStrUrl`).
- *
- * @category errors
- */
-export class Base64DecodeError extends TaggedError("Base64.DecodeError")<{
-  cause: unknown;
-  message: string;
-}> {}
-
-/**
  * A malformed record, record size violation or header mismatch encountered while reading CSV.
  * @category errors
  */
@@ -54,41 +43,11 @@ export class CsvStringifyError extends TaggedError("Csv.StringifyError")<{
 }> {}
 
 /**
- * The input was not valid hex, or decoded to invalid UTF-8 (`decodeStr`).
- *
- * @category errors
- */
-export class HexDecodeError extends TaggedError("Hex.DecodeError")<{
-  cause: unknown;
-  message: string;
-}> {}
-
-/**
- * Parsing or serializing JSON failed.
- *
- * @category errors
- */
-export class JsonError extends TaggedError("Json.JsonError")<{
-  cause: unknown;
-  message: string;
-}> {}
-
-/**
  * The input was not valid TOML. The message includes the line and column.
  *
  * @category errors
  */
 export class TomlParseError extends TaggedError("Toml.ParseError")<{
-  cause: unknown;
-  message: string;
-}> {}
-
-/**
- * The bytes were not valid UTF-8.
- *
- * @category errors
- */
-export class Utf8DecodeError extends TaggedError("Utf8.DecodeError")<{
   cause: unknown;
   message: string;
 }> {}
@@ -143,13 +102,9 @@ export class YamlStringifyError extends TaggedError("Yaml.StringifyError")<{
 
 const constructors = [
   Base45DecodeError,
-  Base64DecodeError,
   CsvError,
   CsvStringifyError,
-  HexDecodeError,
-  JsonError,
   TomlParseError,
-  Utf8DecodeError,
   XmlParseError,
   XmlWriteError,
   XmlShapeError,

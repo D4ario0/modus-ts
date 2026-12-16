@@ -6,12 +6,8 @@
     ".": "./src/index.ts",
     "./EncodingError": "./src/EncodingError.ts",
     "./Base45": "./src/Base45.ts",
-    "./Base64": "./src/Base64.ts",
     "./Csv": "./src/Csv.ts",
-    "./Hex": "./src/Hex.ts",
-    "./Json": "./src/Json.ts",
     "./Toml": "./src/Toml.ts",
-    "./Utf8": "./src/Utf8.ts",
     "./Xml": "./src/Xml.ts",
     "./Yaml": "./src/Yaml.ts"
   },

@@ -17,7 +17,7 @@
 import { Result } from "modus.ts/Result";
 import { Base45DecodeError as DecodeError } from "./EncodingError.ts";
 export { DecodeError };
-import * as Utf8 from "./Utf8.ts";
+import * as Utf8 from "modus.ts/Utf8";
 
 /** The RFC 9285 alphabet, indexed by base45 digit value (0..44). */
 export const alphabet = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ $%*+-./:";
