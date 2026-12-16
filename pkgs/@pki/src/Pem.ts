@@ -14,6 +14,7 @@
  * ```
  * @module
  */
+import * as Str from "modus.ts/Str";
 import { Result, TaggedError } from "modus.ts/Result";
 import * as Base64 from "modus.ts/Base64";
 
@@ -122,6 +123,6 @@ export function decode(text: string, label: string): Result<Uint8Array<ArrayBuff
  */
 export function encode(label: string, bytes: Uint8Array): Result<string, InvalidPem> {
   if (!labelPattern.test(label)) return invalid("Invalid PEM label");
-  const body = Base64.encode(bytes).match(/.{1,64}/g) ?? [];
+  const body = Str.chunks(Base64.encode(bytes), 64).getOrThrow();
   return Result.ok([`-----BEGIN ${label}-----`, ...body, `-----END ${label}-----`, ""].join("\n"));
 }

@@ -22,9 +22,10 @@
  * ```
  * @module
  */
-import { equals } from "modus.ts/Bytes";
+import * as Utf8 from "modus.ts/Utf8";
+import * as Num from "modus.ts/Num";
+import { equals, toBigInt } from "modus.ts/Bytes";
 import { Result } from "modus.ts/Result";
-import * as Hex from "modus.ts/Hex";
 import { CryptoError } from "@modus.ts/crypto/CryptoError";
 import { fail } from "@modus.ts/crypto/internal";
 import * as Asn1 from "./Asn1.ts";
@@ -95,7 +96,6 @@ const MAX_RSA_BITS = 16384;
 
 const unsupported = (operation: string, what: string) => fail(operation, "UnsupportedAlgorithm", "Unsupported " + what);
 const mismatch = (operation: string) => fail(operation, "InvalidKey", "Public key does not match the private key");
-const big = (bytes: Uint8Array) => BigInt("0x" + Hex.encode(bytes));
 
 /** Settle decoding failures as InvalidKey errors of `operation`. */
 function settle<T>(operation: string, result: Result<T, Failure>): Result<T, CryptoError> {
@@ -135,7 +135,7 @@ function algorithmOf(element: Der.Element, operation: string): Result<Algorithm,
 
 function rsaSizes(element: Der.Element, modulus: Uint8Array, exponent: Uint8Array) {
   if (modulus.length * 8 > MAX_RSA_BITS) return malformed(element, "RSA modulus is too large");
-  if (exponent.length > modulus.length || !(exponent[exponent.length - 1] & 1) || big(exponent) < 3n)
+  if (exponent.length > modulus.length || !(exponent[exponent.length - 1] & 1) || toBigInt(exponent) < 3n)
     return malformed(element, "Invalid RSA public exponent");
   return Result.ok(undefined);
 }
@@ -159,7 +159,7 @@ function rsaPrivate(element: Der.Element, operation: string) {
     for (let i = 1; i < 9; i++) values.push(yield* positive(fields[i]));
     const [modulus, exponent] = values;
     yield* rsaSizes(element, modulus, exponent);
-    const [n, e, d, p, q, dp, dq, qi] = values.map(big);
+    const [n, e, d, p, q, dp, dq, qi] = values.map(toBigInt);
     const consistent = p > 1n && q > 1n && n === p * q && d < n && dp === d % (p - 1n) && dq === d % (q - 1n) &&
       (e * dp) % (p - 1n) === 1n && (e * dq) % (q - 1n) === 1n && qi < p && (qi * q) % p === 1n;
     if (!consistent) return fail(operation, "InvalidKey", "Inconsistent RSA private key");
@@ -527,7 +527,7 @@ export function encryptPkcs8(key: PrivateKey, password: string, options: Encrypt
   const operation = "Key.encryptPkcs8";
   const iterations = options.iterations ?? 600_000;
   if (typeof password !== "string") return fail(operation, "InvalidArgument", "Expected a password string");
-  if (!Number.isSafeInteger(iterations) || iterations < 1000 || iterations > 2_000_000)
+  if (!Num.isSafeInteger(iterations) || !Num.isBetween(iterations, { min: 1000, max: 2_000_000 }))
     return fail(operation, "InvalidArgument", "Iterations must be between 1,000 and 2,000,000");
   return Result.gen(function* () {
     const random = (size: number) => randomBytes(size).mapError(cause =>
@@ -535,7 +535,7 @@ export function encryptPkcs8(key: PrivateKey, password: string, options: Encrypt
     const salt = yield* random(16);
     const iv = yield* random(16);
     const plain = yield* writePkcs8(operation, key);
-    const pass = new TextEncoder().encode(password);
+    const pass = Utf8.encode(password);
     const derived = pbkdf2(sha256, pass, { salt, iterations, length: 32 });
     pass.fill(0);
     const encrypted = derived.flatMap(secret => aesCbc(secret, iv).flatMap(cipher => cipher.encrypt(plain)));

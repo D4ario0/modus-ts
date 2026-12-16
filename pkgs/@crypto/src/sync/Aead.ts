@@ -15,6 +15,7 @@
 import { chacha20poly1305, xchacha20poly1305 } from "@noble/ciphers/chacha.js";
 import { gcm } from "@noble/ciphers/aes.js";
 import { randomBytes } from "../SecureRandom.ts";
+import * as Obj from "modus.ts/Obj";
 import { Result } from "modus.ts/Result";
 import { CryptoError } from "../CryptoError.ts";
 import { fail } from "../internal.ts";
@@ -53,7 +54,7 @@ const constructors = {
  * @returns A cipher or an InvalidKey error for an incompatible key length.
  */
 export function make(algorithm: Algorithm, key: Uint8Array): Result<Aead, CryptoError> {
-  if (!Object.hasOwn(constructors, algorithm))
+  if (!Obj.has(constructors, algorithm))
     return fail("Sync.Aead.make", "UnsupportedAlgorithm", "Unknown AEAD algorithm");
   const spec = constructors[algorithm];
   if (!(spec.keys as readonly number[]).includes(key.length)) {

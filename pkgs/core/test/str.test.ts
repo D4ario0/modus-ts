@@ -167,3 +167,10 @@ test("invalid output lengths never escape as RangeError", () => {
   assertError(Str.repeat("ab", Number.MAX_SAFE_INTEGER));
   assert.equal(Str.truncate("hello", 3).getOrThrow(), "he…");
 });
+
+test("chunks splits by code units without empty trailing chunks", () => {
+  assert.deepEqual(Str.chunks("", 2).getOrThrow(), []);
+  assert.deepEqual(Str.chunks("ab\ncd", 2).getOrThrow(), ["ab", "\nc", "d"]);
+  assert.deepEqual(Str.chunks("abcd", 2).getOrThrow(), ["ab", "cd"]);
+  for (const size of [0, -1, 1.5, Infinity, NaN]) assert.equal(Str.chunks("a", size).ok, false);
+});

@@ -1,4 +1,6 @@
 /** Portable 3DES-CBC and RC2-CBC for opening old PKCS#12 files. @internal */
+import * as Utf8 from "modus.ts/Utf8";
+import * as Num from "modus.ts/Num";
 import { Result } from "modus.ts/Result";
 import { CryptoError } from "@modus.ts/crypto/CryptoError";
 import { fail } from "@modus.ts/crypto/internal";
@@ -24,7 +26,7 @@ function bind(operation: string, iv: Uint8Array, make: () => Block64): Result<Cb
     encrypt(data) {
       if (consumed) return fail(operation + ".encrypt", "InvalidArgument", "Encryption requires a fresh IV");
       consumed = true;
-      return Result.try(() => encrypt64(make, iv, typeof data === "string" ? new TextEncoder().encode(data) : data), cause => new CryptoError({
+      return Result.try(() => encrypt64(make, iv, typeof data === "string" ? Utf8.encode(data) : data), cause => new CryptoError({
         operation: operation + ".encrypt", kind: "ProviderError", cause, message: "Encryption failed",
       }));
     },
@@ -55,7 +57,7 @@ export function rc2Cbc(
   const operation = "Pkcs12.rc2Cbc";
   if (!key.length || key.length > 128) return fail(operation, "InvalidKey", "Expected 1 to 128 key bytes");
   const bits = options.effectiveKeyBits ?? key.length * 8;
-  if (!Number.isInteger(bits) || bits < 1 || bits > 1024)
+  if (!Num.isSafeInteger(bits) || !Num.isBetween(bits, { min: 1, max: 1024 }))
     return fail(operation, "InvalidArgument", "Expected 1 to 1024 effective key bits");
   return bind(operation, iv, () => rc2(key, bits));
 }

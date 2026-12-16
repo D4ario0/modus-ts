@@ -74,3 +74,11 @@ test("plain encoders compose with fallible decoders using map", () => {
   assert.equal(Base64.decode(encoded).map(Hex.encode).getOrThrow(), "6869");
   assertError(Base64.decode("!").map(Hex.encode));
 });
+
+test("canonical base64url accepts only the encoder's exact output", () => {
+  for (const text of ["", "YQ", "YWI", "-_8", "YWJj"])
+    assert.equal(Base64.encodeUrl(Base64.decodeUrlCanonical(text).getOrThrow()), text);
+  for (const text of ["YQ==", "Y Q", "YR", "YWJ", "+/8", "A"])
+    assert.equal(Base64.decodeUrlCanonical(text).ok, false, text);
+  assert.equal(Base64.decodeUrl("YQ==").ok, true);
+});

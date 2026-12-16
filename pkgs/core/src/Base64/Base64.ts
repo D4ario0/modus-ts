@@ -130,3 +130,19 @@ export const decodeUrl = (v: string): Result<Uint8Array<ArrayBuffer>, DecodeErro
  * @category decoding
  */
 export const decodeStrUrl = (v: string): Result<string, DecodeError> => decodeUrl(v).flatMap(toStr);
+
+/**
+ * Decode only the exact unpadded form produced by {@link encodeUrl}.
+ * Rejects whitespace, padding and nonzero unused bits.
+ * @example
+ * ```ts
+ * Base64.decodeUrlCanonical("YQ"); // Ok(Uint8Array [97])
+ * Base64.decodeUrlCanonical("YQ=="); // Err(DecodeError)
+ * ```
+ * @category decoding
+ */
+export const decodeUrlCanonical = (v: string): Result<Uint8Array<ArrayBuffer>, DecodeError> => {
+  const decoded = decodeUrl(v);
+  if (!decoded.ok || encodeUrl(decoded.value) === v) return decoded;
+  return Result.error(new DecodeError({ cause: undefined, message: "Noncanonical base64url" }));
+};

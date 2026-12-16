@@ -684,3 +684,19 @@ export const truncate = (v: string, max: number, suffix = "…") => withLength(m
     text.slice(0, /[\uD800-\uDBFF]/.test(text.charAt(n - 1)) ? n - 1 : n);
   return suffix.length >= max ? prefix(suffix, max) : prefix(v, max - suffix.length) + suffix;
 });
+
+/**
+ * Split into chunks of at most `size` UTF-16 code units. May split surrogate pairs.
+ * @example
+ * ```ts
+ * Str.chunks("abcde", 2); // Ok(["ab", "cd", "e"])
+ * ```
+ * @category splitting
+ */
+export const chunks = (v: string, size: number): Result<string[], InvalidLength> => {
+  if (!isSafeInteger(size) || size < 1)
+    return Result.error(new InvalidLength({ length: size, message: "Expected a positive safe integer" }));
+  const parts: string[] = [];
+  for (let i = 0; i < v.length; i += size) parts.push(v.slice(i, i + size));
+  return Result.ok(parts);
+};

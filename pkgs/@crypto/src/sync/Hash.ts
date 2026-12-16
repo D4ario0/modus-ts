@@ -12,6 +12,7 @@
  * ```
  * @module
  */
+import * as Utf8 from "modus.ts/Utf8";
 import { Result } from "modus.ts/Result";
 import { fail, type CryptoError } from "../internal.ts";
 import type { CHash } from "@noble/hashes/utils.js";
@@ -23,9 +24,8 @@ import { blake3 as nobleBlake3 } from "@noble/hashes/blake3.js";
 /** Text is encoded as UTF-8. Bytes are used as they are. */
 export type Input = string | Uint8Array;
 
-const encoder = new TextEncoder();
 /** @internal */
-export const bytes = (v: Input): Uint8Array => (typeof v === "string" ? encoder.encode(v) : v);
+export const bytes = (v: Input): Uint8Array => (typeof v === "string" ? Utf8.encode(v) : v);
 
 /** Feed data in any chunking, then finish once. */
 export interface Incremental {

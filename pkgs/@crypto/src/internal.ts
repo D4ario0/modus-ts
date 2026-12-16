@@ -1,3 +1,4 @@
+import * as Utf8 from "modus.ts/Utf8";
 import { Result, type AsyncResult } from "modus.ts/Result";
 
 import { CryptoError, type Reason } from "./CryptoError.ts";
@@ -33,11 +34,9 @@ export const provide = (operation: string, provider?: Crypto): Result<Crypto, Cr
 export const native = <T>(operation: string, fn: () => Promise<T>): AsyncResult<T, CryptoError> =>
   Result.try(fn, cause => new CryptoError({ operation, cause, message: `Web Crypto failed during ${operation}` }));
 
-const encoder = new TextEncoder();
-
 /** Web Crypto rejects SharedArrayBuffer. Preserve the visible range of typed array views. */
 export const input = (v: string | Uint8Array): Uint8Array<ArrayBuffer> => {
-  if (typeof v === "string") return encoder.encode(v);
+  if (typeof v === "string") return Utf8.encode(v);
   return v.buffer instanceof ArrayBuffer
     ? new Uint8Array(v.buffer, v.byteOffset, v.byteLength)
     : new Uint8Array(v);

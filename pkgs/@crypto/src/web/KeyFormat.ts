@@ -10,6 +10,7 @@
  * ```
  * @module
  */
+import * as Str from "modus.ts/Str";
 import * as Base64 from "modus.ts/Base64";
 import { Result } from "modus.ts/Result";
 import { CryptoError } from "../CryptoError.ts";
@@ -45,7 +46,7 @@ export const encode = <F extends Format>(key: CryptoKey, format: F, provider?: C
       const label = key.type === "public" ? "PUBLIC KEY" : "PRIVATE KEY";
       const der = yield* native("KeyFormat.encode",
         () => web.subtle.exportKey(key.type === "public" ? "spki" : "pkcs8", key));
-      const body = Base64.encode(new Uint8Array(der)).match(/.{1,64}/g)!.join("\n");
+      const body = Str.chunks(Base64.encode(new Uint8Array(der)), 64).getOrThrow().join("\n");
       return Result.ok(["-----BEGIN " + label + "-----", body, "-----END " + label + "-----"].join("\n") as Encoded[F]);
     }
     return native("KeyFormat.encode", () => web.subtle.exportKey(format, key))

@@ -17,7 +17,7 @@
  * ```
  * @module
  */
-import { equals } from "modus.ts/Bytes";
+import { equals, toBigInt } from "modus.ts/Bytes";
 import { Result } from "modus.ts/Result";
 import * as Hex from "modus.ts/Hex";
 import { CryptoError } from "@modus.ts/crypto/CryptoError";
@@ -403,7 +403,7 @@ function extension(oid: string, root: Der.Element, into: Extensions): Result<boo
           last = tag;
           if (tag === 0) id.keyId = field.content;
           else if (tag === 1) id.issuer = yield* generalNames(field);
-          else id.serialNumber = BigInt("0x" + (Hex.encode(yield* retag(field, 2).flatMap(Der.unsigned)) || "0")).toString();
+          else id.serialNumber = toBigInt(yield* retag(field, 2).flatMap(Der.unsigned)).toString();
         }
         into.authorityKeyId = id;
         break;

@@ -8,6 +8,7 @@
  * ```
  * @module
  */
+import * as Num from "modus.ts/Num";
 import { Result } from "modus.ts/Result";
 import { fail, input, native, provide, supported, type Algorithm } from "../internal.ts";
 
@@ -24,7 +25,7 @@ export interface Options {
 function params(operation: string, options: Options) {
   const { hash = "SHA-256", length = 32 } = options;
   if (!supported(hash)) return fail(operation, "UnsupportedAlgorithm", "Expected SHA-2");
-  if (!Number.isSafeInteger(length) || length < 1 || length > 0x1fffffff) {
+  if (!Num.isSafeInteger(length) || !Num.isBetween(length, { min: 1, max: 0x1fffffff })) {
     return fail(operation, "InvalidArgument", "Invalid output length");
   }
   return Result.ok({ hash, salt: input(options.salt), bits: length * 8 });
@@ -47,7 +48,7 @@ export const pbkdf2 = (password: string | Uint8Array, options: Options & { itera
     const web = yield* provide("Kdf.pbkdf2", options.provider);
     const { hash, salt, bits } = yield* params("Kdf.pbkdf2", options);
     const { iterations } = options;
-    if (!Number.isSafeInteger(iterations) || iterations < 1 || iterations > 0x7fffffff) {
+    if (!Num.isSafeInteger(iterations) || !Num.isBetween(iterations, { min: 1, max: 0x7fffffff })) {
       return fail("Kdf.pbkdf2", "InvalidArgument", "Invalid iteration count");
     }
     return native("Kdf.pbkdf2", () => web.subtle.importKey("raw", input(password), "PBKDF2", false, ["deriveBits"]))

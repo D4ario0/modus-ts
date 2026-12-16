@@ -43,7 +43,7 @@ const dec = new TextDecoder("utf-8", { fatal: true });
  * @category encoding
  */
 export const encode = (v: string): Uint8Array<ArrayBuffer> =>
-  new Uint8Array(enc.encode(v));
+  enc.encode(v);
 
 /**
  * Decode bytes as strict UTF-8. A leading BOM is dropped.

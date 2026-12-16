@@ -1,3 +1,4 @@
+import * as Utf8 from "modus.ts/Utf8";
 import { Result } from "modus.ts/Result";
 import { CryptoError } from "@modus.ts/crypto/CryptoError";
 import { fail } from "@modus.ts/crypto/internal";
@@ -107,7 +108,7 @@ export function derivations(provider: Provider, password: string | null, operati
       const hash = prf === Oid.hmacSha1 ? sha1 : prf === Oid.hmacSha256 ? sha256 : undefined;
       if (!hash) return unsupported(prf, operation);
       const iterations = yield* rounds(count, Math.ceil(length / hash.outputLen));
-      const pass = new TextEncoder().encode(password ?? "");
+      const pass = Utf8.encode(password ?? "");
       const derived = provider.pbkdf2(hash === sha1 ? "SHA-1" : "SHA-256", pass, { salt, iterations, length });
       pass.fill(0);
       if (!derived.ok) return derived;

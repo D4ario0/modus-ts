@@ -9,6 +9,9 @@
  * ```
  * @module
  */
+import * as Bytes from "modus.ts/Bytes";
+import * as Str from "modus.ts/Str";
+import * as Num from "modus.ts/Num";
 import * as Base64 from "modus.ts/Base64";
 import { Result } from "modus.ts/Result";
 import { fail, provide } from "../internal.ts";
@@ -19,7 +22,7 @@ const maximum = 2_000_000;
 
 function derive(operation: string, password: string, salt: Uint8Array, iterations: number, provider: Crypto) {
   // TextEncoder replaces unpaired surrogates, which would collapse distinct passwords.
-  return password.isWellFormed()
+  return Str.isWellFormed(password)
     ? pbkdf2(password, { salt, iterations, provider })
     : fail(operation, "InvalidArgument", "Malformed Unicode password");
 }
@@ -29,7 +32,7 @@ export const hash = (password: string, options: { iterations?: number; provider?
   Result.gen(async function* () {
     const web = yield* provide("Password.hash", options.provider);
     const iterations = options.iterations ?? minimum;
-    if (!Number.isSafeInteger(iterations) || iterations < minimum || iterations > maximum) {
+    if (!Num.isSafeInteger(iterations) || !Num.isBetween(iterations, { min: minimum, max: maximum })) {
       return fail("Password.hash", "InvalidArgument", "Invalid password work factor");
     }
     const salt = web.getRandomValues(new Uint8Array(16));
@@ -40,8 +43,8 @@ export const hash = (password: string, options: { iterations?: number; provider?
   });
 
 function decode(value: string) {
-  const result = Base64.decodeUrl(value);
-  return result.ok && Base64.encodeUrl(result.value) === value ? Result.ok(result.value) : fail("Password.verify", "InvalidPasswordHash", "Invalid password record");
+  const result = Base64.decodeUrlCanonical(value);
+  return result.ok ? result : fail("Password.verify", "InvalidPasswordHash", "Invalid password record");
 }
 
 /** Return Ok(false) for a mismatch or Err for a malformed or unsupported record. */
@@ -55,7 +58,5 @@ export const verify = (password: string, record: string, provider?: Crypto) =>
     const expected = yield* decode(match[3]);
     const salt = yield* decode(match[2]);
     const actual = yield* derive("Password.verify", password, salt, iterations, web);
-    let difference = 0;
-    for (let i = 0; i < expected.length; i++) difference |= actual[i] ^ expected[i];
-    return Result.ok(difference === 0);
+    return Result.ok(Bytes.equalsConstantTime(actual, expected));
   });

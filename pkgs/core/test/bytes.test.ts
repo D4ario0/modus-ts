@@ -139,3 +139,9 @@ test("host randomness failures are returned without a fallback", () => {
     getter.mockRestore();
   }
 });
+
+test("toBigInt reads unsigned big-endian bytes without losing precision", () => {
+  assert.equal(Bytes.toBigInt(u()), 0n);
+  assert.equal(Bytes.toBigInt(u(0, 1, 2)), 258n);
+  assert.equal(Bytes.toBigInt(u(255, 0, 0, 0, 0, 0, 0, 1)), 0xff00000000000001n);
+});

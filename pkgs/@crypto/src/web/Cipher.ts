@@ -4,6 +4,7 @@
  * decrypting. Never reuse a counter block with the same CTR key.
  * @module
  */
+import * as Num from "modus.ts/Num";
 import { Result } from "modus.ts/Result";
 import { aes, checkKey, fail, input, native, provide, type KeyOptions, type AesSize } from "../internal.ts";
 
@@ -38,7 +39,7 @@ function parameters(operation: string, key: CryptoKey, options: Options) {
     if (iv.length !== 16) return fail(operation, "InvalidArgument", "Expected a 16-byte IV");
     if (name === "AES-CBC") return Result.ok({ name, iv });
     const length = options.counterLength ?? 64;
-    if (!Number.isInteger(length) || length < 1 || length > 128) {
+    if (!Num.isSafeInteger(length) || !Num.isBetween(length, { min: 1, max: 128 })) {
       return fail(operation, "InvalidArgument", "Invalid counter length");
     }
     return Result.ok({ name, counter: iv, length });

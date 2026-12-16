@@ -11,7 +11,7 @@
  * @module
  */
 import { hmac as nobleHmac } from "@noble/hashes/hmac.js";
-import { equalBytes } from "@noble/ciphers/utils.js";
+import * as Bytes from "modus.ts/Bytes";
 import { bytes, type Hasher, type Input } from "./Hash.ts";
 
 /** Authenticate `data` with `key`. Keys longer than the hash block are hashed first, as RFC 2104 specifies. */
@@ -21,5 +21,5 @@ export function hmac(hash: Hasher, key: Input, data: Input): Uint8Array<ArrayBuf
 
 /** Recompute the tag and compare it in constant time. */
 export function verify(hash: Hasher, key: Input, data: Input, tag: Uint8Array): boolean {
-  return equalBytes(hmac(hash, key, data), tag);
+  return Bytes.equalsConstantTime(hmac(hash, key, data), tag);
 }

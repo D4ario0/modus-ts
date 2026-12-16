@@ -218,3 +218,14 @@ const matchesAt = (v: Uint8Array, part: Uint8Array, at: number): boolean => {
   for (let i = 0; i < part.length; i++) if (v[at + i] !== part[i]) return false;
   return true;
 };
+
+/**
+ * Read an unsigned big-endian integer. Empty input represents zero.
+ * @example
+ * ```ts
+ * Bytes.toBigInt(Uint8Array.of(1, 0)); // 256n
+ * ```
+ * @category conversion
+ */
+export const toBigInt = (bytes: Uint8Array): bigint =>
+  bytes.length === 0 ? 0n : BigInt("0x" + bytes.toHex());

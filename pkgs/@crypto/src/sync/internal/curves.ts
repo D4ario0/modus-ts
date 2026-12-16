@@ -1,5 +1,6 @@
 /** Curve tables and key helpers shared by Sync.Signature and Sync.KeyAgreement. @internal */
 import { p256, p384, p521 } from "@noble/curves/nist.js";
+import * as Obj from "modus.ts/Obj";
 import { Result } from "modus.ts/Result";
 import { CryptoError } from "../../CryptoError.ts";
 import { fail } from "../../internal.ts";
@@ -54,7 +55,7 @@ export const bytes32 = (operation: string, key: Uint8Array, what: string): Resul
  * Shared with `@modus.ts/pki` so certificates and key files use the same checks as signing.
  */
 export function uncompressedPoint(operation: string, name: NistCurve, key: Uint8Array): Result<Uint8Array<ArrayBuffer>, CryptoError> {
-  const entry = Object.hasOwn(nist, name) ? nist[name] : undefined;
+  const entry = Obj.has(nist, name) ? nist[name] : undefined;
   if (!entry) return fail(operation, "UnsupportedAlgorithm", "Unknown curve");
   return nistPublic(operation, entry.curve, key).flatMap(point =>
     attempt(operation, "InvalidKey", "Public key is not a point on this curve",

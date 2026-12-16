@@ -1,4 +1,5 @@
 /** The RFC 7292 password KDF, exported as `Pkcs12.deriveKey`. @internal */
+import * as Num from "modus.ts/Num";
 import { Result } from "modus.ts/Result";
 import { CryptoError, fail } from "@modus.ts/crypto/internal";
 import { sha1, sha256, type Hasher } from "./primitives.ts";
@@ -42,8 +43,8 @@ export function deriveKey(hash: Hasher, password: string | null, options: Derive
   if (hash !== sha1 && hash !== sha256) return fail(operation, "UnsupportedAlgorithm", "Expected SHA-1 or SHA-256");
   const { salt, purpose, iterations, length } = options;
   const id = purpose === "key" ? 1 : purpose === "iv" ? 2 : purpose === "mac" ? 3 : 0;
-  if (!id || !Number.isInteger(iterations) || iterations < 1 || iterations > 2_000_000 ||
-    !Number.isInteger(length) || length < 1 || length > 64 || salt.length > 65536 || (password?.length ?? 0) > 65536)
+  if (!id || !Num.isSafeInteger(iterations) || !Num.isBetween(iterations, { min: 1, max: 2_000_000 }) ||
+    !Num.isSafeInteger(length) || !Num.isBetween(length, { min: 1, max: 64 }) || salt.length > 65536 || (password?.length ?? 0) > 65536)
     return fail(operation, "InvalidArgument", "Invalid PKCS#12 derivation parameters");
 
   return Result.try(() => {

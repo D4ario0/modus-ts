@@ -16,6 +16,7 @@
  * @module
  */
 import { x25519 } from "@noble/curves/ed25519.js";
+import * as Obj from "modus.ts/Obj";
 import { Result } from "modus.ts/Result";
 import type { CryptoError } from "../CryptoError.ts";
 import { fail } from "../internal.ts";
@@ -32,7 +33,7 @@ const curves: Record<Exclude<Algorithm, "X25519">, NistCurve> = {
 
 function curve(operation: string, algorithm: Algorithm) {
   if (algorithm === "X25519") return Result.ok(undefined);
-  return Object.hasOwn(curves, algorithm)
+  return Obj.has(curves, algorithm)
     ? Result.ok(nist[curves[algorithm]].curve)
     : fail(operation, "UnsupportedAlgorithm", "Unknown key agreement algorithm");
 }

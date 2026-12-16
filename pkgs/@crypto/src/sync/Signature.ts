@@ -19,6 +19,7 @@
  * @module
  */
 import { ed25519 } from "@noble/curves/ed25519.js";
+import * as Obj from "modus.ts/Obj";
 import { Result } from "modus.ts/Result";
 import type { CryptoError } from "../CryptoError.ts";
 import { fail } from "../internal.ts";
@@ -59,10 +60,10 @@ function resolve(operation: string, algorithm: Algorithm, options: Options = {})
       ? Result.ok({ kind: "ed25519" })
       : fail(operation, "InvalidArgument", "Ed25519 has no hash or format options");
   }
-  if (!Object.hasOwn(curves, algorithm)) return fail(operation, "UnsupportedAlgorithm", "Unknown signature algorithm");
+  if (!Obj.has(curves, algorithm)) return fail(operation, "UnsupportedAlgorithm", "Unknown signature algorithm");
   const { curve, hash: standard } = nist[curves[algorithm]];
   const hash = options.hash ?? standard;
-  if (!Object.hasOwn(digests, hash)) return fail(operation, "UnsupportedAlgorithm", "Expected SHA-256, SHA-384 or SHA-512");
+  if (!Obj.has(digests, hash)) return fail(operation, "UnsupportedAlgorithm", "Expected SHA-256, SHA-384 or SHA-512");
   const format = options.format ?? "raw";
   if (format !== "raw" && format !== "der") return fail(operation, "InvalidArgument", 'Expected the "raw" or "der" format');
   return Result.ok({ kind: "ecdsa", curve, digest: digests[hash], der: format === "der" });

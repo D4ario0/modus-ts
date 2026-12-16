@@ -18,6 +18,10 @@
  * ```
  * @module
  */
+import * as Utf8 from "modus.ts/Utf8";
+import * as Str from "modus.ts/Str";
+import * as Bytes from "modus.ts/Bytes";
+import * as Num from "modus.ts/Num";
 import { Result, TaggedError } from "modus.ts/Result";
 import type { Value } from "./Asn1.ts";
 
@@ -184,7 +188,7 @@ export function children(element: Element): Decoded<readonly Element[]> {
  */
 export function explicit(element: Element, tag: number): Decoded<Element> {
   const parts = element[nested];
-  if (!Number.isInteger(tag) || tag < 0 || tag > 30 || element.tag !== 0xa0 + tag || parts?.length !== 1)
+  if (!contextTag(tag) || element.tag !== 0xa0 + tag || parts?.length !== 1)
     return invalid(element.offset, "Expected a single explicitly tagged value");
   return Result.ok(parts[0]);
 }
@@ -287,6 +291,7 @@ export class InvalidValue extends TaggedError("Der.InvalidValue")<{
 
 type Encoded = Result<Uint8Array, InvalidValue>;
 
+// Collections can exceed the runtime argument limit for Bytes.concat(...parts).
 function concat(parts: readonly Uint8Array[]): Uint8Array<ArrayBuffer> {
   const result = new Uint8Array(parts.reduce((size, part) => size + part.length, 0));
   let offset = 0;
@@ -299,10 +304,10 @@ function concat(parts: readonly Uint8Array[]): Uint8Array<ArrayBuffer> {
 
 /** Tag, minimal definite length and content. */
 function tlv(tag: number, content: Uint8Array): Uint8Array {
-  if (content.length < 128) return concat([Uint8Array.of(tag, content.length), content]);
+  if (content.length < 128) return Bytes.concat(Uint8Array.of(tag, content.length), content);
   const size: number[] = [];
   for (let n = content.length; n > 0; n = Math.floor(n / 256)) size.unshift(n % 256);
-  return concat([Uint8Array.of(tag, 0x80 | size.length, ...size), content]);
+  return Bytes.concat(Uint8Array.of(tag, 0x80 | size.length, ...size), content);
 }
 
 /** Minimal two's complement: stop once the remaining value is only sign extension. */
@@ -321,13 +326,13 @@ function magnitude(bytes: Uint8Array): Uint8Array {
   while (start < bytes.length && bytes[start] === 0) start++;
   const digits = bytes.subarray(start);
   if (!digits.length) return Uint8Array.of(0);
-  return digits[0] >= 128 ? concat([Uint8Array.of(0), digits]) : digits;
+  return digits[0] >= 128 ? Bytes.concat(Uint8Array.of(0), digits) : digits;
 }
 
 function integerContent(value: bigint | number | Uint8Array): Uint8Array | string {
   if (value instanceof Uint8Array) return magnitude(value);
   if (typeof value === "bigint") return signed(value);
-  return Number.isSafeInteger(value) ? signed(BigInt(value)) : "Expected a safe integer, a bigint or magnitude bytes";
+  return Num.isSafeInteger(value) ? signed(BigInt(value)) : "Expected a safe integer, a bigint or magnitude bytes";
 }
 
 const arc = /^(0|[1-9][0-9]*)$/;
@@ -360,7 +365,7 @@ const charsets: Record<string, [tag: number, valid: RegExp]> = {
 
 function stringElement(kind: string, value: string): Uint8Array | string {
   if (kind === "utf8")
-    return value.isWellFormed() ? tlv(12, new TextEncoder().encode(value)) : "UTF8String contains a lone surrogate";
+    return Str.isWellFormed(value) ? tlv(12, Utf8.encode(value)) : "UTF8String contains a lone surrogate";
   if (kind === "bmp") {
     if (/[\uD800-\uDFFF]/.test(value)) return "BMPString cannot hold characters outside the Basic Multilingual Plane";
     const bytes = new Uint8Array(value.length * 2);
@@ -397,7 +402,7 @@ function canonical(a: Uint8Array, b: Uint8Array) {
 }
 
 const isBytes = (input: unknown): input is Uint8Array => input instanceof Uint8Array;
-const contextTag = (tag: number) => Number.isInteger(tag) && tag >= 0 && tag <= 30;
+const contextTag = (tag: number) => Num.isSafeInteger(tag) && Num.isBetween(tag, { min: 0, max: 30 });
 
 /**
  * Encode a value built with `Asn1` as DER: minimal lengths and integers, sorted SETs, canonical
@@ -430,11 +435,11 @@ export function encode(value: Value): Result<Uint8Array<ArrayBuffer>, InvalidVal
       case "bitString": {
         const { bytes: data, unusedBits } = node;
         if (!isBytes(data)) return fail(path, "Expected bytes");
-        if (!Number.isInteger(unusedBits) || unusedBits < 0 || unusedBits > 7 || (!data.length && unusedBits))
+        if (!Num.isSafeInteger(unusedBits) || !Num.isBetween(unusedBits, { min: 0, max: 7 }) || (!data.length && unusedBits))
           return fail(path, "Unused bits must be 0 to 7, and 0 for an empty BIT STRING");
         if (data.length && data[data.length - 1] & ((1 << unusedBits) - 1))
           return fail(path, "DER requires the unused bits to be zero");
-        return Result.ok(tlv(3, concat([Uint8Array.of(unusedBits), data])));
+        return Result.ok(tlv(3, Bytes.concat(Uint8Array.of(unusedBits), data)));
       }
       case "octetString":
         return isBytes(node.bytes) ? Result.ok(tlv(4, node.bytes)) : fail(path, "Expected bytes");
