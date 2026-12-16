@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { unwrapError } from "modus.ts/testing";
+import { isPanic } from "modus.ts/Result";
 import { test } from "node:test";
 import { Translations } from "@modus.ts/i18n";
 import * as NamedTuple from "@modus.ts/data-structures/NamedTuple";
@@ -10,7 +12,7 @@ const i18n = Translations.make({
     en: { one: "{count} item", other: "{count} items" },
     es: { one: "{count} artículo", other: "{count} artículos" },
   },
-});
+}).getOrThrow();
 
 test("locales are plain objects that destructure", () => {
   const { welcome, greet, items } = i18n.es;
@@ -30,12 +32,22 @@ test("runtime tags match the closest locale (invalid ones use the default), keep
   assert.equal(i18n.for("en_US").welcome, "Welcome");
 });
 
-test("invalid definitions throw", () => {
-  assert.throws(() => Translations.make({ a: { en: "{x}", es: "{y}" } }), TypeError);
-  assert.throws(() => Translations.make({ a: { en: "{x" , es: "x" } }), TypeError);
-  assert.throws(() => Translations.make({ a: { en: "x", EN: "y" } as never }), TypeError);
+test("invalid definitions return a TranslationsError", () => {
+  const kind = (result: Parameters<typeof unwrapError>[0]) => (unwrapError(result) as Translations.TranslationsError).kind;
+  assert.equal(kind(Translations.make({ a: { en: "{x}", es: "{y}" } })), "PlaceholderMismatch");
+  assert.equal(kind(Translations.make({ a: { en: "{x" , es: "x" } })), "InvalidMessage");
+  assert.equal(kind(Translations.make({ a: { en: "x", EN: "y" } as never })), "InvalidLocale");
+  assert.equal(kind(Translations.make({ a: { en: { one: "x" }, es: "y" } as never })), "InvalidMessage");
+  assert.equal(kind(Translations.make({ a: { en: "x" } }, { fallback: "de" as never })), "UnknownFallback");
   // @ts-expect-error es is missing for b
-  assert.throws(() => Translations.make({ a: { en: "x", es: "y" }, b: { en: "z" } }), TypeError);
+  assert.equal(kind(Translations.make({ a: { en: "x", es: "y" }, b: { en: "z" } })), "MissingTranslation");
+});
+
+test("calling a message without the values the types require is a defect", () => {
+  const untyped = i18n.es as unknown as Record<string, (values?: object) => string>;
+  assert.throws(() => untyped.greet({}), isPanic);
+  assert.throws(() => untyped.items({}), isPanic);
+  assert.throws(() => untyped.items({ count: Number.NaN }), isPanic);
 });
 
 if (false) {
@@ -55,7 +67,7 @@ test("named tuples keep locales flat and side by side", () => {
     welcome: Text.make("Welcome", "Bienvenido"),
     greet: Text.make("Hello, {name}", "Hola, {name}"),
     items: Text.make({ one: "{count} item", other: "{count} items" }, { one: "{count} artículo", other: "{count} artículos" }),
-  });
+  }).getOrThrow();
   const welcome = Text.make("Welcome", "Bienvenido");
   assert.equal(welcome.es, welcome[1]);
   assert.equal(tuples.es.welcome, "Bienvenido");

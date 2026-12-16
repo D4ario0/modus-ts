@@ -1,12 +1,7 @@
 /**
- * Boolean logic as functions, so it composes with `map`, `filter` and `reduce`.
- *
- * - **Operators:** `not`, `and`, `or`, `xor`, `eqv`, `nand`, `nor`, `implies`. Each binary operator
- *   takes both operands, or just the right one and returns a function waiting for the left.
- * - **Branching:** {@link match} picks one of two lazily evaluated branches.
- * - **Whole collections:** {@link every} and {@link some} test an iterable of booleans.
- * - **Ordering and reducing:** `Order` (`false` before `true`), `Equivalence`, and the reducers
- *   `ReducerAnd` and `ReducerOr`.
+ * Combine boolean conditions, choose lazy branches and reduce iterables of booleans.
+ * Binary operators accept both operands or just the right operand, returning a function
+ * that takes the left. {@link match} evaluates only the selected branch.
  *
  * @example
  * ```ts
@@ -31,7 +26,7 @@ import { guard } from "../internal/guard.ts";
  * Bool.Boolean(0); // false
  * Bool.Boolean("false"); // true
  * ```
- * @category conversions
+ * @category conversion
  */
 export const Boolean = /* @__PURE__ */ (() => globalThis.Boolean)();
 
@@ -45,7 +40,7 @@ export const Boolean = /* @__PURE__ */ (() => globalThis.Boolean)();
  * Bool.isBoolean(false); // true
  * Bool.isBoolean(new Boolean(true)); // false
  * ```
- * @category predicates
+ * @category inspection
  */
 export const isBoolean = (v: unknown): v is boolean => typeof v === "boolean";
 

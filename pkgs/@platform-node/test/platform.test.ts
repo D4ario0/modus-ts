@@ -31,3 +31,19 @@ test("FileSystem reads, writes and reports typed errors", async () => {
     assert.deepEqual((await FS.readDirectory(dir)).getOrThrow().sort(), ["a.txt", "x"]);
   } finally { await rm(dir, { recursive: true }); }
 });
+
+test("toFile validates the batch window and appends through close", async () => {
+  const { toFile } = await import("@modus.ts/node/Logger");
+  const { LogRecord } = await import("modus.ts/Log");
+  const { mkdtemp, readFile } = await import("node:fs/promises");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const bad = toFile("unused.jsonl", { batchWindow: -1 });
+  assert.ok(!bad.ok);
+  assert.equal(bad.error._tag, "Log.InvalidWindow");
+  const path = join(await mkdtemp(join(tmpdir(), "modus-log-")), "app.jsonl");
+  const sink = toFile(path, { batchWindow: 0 }).getOrThrow();
+  sink(LogRecord.make({ message: "ready", logLevel: "Info" }));
+  assert.ok((await sink.close()).ok);
+  assert.match(await readFile(path, "utf8"), /ready/);
+});

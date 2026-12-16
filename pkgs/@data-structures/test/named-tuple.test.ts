@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { isPanic } from "modus.ts/Result";
 import { test } from "node:test";
 import { NamedTuple, Tuple } from "@modus.ts/data-structures";
 import * as direct from "@modus.ts/data-structures/NamedTuple";
@@ -47,10 +48,10 @@ test("freezing protects labels and values without cloning nested objects", () =>
 test("invalid dynamic field names and arity are rejected", () => {
   for (const names of [["a", "a"], [""], [" "], ["0"], ["length"], ["map"], ["constructor"],
     ["__proto__"], ["then"], ["toJSON"]]) {
-    assert.throws(() => NamedTuple.define(...names), TypeError);
+    assert.throws(() => NamedTuple.define(...names), isPanic);
   }
-  assert.throws(() => Reflect.apply(Invoice.make, null, ["missing"]), RangeError);
-  assert.throws(() => Reflect.apply(Invoice.make, null, [1, 2, 3, 4]), RangeError);
+  assert.throws(() => Reflect.apply(Invoice.make, null, ["missing"]), isPanic);
+  assert.throws(() => Reflect.apply(Invoice.make, null, [1, 2, 3, 4]), isPanic);
 });
 
 if (false) {

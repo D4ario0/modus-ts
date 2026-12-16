@@ -1,21 +1,15 @@
 /**
- * Log to the console at Info and above. Use configure once at startup or make an independent logger.
- * Each accepted entry goes to the configured sinks in order. Children inherit the
- * settings and can bind additional fields or extend the category path.
+ * Log to the console at `Info` and above. Use `configure` to replace the default,
+ * `make` for an independent logger and `child` or `with` to bind context.
+ *
+ * Sinks run in order. A filter or sink that throws causes a `Panic`.
  * Formatters do not redact secrets. For file output see `@modus.ts/node`.
  *
  * @example
  * ```ts
  * import { Logger } from "modus.ts";
- * import { Sink, Formatter, Filter } from "modus.ts/Log";
  *
- * Logger.info("Application started");
- *
- * const app = Logger.make({
- *   sinks: [Sink.filter(Sink.console({ formatter: Formatter.json }), Filter.level("Warn"))],
- *   annotations: { service: "billing" },
- * });
- * app.child("invoices").with({ requestId: "r1" }).warn("retry scheduled");
+ * Logger.with({ requestId: "r1" }).info("Invoice saved");
  * ```
  * @module
  */
@@ -40,12 +34,10 @@ export interface Settings {
 }
 
 /**
- * Use child("name") to append a category and with(fields) to bind context.
- * Filtering happens before formatting.
- * @param settings - A destination, minimum level (Info by default) and shared context.
+ * Create an independent logger. Later calls to {@link configure} do not change it.
  * @returns Independent logging methods. Each severity method accepts a message,
  *   optional annotations and an optional cause. Per-call annotations override
- *   child and parent values. Use isEnabled before computing expensive messages.
+ *   child and parent values. Use `isEnabled` before computing expensive messages.
  * @example
  * ```ts
  * const app = Logger.make({ minimumLevel: "Warn" });
@@ -85,7 +77,10 @@ export function make(settings: Settings = {}) {
 /** An application logger with severity methods and contextual children. */
 export type Logger = ReturnType<typeof make>;
 
-/** @deprecated Use {@link make} for an independent logger. */
+/**
+ * @deprecated Use {@link make} for an independent logger.
+ * @category construction
+ */
 export const create = make;
 
 let current: Logger | undefined;
@@ -99,35 +94,70 @@ const defaultLogger = () => current ??= make();
  * Logger.configure({ minimumLevel: "Warn" });
  * Logger.warn("Retry scheduled");
  * ```
+ * @category configuration
  */
 export function configure(settings: Settings): void {
   current = make(settings);
 }
 
-/** Restore pretty console output at Info and above on the next call. */
+/**
+ * Restore pretty console output at Info and above on the next call.
+ * @category configuration
+ */
 export function reset(): void {
   current = undefined;
 }
 
-/** Check the default logger's severity threshold before computing a message. */
+/**
+ * Check the default logger's severity threshold before computing a message.
+ * @category configuration
+ */
 export const isEnabled = (level: Severity): boolean => defaultLogger().isEnabled(level);
-/** Derive a logger with an additional category from the current default. */
+/**
+ * Derive a logger with an additional category from the current default.
+ * @category context
+ */
 export const child = (name: string): Logger => defaultLogger().child(name);
-/** Bind context without modifying the default logger. */
+/**
+ * Bind context without modifying the default logger.
+ * @category context
+ */
 const withFields = (fields: Fields): Logger => defaultLogger().with(fields);
 export { withFields as with };
 
-/** Write to the current default logger at the supplied severity. */
+/**
+ * Write at the supplied severity. Per-call annotations override bound fields.
+ * @throws `Panic` if the filter or a sink throws.
+ * @category logging
+ */
 export const log: Logger["log"] = (...args) => defaultLogger().log(...args);
-/** Write a Trace message to the default logger. */
+/**
+ * Write a Trace message to the default logger.
+ * @category logging
+ */
 export const trace: Logger["trace"] = (...args) => defaultLogger().trace(...args);
-/** Write a Debug message to the default logger. */
+/**
+ * Write a Debug message to the default logger.
+ * @category logging
+ */
 export const debug: Logger["debug"] = (...args) => defaultLogger().debug(...args);
-/** Write an Info message to the default logger. */
+/**
+ * Write an Info message to the default logger.
+ * @category logging
+ */
 export const info: Logger["info"] = (...args) => defaultLogger().info(...args);
-/** Write a Warn message to the default logger. */
+/**
+ * Write a Warn message to the default logger.
+ * @category logging
+ */
 export const warn: Logger["warn"] = (...args) => defaultLogger().warn(...args);
-/** Write an Error message to the default logger. */
+/**
+ * Write an Error message to the default logger.
+ * @category logging
+ */
 export const error: Logger["error"] = (...args) => defaultLogger().error(...args);
-/** Write a Fatal message to the default logger. */
+/**
+ * Write a Fatal message to the default logger.
+ * @category logging
+ */
 export const fatal: Logger["fatal"] = (...args) => defaultLogger().fatal(...args);

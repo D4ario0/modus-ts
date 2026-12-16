@@ -5,11 +5,19 @@ import { exponential, whileError, type Schedule, type InvalidPolicy } from "modu
 import { withQuery as editQuery, type Query } from "../Url.ts";
 export type { Query } from "../Url.ts";
 
+/**
+ * Configure authorization when the request has no `Authorization` header.
+ * @category configuration
+ */
 export type Auth =
   | { type: "Bearer"; token: string | (() => string | undefined | Promise<string | undefined>) }
   | { type: "Basic"; username: string; password: string }
   | { type: "Custom"; prefix: string; value: string };
 
+/**
+ * Request metadata available to hooks on each attempt.
+ * @category types
+ */
 export interface RequestContext {
   readonly url: string;
   readonly method: string;
@@ -27,6 +35,10 @@ export interface TransportHooks {
 }
 
 type Policy = Schedule<Response | undefined>;
+/**
+ * Retry count, schedule or result of constructing a schedule.
+ * @category configuration
+ */
 export type Retry = number | Policy | Result<Policy, InvalidPolicy>;
 
 export async function authorize(headers: Headers, auth: Auth) {

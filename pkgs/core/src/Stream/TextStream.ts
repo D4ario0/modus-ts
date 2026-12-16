@@ -1,17 +1,14 @@
 /**
- * Bytes to text to lines, for chunked input (files, sockets, `fetch` bodies).
- *
- * Both functions return fallible streams: they end after their first `Err`.
+ * Decode UTF-8 chunks incrementally and split the text into lines across chunk boundaries.
+ * Both streams end after the first `Err`.
  *
  * @example
  * ```ts
- * import { AsyncIter, TextStream } from "modus.ts";
+ * import { AsyncIter, TextStream, Utf8 } from "modus.ts";
  *
- * const res = await fetch("https://example.com/data.ndjson");
- * for await (const line of TextStream.lines(TextStream.decode(res.body!))) {
- *   if (!line.ok) break; // invalid UTF-8
- *   handle(line.value);
- * }
+ * const chunks = [Utf8.encode("one\nt"), Utf8.encode("wo")];
+ * const lines = TextStream.lines(TextStream.decode(chunks));
+ * await AsyncIter.collectResult(lines); // Ok(["one", "two"])
  * ```
  *
  * @module

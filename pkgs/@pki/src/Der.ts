@@ -3,18 +3,15 @@
  * by default. Opt into BER for older PKCS#12 containers. The caller is responsible for the schema
  * of the enclosing format. To write, describe the value with `Asn1` and call {@link encode}.
  *
- * Parsing is bounded: nesting is limited to 32 levels and a single input to 65,536 elements,
- * so hostile input cannot exhaust the stack or memory. Errors are {@link MalformedDer} values
+ * Parsing is bounded: nesting is limited to 32 levels and a single input to 65,536 elements. Errors are {@link MalformedDer} values
  * with the byte offset of the problem.
  *
  * @example
  * ```ts
  * import { Asn1, Der } from "@modus.ts/pki";
  *
- * const fields = Der.parse(bytes).flatMap(Der.children);
- * const version = fields.flatMap(([first]) => Der.integer(first)); // Result<bigint, MalformedDer>
- *
- * Der.encode(Asn1.sequence(Asn1.integer(1), Asn1.utf8String("hi"))); // Ok(30 07 02 01 01 0c 02 68 69)
+ * const bytes = Der.encode(Asn1.integer(128)).getOrThrow();
+ * Der.parse(bytes).flatMap(Der.integer); // Ok(128n)
  * ```
  * @module
  */
@@ -25,7 +22,10 @@ import * as Num from "modus.ts/Num";
 import { Result, TaggedError } from "modus.ts/Result";
 import type { Value } from "./Asn1.ts";
 
-/** The input is not valid DER (or BER, when enabled), or an element has an unexpected type. */
+/**
+ * The input is not valid DER (or BER, when enabled), or an element has an unexpected type.
+ * @category errors
+ */
 export class MalformedDer extends TaggedError("Der.MalformedDer")<{
   message: string;
   /** Byte offset relative to the input view. */
@@ -69,6 +69,7 @@ export interface Options {
  * ```ts
  * Der.parse(Uint8Array.of(0x02, 0x01, 0x05)).flatMap(Der.integer); // Ok(5n)
  * ```
+ * @category parsing
  */
 export function parse(bytes: Uint8Array, options: Options = {}): Decoded<Element> {
   const ber = options.encoding === "ber";
@@ -178,6 +179,7 @@ function primitiveError(tag: number, value: Uint8Array, ber: boolean): string | 
  * const root = Der.parse(Uint8Array.of(0x30, 0x06, 0x02, 0x01, 0x01, 0x02, 0x01, 0x02)).getOrThrow();
  * Der.children(root).map(items => items.length); // Ok(2)
  * ```
+ * @category inspection
  */
 export function children(element: Element): Decoded<readonly Element[]> {
   const parts = element[nested];
@@ -197,6 +199,7 @@ export function children(element: Element): Decoded<readonly Element[]> {
  * const field = Der.parse(Uint8Array.of(0xa0, 0x03, 0x02, 0x01, 0x02)).getOrThrow();
  * Der.explicit(field, 0).flatMap(Der.integer); // Ok(2n)
  * ```
+ * @category inspection
  */
 export function explicit(element: Element, tag: number): Decoded<Element> {
   const parts = element[nested];
@@ -214,6 +217,7 @@ export function explicit(element: Element, tag: number): Decoded<Element> {
  * ```ts
  * Der.parse(Uint8Array.of(0x02, 0x01, 0xff)).flatMap(Der.integer); // Ok(-1n)
  * ```
+ * @category inspection
  */
 export function integer(element: Element): Decoded<bigint> {
   const { tag, content, offset } = element;
@@ -232,6 +236,7 @@ export function integer(element: Element): Decoded<bigint> {
  * ```ts
  * Der.parse(Uint8Array.of(0x02, 0x02, 0x00, 0x80)).flatMap(Der.unsigned); // Ok(Uint8Array [0x80])
  * ```
+ * @category inspection
  */
 export function unsigned(element: Element): Decoded<Uint8Array> {
   const { tag, content, offset } = element;
@@ -247,6 +252,7 @@ export function unsigned(element: Element): Decoded<Uint8Array> {
  * ```ts
  * Der.parse(Uint8Array.of(0x06, 0x03, 0x55, 0x04, 0x03)).flatMap(Der.oid); // Ok("2.5.4.3"), commonName
  * ```
+ * @category inspection
  */
 export function oid(element: Element): Decoded<string> {
   if (element.tag !== 6) return invalid(element.offset, "Expected OBJECT IDENTIFIER");
@@ -275,6 +281,7 @@ export function oid(element: Element): Decoded<string> {
  * ```ts
  * Der.parse(Uint8Array.of(0x04, 0x02, 0xca, 0xfe)).flatMap(Der.octets); // Ok(Uint8Array [0xca, 0xfe])
  * ```
+ * @category inspection
  */
 export function octets(element: Element): Decoded<Uint8Array> {
   if (element.tag === 4) return Result.ok(element.content);
@@ -308,13 +315,17 @@ export function octets(element: Element): Decoded<Uint8Array> {
  * ```ts
  * Der.parse(Uint8Array.of(0x03, 0x02, 0x07, 0x80)).flatMap(Der.bitString); // Ok({ bytes: [0x80], unusedBits: 7 })
  * ```
+ * @category inspection
  */
 export function bitString(element: Element): Decoded<{ bytes: Uint8Array; unusedBits: number }> {
   if (element.tag !== 3) return invalid(element.offset, "Expected BIT STRING");
   return Result.ok({ bytes: element.content.subarray(1), unusedBits: element.content[0] });
 }
 
-/** `Der.encode` was given a value that has no valid DER encoding. */
+/**
+ * `Der.encode` was given a value that has no valid DER encoding.
+ * @category errors
+ */
 export class InvalidValue extends TaggedError("Der.InvalidValue")<{
   message: string;
   /** Where the value sits in the tree: `$` is the root and `$[1].value` the inner value of its second item. */
@@ -448,6 +459,7 @@ const contextTag = (tag: number) => Num.isSafeInteger(tag) && Num.isBetween(tag,
  * Der.encode(Asn1.oid("2.5.4.3")); // Ok(06 03 55 04 03)
  * Der.encode(Asn1.utcTime(Date.UTC(2050, 0, 1) / 1000)); // Err(InvalidValue: UTCTime covers 1950 to 2049)
  * ```
+ * @category conversion
  */
 export function encode(value: Value): Result<Uint8Array<ArrayBuffer>, InvalidValue> {
   function fail(path: string, message: string): Encoded {

@@ -1,18 +1,9 @@
 /**
  * Count combinations, factor integers, compute modular powers and divide whole units fairly.
  *
- * | Task | Function |
- * | --- | --- |
- * | Split a total without losing units to rounding | [largestRemainderShares](#largestremaindershares) |
- * | Arrange all items or choose a subset | [factorial](#factorial), [binomial](#binomial) |
- * | Test a number or list its factors | [isPrime](#isprime), [primeFactors](#primefactors) |
- * | Find a greatest common divisor and its coefficients | [extendedGcd](#extendedgcd) |
- * | Find an inverse or raise a number to a power modulo m | [modInverse](#modinverse), [modPow](#modpow) |
- * | Find the amount that rounds a sum up to a multiple, as in check digits | [moduloComplement](#modulocomplement) |
- *
  * Use safe integers from `-Number.MAX_SAFE_INTEGER` through `Number.MAX_SAFE_INTEGER`.
- * Except for `isPrime`, each function returns a `Result`. Check for `MathError`
- * when inputs come from users or the answer might exceed the safe range.
+ * Except for `isPrime`, each function returns a `Result`. Invalid arguments and
+ * results outside the safe range return `MathError` with kind `InvalidInput`.
  *
  * @example
  * ```ts
@@ -50,7 +41,7 @@ const invalid = (parameter: string, value: number, expected: string) =>
  * @param exact - Non-negative numerators in recipient order.
  * @param divisor - Positive denominator shared by all recipients.
  * @param total - Non-negative number of whole units to distribute.
- * @returns Shares in input order that sum to `total`. Returns `Err` if the total is below the sum of the floors or above the sum of the ceilings.
+ * @returns Shares in input order that sum to `total`. Returns `InvalidInput` if the total is below the sum of the floors or above the sum of the ceilings.
  * @example
  * ```ts
  * // Split 7 seats in the ratio 5:3:2.
@@ -92,7 +83,7 @@ export const largestRemainderShares = (
 /**
  * Count the ways to arrange all `n` distinct items in order. For unordered subsets use [binomial](#binomial).
  *
- * @returns The product of the integers from 1 through `n`. Only integers from 0 through 18 are accepted because 19! exceeds the safe integer range.
+ * @returns The factorial, or `InvalidInput` unless `n` is an integer from 0 to 18. `19!` exceeds the safe integer range.
  * @example
  * ```ts
  * IntegerMath.factorial(0).getOrThrow(); // 1
@@ -117,7 +108,7 @@ export const factorial = (n: number): Result<number, MathError> => {
  *
  * @param n - Number of available items, at least zero.
  * @param k - Number of items to choose, from zero through `n`.
- * @returns The exact count, or `Err` for an invalid selection size or an unsafe count.
+ * @returns The exact count, or `InvalidInput` for an invalid selection size or an unsafe count.
  * @example
  * ```ts
  * IntegerMath.binomial(52, 5).getOrThrow(); // 2598960 five-card hands
@@ -176,7 +167,7 @@ export const extendedGcd = (
  *
  * @param v - Integer to invert, which may be negative.
  * @param modulus - Integer greater than one.
- * @returns The unique inverse from zero through `modulus - 1`, or `Err` if the inputs are invalid or no inverse exists.
+ * @returns The unique inverse from zero through `modulus - 1`, or `InvalidInput` if the inputs are invalid or no inverse exists.
  * @example
  * ```ts
  * IntegerMath.modInverse(3, 11).getOrThrow(); // 4, since 3 × 4 leaves remainder 1
@@ -199,7 +190,7 @@ export const modInverse = (v: number, modulus: number): Result<number, MathError
  *
  * @param sum - Safe integer of either sign.
  * @param modulus - Positive safe integer.
- * @returns `Ok` with the amount to add, zero for an exact multiple. Invalid inputs give `Err`.
+ * @returns `Ok` with the amount to add, zero for an exact multiple. Invalid inputs give `InvalidInput`.
  * @example
  * ```ts
  * IntegerMath.moduloComplement(27, 10).getOrThrow(); // 3
@@ -297,7 +288,7 @@ export const isPrime = (v: number): boolean => {
  * Write a positive safe integer as a product of primes. For a yes-or-no primality check,
  * [isPrime](#isprime) avoids trial division, which can take O(√v) steps for two large prime factors.
  *
- * @returns Prime factors in ascending order, including repeats. One gives an empty array. Zero and negative integers give `Err`.
+ * @returns Prime factors in ascending order, including repeats. One gives an empty array. Zero and negative integers give `InvalidInput`.
  * @example
  * ```ts
  * IntegerMath.primeFactors(84).getOrThrow(); // [2, 2, 3, 7]

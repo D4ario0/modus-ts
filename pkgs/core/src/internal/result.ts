@@ -133,6 +133,8 @@ type AccountForThrowing<T extends any[]> = {
  * const result = await count;
  * if (result.ok) console.log(result.value); // 2
  * ```
+ *
+ * @category types
  */
 export class AsyncResult<Value, Err> extends Promise<OuterResult<Value, Err>> {
   /**
@@ -160,14 +162,18 @@ export class AsyncResult<Value, Err> extends Promise<OuterResult<Value, Err>> {
   }
 
   /**
-   * Utility getter to check if the current instance is an `AsyncResult`.
+   * Identify this instance as an AsyncResult.
+   *
+   * @category inspection
    */
   get isAsyncResult(): true {
     return true;
   }
 
   /**
-   * @returns the encapsulated error if the result is a failure, otherwise `null`.
+   * Return the failure or `null` on success.
+   *
+   * @category inspection
    */
   async errorOrNull(): Promise<ErrorOr<Value, Err, null>> {
     const result = (await this) as Result<Value, Err>;
@@ -175,7 +181,9 @@ export class AsyncResult<Value, Err> extends Promise<OuterResult<Value, Err>> {
   }
 
   /**
-   * @returns the encapsulated value if the result is successful, otherwise `null`.
+   * Return the success value or `null` on failure.
+   *
+   * @category inspection
    */
   async getOrNull(): Promise<ValueOr<Value, Err, null>> {
     const result = (await this) as Result<Value, Err>;
@@ -185,7 +193,7 @@ export class AsyncResult<Value, Err> extends Promise<OuterResult<Value, Err>> {
   /**
    * Retrieves the encapsulated value of the result, or a default value if the result is a failure.
    *
-   * @param defaultValue The value to return if the result is a failure.
+   * @param defaultValue - The value to return if the result is a failure.
    *
    * @returns The encapsulated value if the result is successful, otherwise the default value.
    *
@@ -204,6 +212,8 @@ export class AsyncResult<Value, Err> extends Promise<OuterResult<Value, Err>> {
    *
    * const value = await result.getOrDefault("default"); // number | string
    * ```
+   *
+   * @category inspection
    */
   async getOrDefault<Else>(defaultValue: Value | Else): Promise<Value | Else> {
     const result = (await this) as Result<Value, Err>;
@@ -213,7 +223,7 @@ export class AsyncResult<Value, Err> extends Promise<OuterResult<Value, Err>> {
   /**
    * Retrieves the value of the result, or transforms the error using the `onFailure` callback into a value.
    *
-   * @param onFailure callback function which allows you to transform the error into a value. The callback can be async as well.
+   * @param onFailure - callback function which allows you to transform the error into a value. The callback can be async as well.
    * @returns either the value if the result is successful, or the transformed error.
    *
    * @example
@@ -229,6 +239,8 @@ export class AsyncResult<Value, Err> extends Promise<OuterResult<Value, Err>> {
    * ```ts
    * const value = await result.getOrElse(async (error) => 0); // number
    * ```
+   *
+   * @category inspection
    */
   async getOrElse<This extends AnyAsyncResult, Else>(
     this: This,
@@ -241,19 +253,9 @@ export class AsyncResult<Value, Err> extends Promise<OuterResult<Value, Err>> {
   }
 
   /**
-   * Retrieves the encapsulated value of the result, or throws an error if the result is a failure.
+   * Resolve to the success value or reject with the stored error itself on failure.
    *
-   * @returns The encapsulated value if the result is successful.
-   *
-   * @throws the encapsulated error if the result is a failure.
-   *
-   * @example
-   * obtaining the value of a result, or throwing an error
-   * ```ts
-   * declare const result: AsyncResult<number, Error>;
-   *
-   * const value = await result.getOrThrow(); // number
-   * ```
+   * @category inspection
    */
   async getOrThrow(): Promise<Value> {
     const result = (await this) as Result<Value, Err>;
@@ -268,8 +270,8 @@ export class AsyncResult<Value, Err> extends Promise<OuterResult<Value, Err>> {
    * > Any exceptions that might be thrown inside the callbacks are not caught, so it is your responsibility
    * > to handle these exceptions
    *
-   * @param onSuccess callback function to run when the result is successful. The callback can be async as well.
-   * @param onFailure callback function to run when the result is a failure. The callback can be async as well.
+   * @param onSuccess - callback function to run when the result is successful. The callback can be async as well.
+   * @param onFailure - callback function to run when the result is a failure. The callback can be async as well.
    * @returns the result of the callback that was executed.
    *
    * @example
@@ -290,6 +292,8 @@ export class AsyncResult<Value, Err> extends Promise<OuterResult<Value, Err>> {
    *   }
    * );
    * ```
+   *
+   * @category matching
    */
   async fold<This extends AnyAsyncResult, SuccessResult, FailureResult>(
     this: This,
@@ -307,7 +311,7 @@ export class AsyncResult<Value, Err> extends Promise<OuterResult<Value, Err>> {
    * Calls the `action` callback when the result represents a failure. It is meant to be used for
    * side-effects and the operation does not modify the result itself.
    *
-   * @param action callback function to run when the result is a failure. The callback can be async as well.
+   * @param action - callback function to run when the result is a failure. The callback can be async as well.
    * @returns the original instance of the result.
    *
    * > [!NOTE]
@@ -323,6 +327,8 @@ export class AsyncResult<Value, Err> extends Promise<OuterResult<Value, Err>> {
    *   .onFailure((error) => console.error("I'm failing!", error))
    *   .map((value) => value * 2); // proceed with other operations
    * ```
+   *
+   * @category observation
    */
   onFailure<This extends AnyAsyncResult>(
     this: This,
@@ -346,7 +352,7 @@ export class AsyncResult<Value, Err> extends Promise<OuterResult<Value, Err>> {
    * Calls the `action` callback when the result represents a success. It is meant to be used for
    * side-effects and the operation does not modify the result itself.
    *
-   * @param action callback function to run when the result is successful. The callback can be async as well.
+   * @param action - callback function to run when the result is successful. The callback can be async as well.
    * @returns the original instance of the result.
    *
    * > [!NOTE]
@@ -370,6 +376,8 @@ export class AsyncResult<Value, Err> extends Promise<OuterResult<Value, Err>> {
    *
    * const asyncResult = await result.onSuccess(async (value) => someAsyncOperation(value));
    * ```
+   *
+   * @category observation
    */
   onSuccess<This extends AnyAsyncResult>(
     this: This,
@@ -389,7 +397,11 @@ export class AsyncResult<Value, Err> extends Promise<OuterResult<Value, Err>> {
     );
   }
 
-  /** Chain a Result or promised Result on success, preserving failures from either step. */
+  /**
+   * Chain a Result or promised Result on success, preserving failures from either step.
+   *
+   * @category transformation
+   */
   flatMap<This extends AnyAsyncResult, Next extends AnyOuterResult | Promise<AnyOuterResult>>(
     this: This,
     transform: (value: InferValue<This>) => Next,
@@ -406,7 +418,7 @@ export class AsyncResult<Value, Err> extends Promise<OuterResult<Value, Err>> {
    * as-is (the `Error` types will be merged). Conceptually, it is similar to `Array.flatMap`.
    * This map operation will be ignored if the current result represents a failure.
    *
-   * @param transform callback function to transform the value of the result. The callback can be async or a generator function as well.
+   * @param transform - callback function to transform the value of the result. The callback can be async or a generator function as well.
    * @returns a new {@linkcode AsyncResult} instance with the transformed value
    *
    * > [!NOTE]
@@ -459,6 +471,8 @@ export class AsyncResult<Value, Err> extends Promise<OuterResult<Value, Err>> {
    * declare const result: AsyncResult<number, Error>;
    * const transformed = result.map(doubleValue); // AsyncResult<number, Error>
    * ```
+   *
+   * @category transformation
    */
   map<This extends AnyAsyncResult, ReturnType, U = Awaited<ReturnType>>(
     this: This,
@@ -487,9 +501,11 @@ export class AsyncResult<Value, Err> extends Promise<OuterResult<Value, Err>> {
    * In addition, it catches any exceptions that might be thrown inside the `transformValue` callback and encapsulates them
    * in a failed result.
    *
-   * @param transformValue callback function to transform the value of the result. The callback can be async or a generator function as well.
-   * @param transformError callback function to transform any potential caught error while transforming the value.
+   * @param transformValue - callback function to transform the value of the result. The callback can be async or a generator function as well.
+   * @param transformError - callback function to transform any potential caught error while transforming the value.
    * @returns a new {@linkcode AsyncResult} instance with the transformed value
+   *
+   * @category transformation
    */
   mapCatching<
     This extends AnyAsyncResult,
@@ -530,7 +546,7 @@ export class AsyncResult<Value, Err> extends Promise<OuterResult<Value, Err>> {
   /**
    * Transforms the encapsulated error of a failed result using the `transform` callback into a new error.
    * This can be useful for instance to capture similar or related errors and treat them as a single higher-level error type
-   * @param transform callback function to transform the error of the result.
+   * @param transform - callback function to transform the error of the result.
    * @returns new {@linkcode AsyncResult} instance with the transformed error.
    *
    * @example
@@ -541,6 +557,8 @@ export class AsyncResult<Value, Err> extends Promise<OuterResult<Value, Err>> {
    *  .mapError((error) => new FetchDataError("Failed to fetch data", { cause: error }));
    * // AsyncResult<Data, FetchDataError>;
    * ```
+   *
+   * @category transformation
    */
   mapError<This extends AnyAsyncResult, NewError>(
     this: This,
@@ -565,7 +583,7 @@ export class AsyncResult<Value, Err> extends Promise<OuterResult<Value, Err>> {
    * After a recovery, logically, the result can only be a success. Therefore, the error type is set to `never`, unless
    * the `onFailure` callback returns a result-instance with another error type.
    *
-   * @param onFailure callback function to transform the error of the result. The callback can be async or a generator function as well.
+   * @param onFailure - callback function to transform the error of the result. The callback can be async or a generator function as well.
    * @returns a new successful {@linkcode AsyncResult} instance when the result represents a failure, or the original instance
    * if it represents a success.
    *
@@ -584,6 +602,8 @@ export class AsyncResult<Value, Err> extends Promise<OuterResult<Value, Err>> {
    *
    * persistInDB(item).recover(() => persistLocally(item)); // AsyncResult<Item, IOError>
    * ```
+   *
+   * @category recovery
    */
   recover<This extends AnyAsyncResult, ReturnType, U = Awaited<ReturnType>>(
     this: This,
@@ -619,10 +639,12 @@ export class AsyncResult<Value, Err> extends Promise<OuterResult<Value, Err>> {
    * In addition, it catches any exceptions that might be thrown inside the `onFailure` callback and encapsulates them
    * in a failed result.
    *
-   * @param onFailure callback function to transform the error of the result. The callback can be async or a generator function as well.
-   * @param transformError callback function to transform any potential caught error while recovering the result.
+   * @param onFailure - callback function to transform the error of the result. The callback can be async or a generator function as well.
+   * @param transformError - callback function to transform any potential caught error while recovering the result.
    * @returns a new successful {@linkcode AsyncResult} instance when the result represents a failure, or the original instance
    * if it represents a success.
+   *
+   * @category recovery
    */
   recoverCatching<
     This extends AnyAsyncResult,
@@ -656,6 +678,8 @@ export class AsyncResult<Value, Err> extends Promise<OuterResult<Value, Err>> {
 
   /**
    * Print-friendly representation of the `AsyncResult` instance.
+   *
+   * @category conversion
    */
   override toString(): string {
     return "AsyncResult";
@@ -735,66 +759,27 @@ export class Result<Value, Err, Ok extends boolean = boolean> {
   }
 
   /**
-   * Utility getter that checks if the current instance is a `Result`.
+   * Identify this instance as a Result.
+   *
+   * @category inspection
    */
   get isResult(): true {
     return true;
   }
 
   /**
-   * Retrieves the encapsulated value of the result.
+   * Read the success value or `undefined` on failure. Check `ok` to narrow the result.
    *
-   * @returns The value if the operation was successful, otherwise `undefined`.
-   *
-   * __Note:__ You can use `Result.ok` to narrow down the type to a successful result.
-   *
-   * @example
-   * obtaining the value of a result, without checking if it's successful
-   * ```ts
-   * declare const result: Result<number, Error>;
-   *
-   * result.value; // number | undefined
-   * ```
-   *
-   * @example
-   * obtaining the value of a result, after checking for success
-   * ```ts
-   * declare const result: Result<number, Error>;
-   *
-   * if (result.ok) {
-   *   result.value; // number
-   * }
-   * ```
+   * @category inspection
    */
   get value() {
     return this._value as Ok extends true ? Value : undefined;
   }
 
   /**
-   * Retrieves the encapsulated error of the result.
+   * Read the failure or `undefined` on success. Check `ok` to narrow the result.
    *
-   * @returns The error if the operation failed, otherwise `undefined`.
-   *
-   * > [!NOTE]
-   * > You can use `Result.ok` to narrow down the type to a failed result.
-   *
-   * @example
-   * obtaining the value of a result, without checking if it's a failure
-   * ```ts
-   * declare const result: Result<number, Error>;
-   *
-   * result.error; // Error | undefined
-   * ```
-   *
-   * @example
-   * obtaining the error of a result, after checking for failure
-   * ```ts
-   * declare const result: Result<number, Error>;
-   *
-   * if (!result.ok) {
-   *   result.error; // Error
-   * }
-   * ```
+   * @category inspection
    */
   get error() {
     return this._error as Ok extends false ? Err : undefined;
@@ -808,19 +793,28 @@ export class Result<Value, Err, Ok extends boolean = boolean> {
     return this.error !== undefined;
   }
 
+  /**
+   * Check whether the operation succeeded and narrow the result to its matching variant.
+   *
+   * @category inspection
+   */
   get ok() {
     return this.success as Ok;
   }
 
   /**
-   * @returns the encapsulated error if the result is a failure, otherwise `null`.
+   * Return the failure or `null` on success.
+   *
+   * @category inspection
    */
   errorOrNull() {
     return (this.failure ? this._error : null) as ErrorOr<Value, Err, null>;
   }
 
   /**
-   * @returns the encapsulated value if the result is successful, otherwise `null`.
+   * Return the success value or `null` on failure.
+   *
+   * @category inspection
    */
   getOrNull() {
     return (this.success ? this._value : null) as ValueOr<Value, Err, null>;
@@ -829,7 +823,7 @@ export class Result<Value, Err, Ok extends boolean = boolean> {
   /**
    * Retrieves the value of the result, or a default value if the result is a failure.
    *
-   * @param defaultValue The value to return if the result is a failure.
+   * @param defaultValue - The value to return if the result is a failure.
    *
    * @returns The encapsulated value if the result is successful, otherwise the default value.
    *
@@ -848,6 +842,8 @@ export class Result<Value, Err, Ok extends boolean = boolean> {
    *
    * const value = result.getOrDefault("default"); // number | string
    * ```
+   *
+   * @category inspection
    */
   getOrDefault<Else>(defaultValue: Else): Value | Else {
     return this.success ? this._value : defaultValue;
@@ -856,7 +852,7 @@ export class Result<Value, Err, Ok extends boolean = boolean> {
   /**
    * Retrieves the value of the result, or transforms the error using the `onFailure` callback into a value.
    *
-   * @param onFailure callback function which allows you to transform the error into a value. The callback can be async as well.
+   * @param onFailure - callback function which allows you to transform the error into a value. The callback can be async as well.
    * @returns either the value if the result is successful, or the transformed error.
    *
    * @example
@@ -872,6 +868,8 @@ export class Result<Value, Err, Ok extends boolean = boolean> {
    * ```ts
    * const value = await result.getOrElse(async (error) => 0); // Promise<number>
    * ```
+   *
+   * @category inspection
    */
   getOrElse<This extends AnyResult, Else>(
     this: This,
@@ -885,19 +883,11 @@ export class Result<Value, Err, Ok extends boolean = boolean> {
   }
 
   /**
-   * Retrieves the value of the result, or throws an error if the result is a failure.
+   * Return the success value.
    *
-   * @returns The value if the result is successful.
+   * @throws The stored error itself on failure, even if it is not an `Error` instance.
    *
-   * @throws the encapsulated error if the result is a failure.
-   *
-   * @example
-   * obtaining the value of a result, or throwing an error
-   * ```ts
-   * declare const result: Result<number, Error>;
-   *
-   * const value = result.getOrThrow(); // number
-   * ```
+   * @category inspection
    */
   getOrThrow(): Value {
     if (this.success) {
@@ -915,8 +905,8 @@ export class Result<Value, Err, Ok extends boolean = boolean> {
    * > Any exceptions that might be thrown inside the callbacks are not caught, so it is your responsibility
    * > to handle these exceptions
    *
-   * @param onSuccess callback function to run when the result is successful. The callback can be async as well.
-   * @param onFailure callback function to run when the result is a failure. The callback can be async as well.
+   * @param onSuccess - callback function to run when the result is successful. The callback can be async as well.
+   * @param onFailure - callback function to run when the result is a failure. The callback can be async as well.
    * @returns the result of the callback that was executed.
    *
    * @example
@@ -937,6 +927,8 @@ export class Result<Value, Err, Ok extends boolean = boolean> {
    *   }
    * );
    * ```
+   *
+   * @category matching
    */
   fold<This extends AnyResult, SuccessResult, FailureResult>(
     this: This,
@@ -958,38 +950,19 @@ export class Result<Value, Err, Ok extends boolean = boolean> {
   }
 
   /**
-   * Allows you to effectively match the errors of a failed result using the returned instance of the `Matcher` class.
-   * Note: this method can only be called on a failed result, otherwise it will return `undefined`. You can narrow the result
-   * by checking the `ok` property.
-   *
-   * @returns `Matcher` instance that can be used to build a chain of matching patterns for the errors of the result.
+   * Build a matcher for a failure after narrowing with `!result.ok`. Register handlers with
+   * `when` and optionally a fallback with `else`. Calling `run()` without a matching case
+   * or fallback throws `NonExhaustiveError`.
    *
    * @example
-   * Matching against error classes
    * ```ts
-   * declare const result: Result<number, NotFoundError | UserDeactivatedError>;
+   * import { Result } from "modus.ts";
    *
-   * if (!result.ok) {
-   *   return result
-   *     .match()
-   * 		   .when(NotFoundError, (error) => console.error("User not found", error))
-   * 		   .when(UserDeactivatedError, (error) => console.error("User is deactivated", error))
-   *       .run()
-   * }
+   * const result = Result.error("missing");
+   * result.match().when("missing", () => 404).run(); // 404
    * ```
    *
-   * @example
-   * Matching against string constants with an else clause
-   * ```ts
-   * declare const result: Result<number, "not-found" | "user-deactivated">;
-   * if (!result.ok) {
-   *   return result
-   *     .match()
-   * 		   .when("not-found", (error) => console.error("User not found", error))
-   *       .else((error) => console.error("Unknown error", error))
-   *       .run()
-   * }
-   * ```
+   * @category matching
    */
   match<This extends AnyResult>(this: This) {
     return (this.failure ? new Matcher(this._error) : undefined) as [InferValue<This>] extends [
@@ -1003,7 +976,7 @@ export class Result<Value, Err, Ok extends boolean = boolean> {
    * Calls the `action` callback when the result represents a failure. It is meant to be used for
    * side-effects and the operation does not modify the result itself.
    *
-   * @param action callback function to run when the result is a failure. The callback can be async as well.
+   * @param action - callback function to run when the result is a failure. The callback can be async as well.
    * @returns the original instance of the result.
    *
    * > [!NOTE]
@@ -1019,6 +992,8 @@ export class Result<Value, Err, Ok extends boolean = boolean> {
    *   .onFailure((error) => console.error("I'm failing!", error))
    *   .map((value) => value * 2); // proceed with other operations
    * ```
+   *
+   * @category observation
    */
   onFailure<This extends AnyResult, ReturnValue>(
     this: This,
@@ -1046,7 +1021,7 @@ export class Result<Value, Err, Ok extends boolean = boolean> {
    * Calls the `action` callback when the result represents a success. It is meant to be used for
    * side-effects and the operation does not modify the result itself.
    *
-   * @param action callback function to run when the result is successful. The callback can be async as well.
+   * @param action - callback function to run when the result is successful. The callback can be async as well.
    * @returns the original instance of the result. If the callback is async, it returns a new {@link AsyncResult} instance.
    *
    * > [!NOTE]
@@ -1070,12 +1045,18 @@ export class Result<Value, Err, Ok extends boolean = boolean> {
    *
    * const asyncResult = await result.onSuccess(async (value) => someAsyncOperation(value));
    * ```
+   *
+   * @category observation
    */
   onSuccess<This extends AnyResult>(
     this: This,
     action: (value: InferValue<This>) => Promise<void>,
   ): SkippedError<This> | AsyncResult<InferValue<This>, InferError<This>>;
-  /** Run a synchronous side effect on success and return the original result. */
+  /**
+   * Run a synchronous side effect on success and return the original result.
+   *
+   * @category observation
+   */
   onSuccess<This extends AnyResult>(
     this: This,
     action: (value: InferValue<This>) => void,
@@ -1097,7 +1078,11 @@ export class Result<Value, Err, Ok extends boolean = boolean> {
     return isAsync ? AsyncResult.error(this._error) : this;
   }
 
-  /** Chain a synchronous Result on success, preserving failures from either step. */
+  /**
+   * Chain a synchronous Result on success, preserving failures from either step.
+   *
+   * @category transformation
+   */
   flatMap<This extends AnyResult, Next extends AnyOuterResult>(
     this: This,
     transform: (value: InferValue<This>) => Next,
@@ -1113,7 +1098,7 @@ export class Result<Value, Err, Ok extends boolean = boolean> {
    * as-is (the `Error` types will be merged). Conceptually, it is similar to `Array.flatMap`.
    * This map operation will be ignored if the current result represents a failure.
    *
-   * @param transform callback function to transform the value of the result. The callback can be async or a generator function as well.
+   * @param transform - callback function to transform the value of the result. The callback can be async or a generator function as well.
    * @returns a new {@linkcode Result} instance with the transformed value, or a new {@linkcode AsyncResult} instance
    * if the transform function is async.
    *
@@ -1167,6 +1152,8 @@ export class Result<Value, Err, Ok extends boolean = boolean> {
    * declare const result: Result<number, Error>;
    * const transformed = result.map(doubleValue); // Result<number, Error>
    * ```
+   *
+   * @category transformation
    */
   map<This extends AnyResult, ReturnType, U = Awaited<ReturnType>>(
     this: This,
@@ -1212,7 +1199,11 @@ export class Result<Value, Err, Ok extends boolean = boolean> {
               >;
   }
 
-  /** Always return an AsyncResult, even when the transform is skipped. */
+  /**
+   * Always return an AsyncResult, even when the transform is skipped.
+   *
+   * @category transformation
+   */
   mapAsync<This extends AnyResult, T>(
     this: This,
     transform: (value: InferValue<This>) => Promise<T>,
@@ -1230,10 +1221,12 @@ export class Result<Value, Err, Ok extends boolean = boolean> {
    * In addition, it catches any exceptions that might be thrown inside the `transformValue` callback and encapsulates them
    * in a failed result.
    *
-   * @param transformValue callback function to transform the value of the result. The callback can be async or a generator function as well.
-   * @param transformError callback function to transform any potential caught error while transforming the value.
+   * @param transformValue - callback function to transform the value of the result. The callback can be async or a generator function as well.
+   * @param transformError - callback function to transform any potential caught error while transforming the value.
    * @returns a new {@linkcode Result} instance with the transformed value, or a new {@linkcode AsyncResult} instance
    * if the transform function is async.
+   *
+   * @category transformation
    */
   mapCatching<This extends AnyResult, ReturnType, ErrorType = NativeError, U = Awaited<ReturnType>>(
     this: This,
@@ -1279,7 +1272,7 @@ export class Result<Value, Err, Ok extends boolean = boolean> {
   /**
    * Transforms the encapsulated error of a failed result using the `transform` callback into a new error.
    * This can be useful for instance to capture similar or related errors and treat them as a single higher-level error type
-   * @param transform callback function to transform the error of the result.
+   * @param transform - callback function to transform the error of the result.
    * @returns new {@linkcode Result} instance with the transformed error.
    *
    * @example
@@ -1289,6 +1282,8 @@ export class Result<Value, Err, Ok extends boolean = boolean> {
    *
    * result.mapError((error) => new ErrorB(error.message)); // Result<number, ErrorB>
    * ```
+   *
+   * @category transformation
    */
   mapError<This extends AnyResult, NewError>(
     this: This,
@@ -1309,7 +1304,7 @@ export class Result<Value, Err, Ok extends boolean = boolean> {
    * After a recovery, logically, the result can only be a success. Therefore, the error type is set to `never`, unless
    * the `onFailure` callback returns a result-instance with another error type.
    *
-   * @param onFailure callback function to transform the error of the result. The callback can be async or a generator function as well.
+   * @param onFailure - callback function to transform the error of the result. The callback can be async or a generator function as well.
    * @returns a new successful {@linkcode Result} instance or a new successful {@linkcode AsyncResult} instance
    * when the result represents a failure, or the original instance if it represents a success.
    *
@@ -1328,6 +1323,8 @@ export class Result<Value, Err, Ok extends boolean = boolean> {
    *
    * persistInDB(item).recover(() => persistLocally(item)); // Result<Item, IOError>
    * ```
+   *
+   * @category recovery
    */
   recover<This extends AnyResult, ReturnType, U = Awaited<ReturnType>>(
     this: This,
@@ -1378,10 +1375,12 @@ export class Result<Value, Err, Ok extends boolean = boolean> {
    * In addition, it catches any exceptions that might be thrown inside the `onFailure` callback and encapsulates them
    * in a failed result.
    *
-   * @param onFailure callback function to transform the error of the result. The callback can be async or a generator function as well.
-   * @param transformError callback function to transform any potential caught error while recovering the result.
+   * @param onFailure - callback function to transform the error of the result. The callback can be async or a generator function as well.
+   * @param transformError - callback function to transform any potential caught error while recovering the result.
    * @returns a new successful {@linkcode Result} instance or a new successful {@linkcode AsyncResult} instance
    * when the result represents a failure, or the original instance if it represents a success.
+   *
+   * @category recovery
    */
   recoverCatching<
     This extends AnyResult,
@@ -1435,6 +1434,8 @@ export class Result<Value, Err, Ok extends boolean = boolean> {
 
   /**
    * Returns a string representation of the result.
+   *
+   * @category conversion
    */
   toString(): string {
     if (this.success) {
@@ -1450,7 +1451,11 @@ export class ResultFactory {
   /* c8 ignore next */
   private constructor() {}
 
-  /** Create a successful result for an operation with no return value. */
+  /**
+   * Create a successful result for an operation with no return value.
+   *
+   * @category construction
+   */
   static ok(): OuterResult.Ok<void>;
   /**
    * Create a successful result containing the supplied value.
@@ -1462,13 +1467,19 @@ export class ResultFactory {
    * const doubled = Result.ok(21).map(n => n * 2);
    * console.log(doubled.value); // 42
    * ```
+   *
+   * @category construction
    */
   static ok<Value>(value: Value): OuterResult.Ok<Value>;
   static ok(value?: unknown) {
     return new Result(value, undefined);
   }
 
-  /** Create a failure and preserve the string literal as its error type. */
+  /**
+   * Create a failure and preserve the string literal as its error type.
+   *
+   * @category construction
+   */
   static error<const Err extends string>(error: Err): OuterResult.Error<Err>;
   /**
    * Create a failed result containing the supplied error.
@@ -1481,6 +1492,8 @@ export class ResultFactory {
    * const failure = Result.error(new Missing({ id: "42" }));
    * console.log(failure.error.id); // "42"
    * ```
+   *
+   * @category construction
    */
   static error<Err>(error: Err): OuterResult.Error<Err>;
   static error<Err>(error: Err): OuterResult.Error<Err> {
@@ -1488,20 +1501,18 @@ export class ResultFactory {
   }
 
   /**
-   * Type guard that checks whether the provided value is a {@linkcode Result} instance.
+   * Check whether a value is a synchronous Result instance.
    *
-   * @param possibleResult any value that might be a {@linkcode Result} instance.
-   * @returns true if the provided value is a {@linkcode Result} instance, otherwise false.
+   * @category inspection
    */
   static isResult(possibleResult: unknown): possibleResult is AnyOuterResult {
     return possibleResult instanceof Result;
   }
 
   /**
-   * Type guard that checks whether the provided value is a {@linkcode AsyncResult} instance.
+   * Check whether a value is an AsyncResult instance.
    *
-   * @param possibleAsyncResult any value that might be a {@linkcode AsyncResult} instance.
-   * @returns true if the provided value is a {@linkcode AsyncResult} instance, otherwise false.
+   * @category inspection
    */
   static isAsyncResult(possibleAsyncResult: unknown): possibleAsyncResult is AnyAsyncResult {
     return possibleAsyncResult instanceof AsyncResult;
@@ -1617,46 +1628,19 @@ export class ResultFactory {
   }
 
   /**
-   * Similar to `Promise.all`, but for results.
-   * Useful when you want to run multiple independent operations and bundle the outcome into a single result.
-   * All possible values of the individual operations are collected into an array. `Result.all` will fail eagerly,
-   * meaning that as soon as any of the operations fail, the entire result will be a failure.
-   * Each argument can be a mixture of literal values, functions, {@linkcode Result} or {@linkcode AsyncResult} instances, or `Promise`.
+   * Combine values, callbacks, promises and Results in input order. A synchronous failure
+   * skips later callbacks. Already started asynchronous work is not cancelled.
    *
-   * @param items one or multiple literal value, function, {@linkcode Result} or {@linkcode AsyncResult} instance, `Promise`, or (async) generator function.
-   * @returns combined result of all the operations.
-   *
-   * > [!NOTE]
-   * > Any exceptions that might be thrown are not caught, so it is your responsibility
-   * > to handle these exceptions. Please refer to `Result.allCatching` for a version that catches exceptions
-   * > and encapsulates them in a failed result.
-   *
+   * @returns A tuple of successes or the first failure in input order. Throws and promise
+   * rejections propagate; use `Result.allCatching` to capture callback exceptions.
    * @example
-   * basic usage
    * ```ts
-   * declare function createTask(name: string): Result<Task, IOError>;
+   * import { Result } from "modus.ts";
    *
-   * const tasks = ["task-a", "task-b", "task-c"];
-   * const result = Result.all(...tasks.map(createTask)); // Result<Task[], IOError>
+   * Result.all(Result.ok(1), () => 2); // Ok([1, 2])
    * ```
    *
-   * @example
-   * running multiple operations and combining the results
-   * ```ts
-   * const result = Result.all(
-   *   "a",
-   *   Promise.resolve("b"),
-   *   Result.ok("c"),
-   *   Result.try(async () => "d"),
-   *   () => "e",
-   *   () => Result.try(async () => "f"),
-   *   () => Result.ok("g"),
-   *   async () => "h",
-   *   function* () {
-   *     return "i";
-   *   }
-   * ); // AsyncResult<[string, string, string, string, string, string, string, string, string], Error>
-   * ```
+   * @category composition
    */
   static all<Items extends any[], Unwrapped extends any[] = UnwrapList<Items>>(...items: Items) {
     return ResultFactory.allInternal(items, {
@@ -1667,9 +1651,10 @@ export class ResultFactory {
   }
 
   /**
-   * Similar to `Result.all`, but catches any exceptions that might be thrown during the operations.
-   * @param items one or multiple literal value, function, {@linkcode Result} or {@linkcode AsyncResult} instance, or `Promise`.
-   * @returns combined result of all the operations.
+   * Combine inputs as in `Result.all`, capturing thrown callback exceptions and plain
+   * promise rejections as failed results. Existing AsyncResults retain their rejection behavior.
+   *
+   * @category composition
    */
   static allCatching<Items extends any[], Unwrapped extends any[] = UnwrapList<Items>>(
     ...items: Items
@@ -1688,27 +1673,39 @@ export class ResultFactory {
   }
 
   /**
-   * Wraps a function and returns a new function that returns a result. Especially useful when you want to work with
-   * external functions that might throw exceptions.
-   * The returned function will catch any exceptions that might be thrown and encapsulate them in a failed result.
-   *
-   * @param fn function to wrap. Can be synchronous or asynchronous.
-   * @returns a new function that returns a result.
+   * Create a function that runs the supplied operation through `Result.try` each time it is called.
+   * Thrown exceptions and rejected promises become failures.
    *
    * @example
-   * basic usage
    * ```ts
-   * declare function divide(a: number, b: number): number;
+   * import { Result } from "modus.ts";
    *
-   * const safeDivide = Result.wrap(divide);
-   * const result = safeDivide(10, 0); // Result<number, Error>
+   * const parse = Result.wrap((text: string) => BigInt(text));
+   * const result = parse("42");
+   * if (result.ok) console.log(result.value); // 42n
    * ```
+   *
+   * @category construction
    */
   static wrap<Fn extends AnyAsyncFunction, ErrorType = NativeError>(
     fn: Fn,
     transformError?: (error: unknown) => ErrorType,
   ): (...args: Parameters<Fn>) => AsyncResult<Awaited<ReturnType<Fn>>, ErrorType>;
-  /** Wrap a synchronous function so thrown exceptions become failed results. */
+  /**
+   * Create a function that runs the supplied operation through `Result.try` each time it is called.
+   * Thrown exceptions and rejected promises become failures.
+   *
+   * @example
+   * ```ts
+   * import { Result } from "modus.ts";
+   *
+   * const parse = Result.wrap((text: string) => BigInt(text));
+   * const result = parse("42");
+   * if (result.ok) console.log(result.value); // 42n
+   * ```
+   *
+   * @category construction
+   */
   static wrap<Fn extends AnyFunction, ErrorType = NativeError>(
     fn: Fn,
     transformError?: (error: unknown) => ErrorType,
@@ -1723,31 +1720,20 @@ export class ResultFactory {
   }
 
   /**
-   * Executes the given `fn` function and encapsulates the returned value as a successful result, or the
-   * thrown exception as a failed result. In a way, you can view this method as a try-catch block that returns a result.
+   * Run a callback and turn thrown exceptions or rejected promises into failures.
+   * Returned Results retain their success or failure rather than being nested.
    *
-   * @param fn function with code to execute. Can be synchronous or asynchronous.
-   * @param transform optional callback to transform the caught error into a more meaningful error.
-   * @returns a new {@linkcode Result} instance.
-   *
+   * @param transform - Convert the caught cause into a domain error. Without a mapper,
+   * non-Error causes are wrapped in an `Error` with the original `cause`.
    * @example
-   * basic usage
    * ```ts
-   * declare function saveFileToDisk(filename: string): void; // might throw an error
+   * import { Result } from "modus.ts";
    *
-   * const result = Result.try(() => saveFileToDisk("file.txt")); // Result<void, Error>
+   * const parsed = Result.try(() => BigInt("not a number"), () => "invalid integer");
+   * if (!parsed.ok) console.log(parsed.error); // "invalid integer"
    * ```
    *
-   * @example
-   * basic usage with error transformation
-   * ```ts
-   * declare function saveFileToDisk(filename: string): void; // might throw an error
-   *
-   * const result = Result.try(
-   *   () => saveFileToDisk("file.txt"),
-   *   (error) => new IOError("Failed to save file", { cause: error })
-   * ); // Result<void, IOError>
-   * ```
+   * @category construction
    */
   static try<R extends Generator | AsyncGenerator>(
     fn: () => R,
@@ -1756,7 +1742,22 @@ export class ResultFactory {
     AsyncResult<InferGeneratorReturn<R>, InferGeneratorError<R> | NativeError>,
     OuterResult<InferGeneratorReturn<R>, InferGeneratorError<R> | NativeError>
   >;
-  /** Run a generator and map thrown exceptions to the supplied error type. */
+  /**
+   * Run a callback and turn thrown exceptions or rejected promises into failures.
+   * Returned Results retain their success or failure rather than being nested.
+   *
+   * @param transform - Convert the caught cause into a domain error. Without a mapper,
+   * non-Error causes are wrapped in an `Error` with the original `cause`.
+   * @example
+   * ```ts
+   * import { Result } from "modus.ts";
+   *
+   * const parsed = Result.try(() => BigInt("not a number"), () => "invalid integer");
+   * if (!parsed.ok) console.log(parsed.error); // "invalid integer"
+   * ```
+   *
+   * @category construction
+   */
   static try<R extends Generator | AsyncGenerator, ErrorType extends AnyValue>(
     fn: () => R,
     transform: (error: unknown) => ErrorType,
@@ -1765,36 +1766,156 @@ export class ResultFactory {
     AsyncResult<InferGeneratorReturn<R>, InferGeneratorError<R> | ErrorType>,
     OuterResult<InferGeneratorReturn<R>, InferGeneratorError<R> | ErrorType>
   >;
-  /** Preserve the returned result and capture exceptions or rejections as failures. */
+  /**
+   * Run a callback and turn thrown exceptions or rejected promises into failures.
+   * Returned Results retain their success or failure rather than being nested.
+   *
+   * @param transform - Convert the caught cause into a domain error. Without a mapper,
+   * non-Error causes are wrapped in an `Error` with the original `cause`.
+   * @example
+   * ```ts
+   * import { Result } from "modus.ts";
+   *
+   * const parsed = Result.try(() => BigInt("not a number"), () => "invalid integer");
+   * if (!parsed.ok) console.log(parsed.error); // "invalid integer"
+   * ```
+   *
+   * @category construction
+   */
   static try<Fn extends AnyAsyncFunction<AnyResult>, R = Awaited<ReturnType<Fn>>>(
     fn: Fn,
   ): AsyncResult<InferValue<R>, InferError<R> | NativeError>;
-  /** Preserve the returned result and capture thrown exceptions as failures. */
+  /**
+   * Run a callback and turn thrown exceptions or rejected promises into failures.
+   * Returned Results retain their success or failure rather than being nested.
+   *
+   * @param transform - Convert the caught cause into a domain error. Without a mapper,
+   * non-Error causes are wrapped in an `Error` with the original `cause`.
+   * @example
+   * ```ts
+   * import { Result } from "modus.ts";
+   *
+   * const parsed = Result.try(() => BigInt("not a number"), () => "invalid integer");
+   * if (!parsed.ok) console.log(parsed.error); // "invalid integer"
+   * ```
+   *
+   * @category construction
+   */
   static try<Fn extends AnyFunction<AnyResult>, R = ReturnType<Fn>>(
     fn: Fn,
   ): OuterResult<InferValue<R>, InferError<R> | NativeError>;
-  /** Turn a fulfilled promise into a success and a rejection into a failure. */
+  /**
+   * Run a callback and turn thrown exceptions or rejected promises into failures.
+   * Returned Results retain their success or failure rather than being nested.
+   *
+   * @param transform - Convert the caught cause into a domain error. Without a mapper,
+   * non-Error causes are wrapped in an `Error` with the original `cause`.
+   * @example
+   * ```ts
+   * import { Result } from "modus.ts";
+   *
+   * const parsed = Result.try(() => BigInt("not a number"), () => "invalid integer");
+   * if (!parsed.ok) console.log(parsed.error); // "invalid integer"
+   * ```
+   *
+   * @category construction
+   */
   static try<ReturnType extends AnyPromise>(
     fn: () => ReturnType,
   ): AsyncResult<Awaited<ReturnType>, NativeError>;
-  /** Run a callback and capture a thrown exception as a failure. */
+  /**
+   * Run a callback and turn thrown exceptions or rejected promises into failures.
+   * Returned Results retain their success or failure rather than being nested.
+   *
+   * @param transform - Convert the caught cause into a domain error. Without a mapper,
+   * non-Error causes are wrapped in an `Error` with the original `cause`.
+   * @example
+   * ```ts
+   * import { Result } from "modus.ts";
+   *
+   * const parsed = Result.try(() => BigInt("not a number"), () => "invalid integer");
+   * if (!parsed.ok) console.log(parsed.error); // "invalid integer"
+   * ```
+   *
+   * @category construction
+   */
   static try<ReturnType>(fn: () => ReturnType): OuterResult<ReturnType, NativeError>;
-  /** Preserve an async callback's result and transform only exceptions and rejections. */
+  /**
+   * Run a callback and turn thrown exceptions or rejected promises into failures.
+   * Returned Results retain their success or failure rather than being nested.
+   *
+   * @param transform - Convert the caught cause into a domain error. Without a mapper,
+   * non-Error causes are wrapped in an `Error` with the original `cause`.
+   * @example
+   * ```ts
+   * import { Result } from "modus.ts";
+   *
+   * const parsed = Result.try(() => BigInt("not a number"), () => "invalid integer");
+   * if (!parsed.ok) console.log(parsed.error); // "invalid integer"
+   * ```
+   *
+   * @category construction
+   */
   static try<R extends AnyResult, E extends AnyValue>(
     fn: () => Promise<R>,
     transform: (error: unknown) => E,
   ): AsyncResult<InferValue<R>, InferError<R> | E>;
-  /** Preserve a callback's result and transform only thrown exceptions. */
+  /**
+   * Run a callback and turn thrown exceptions or rejected promises into failures.
+   * Returned Results retain their success or failure rather than being nested.
+   *
+   * @param transform - Convert the caught cause into a domain error. Without a mapper,
+   * non-Error causes are wrapped in an `Error` with the original `cause`.
+   * @example
+   * ```ts
+   * import { Result } from "modus.ts";
+   *
+   * const parsed = Result.try(() => BigInt("not a number"), () => "invalid integer");
+   * if (!parsed.ok) console.log(parsed.error); // "invalid integer"
+   * ```
+   *
+   * @category construction
+   */
   static try<R extends AnyResult, E extends AnyValue>(
     fn: () => R,
     transform: (error: unknown) => E,
   ): OuterResult<InferValue<R>, InferError<R> | E>;
-  /** Map a rejected promise or thrown exception to a domain error. */
+  /**
+   * Run a callback and turn thrown exceptions or rejected promises into failures.
+   * Returned Results retain their success or failure rather than being nested.
+   *
+   * @param transform - Convert the caught cause into a domain error. Without a mapper,
+   * non-Error causes are wrapped in an `Error` with the original `cause`.
+   * @example
+   * ```ts
+   * import { Result } from "modus.ts";
+   *
+   * const parsed = Result.try(() => BigInt("not a number"), () => "invalid integer");
+   * if (!parsed.ok) console.log(parsed.error); // "invalid integer"
+   * ```
+   *
+   * @category construction
+   */
   static try<ReturnType extends AnyPromise, ErrorType extends AnyValue>(
     fn: () => ReturnType,
     transform: (error: unknown) => ErrorType,
   ): AsyncResult<Awaited<ReturnType>, ErrorType>;
-  /** Run a callback and map thrown exceptions to a domain error. */
+  /**
+   * Run a callback and turn thrown exceptions or rejected promises into failures.
+   * Returned Results retain their success or failure rather than being nested.
+   *
+   * @param transform - Convert the caught cause into a domain error. Without a mapper,
+   * non-Error causes are wrapped in an `Error` with the original `cause`.
+   * @example
+   * ```ts
+   * import { Result } from "modus.ts";
+   *
+   * const parsed = Result.try(() => BigInt("not a number"), () => "invalid integer");
+   * if (!parsed.ok) console.log(parsed.error); // "invalid integer"
+   * ```
+   *
+   * @category construction
+   */
   static try<ReturnType, ErrorType extends AnyValue>(
     fn: () => ReturnType,
     transform: (error: unknown) => ErrorType,
@@ -1826,7 +1947,7 @@ export class ResultFactory {
    * Utility method to transform an async function to an {@linkcode AsyncResult} instance. Useful when you want to
    * immediately chain operations after calling an async function/method that returns a Result.
    *
-   * @param fn the async callback function that returns a literal value or a {@linkcode Result} or {@linkcode AsyncResult} instance.
+   * @param fn - the async callback function that returns a literal value or a {@linkcode Result} or {@linkcode AsyncResult} instance.
    *
    * @returns a new {@linkcode AsyncResult} instance.
    *
@@ -1853,6 +1974,8 @@ export class ResultFactory {
    *
    * const displayName = await findUserById("123").fold((user) => user.name, () => "Unknown User");
    * ```
+   *
+   * @category conversion
    */
   static fromAsync<T>(fn: () => Promise<T>): AsyncResult<ExtractValue<T>, ExtractError<T>>;
   /**
@@ -1860,7 +1983,7 @@ export class ResultFactory {
    * a {@linkcode Result} or {@linkcode AsyncResult} instance, into an {@linkcode AsyncResult} instance. Useful when you want to immediately chain operations
    * after calling an async function.
    *
-   * @param value a Promise that holds a literal value or a {@linkcode Result} or {@linkcode AsyncResult} instance.
+   * @param value - a Promise that holds a literal value or a {@linkcode Result} or {@linkcode AsyncResult} instance.
    *
    * @returns a new {@linkcode AsyncResult} instance.
    *
@@ -1881,6 +2004,8 @@ export class ResultFactory {
    * // with 'Result.fromAsync'
    * const asyncResult = Result.fromAsync(someAsyncOperation()).map((value) => value * 2); // AsyncResult<number, Error>
    * ```
+   *
+   * @category conversion
    */
   static fromAsync<T>(value: Promise<T>): AsyncResult<ExtractValue<T>, ExtractError<T>>;
   static fromAsync(valueOrFn: AnyPromise | AnyAsyncFunction) {
@@ -1890,6 +2015,8 @@ export class ResultFactory {
   /**
    * Similar to `Result.fromAsync` this method transforms an async callback function into an {@linkcode AsyncResult} instance.
    * In addition, it catches any exceptions that might be thrown during the operation and encapsulates them in a failed result.
+   *
+   * @category conversion
    */
   static fromAsyncCatching<T, ErrorType = NativeError>(
     fn: () => Promise<T>,
@@ -1898,6 +2025,8 @@ export class ResultFactory {
   /**
    * Similar to `Result.fromAsync` this method transforms a Promise into an {@linkcode AsyncResult} instance.
    * In addition, it catches any exceptions that might be thrown during the operation and encapsulates them in a failed result.
+   *
+   * @category conversion
    */
   static fromAsyncCatching<T, ErrorType = NativeError>(
     value: Promise<T>,
@@ -1957,8 +2086,8 @@ export class ResultFactory {
    * Executes the given `fn` (async) generator function and encapsulates the returned value or error as a Result.
    * This method is often used once as entry point to run a specific flow. The reason for this is that nested generator functions or calls to other functions that return results are supported.
    *
-   * @param self optional `this` context to bind the generator function to.
-   * @param fn generator function with code to execute. Can be synchronous or asynchronous.
+   * @param self - optional `this` context to bind the generator function to.
+   * @param fn - generator function with code to execute. Can be synchronous or asynchronous.
    * @returns a new {@linkcode Result} or {@linkcode AsyncResult} instance depending on the provided callback fn.
    *
    * @example
@@ -1986,6 +2115,8 @@ export class ResultFactory {
    *   }
    * }
    * ```
+   *
+   * @category composition
    */
   static gen<T extends Generator | AsyncGenerator>(
     fn: () => T,
@@ -1994,7 +2125,11 @@ export class ResultFactory {
     AsyncResult<InferGeneratorReturn<T>, InferGeneratorError<T>>,
     OuterResult<InferGeneratorReturn<T>, InferGeneratorError<T>>
   >;
-  /** Run the generator with `self` bound as its `this` value. */
+  /**
+   * Run the generator with `self` bound as its `this` value.
+   *
+   * @category composition
+   */
   static gen<T extends Generator | AsyncGenerator, This>(
     self: This,
     fn: (this: This) => T,
@@ -2003,7 +2138,11 @@ export class ResultFactory {
     AsyncResult<InferGeneratorReturn<T>, InferGeneratorError<T>>,
     OuterResult<InferGeneratorReturn<T>, InferGeneratorError<T>>
   >;
-  /** Run an existing generator, stopping at the first delegated failure. */
+  /**
+   * Run an existing generator, stopping at the first delegated failure.
+   *
+   * @category composition
+   */
   static gen<T extends Generator | AsyncGenerator>(
     generator: T,
   ): IfGeneratorAsync<
@@ -2025,6 +2164,8 @@ export class ResultFactory {
    * Similar to `Result.gen` this method transforms the given generator function into a {@linkcode Result} or {@linkcode AsyncResult}
    * depending on whether the generator function contains async operations or not.
    * In addition, it catches any exceptions that might be thrown during any operation and encapsulates them in a failed result.
+   *
+   * @category composition
    */
   static genCatching<T extends Generator | AsyncGenerator, ErrorType = NativeError>(
     generator: T,
@@ -2034,7 +2175,11 @@ export class ResultFactory {
     AsyncResult<InferGeneratorReturn<T>, InferGeneratorError<T> | ErrorType>,
     OuterResult<InferGeneratorReturn<T>, InferGeneratorError<T> | ErrorType>
   >;
-  /** Run a generator function and capture exceptions as failures. */
+  /**
+   * Run a generator function and capture exceptions as failures.
+   *
+   * @category composition
+   */
   static genCatching<T extends Generator | AsyncGenerator, ErrorType = NativeError>(
     fn: () => T,
     transformError?: (error: unknown) => ErrorType,
@@ -2043,7 +2188,11 @@ export class ResultFactory {
     AsyncResult<InferGeneratorReturn<T>, InferGeneratorError<T> | ErrorType>,
     OuterResult<InferGeneratorReturn<T>, InferGeneratorError<T> | ErrorType>
   >;
-  /** Bind `self` as the generator context and capture exceptions as failures. */
+  /**
+   * Bind `self` as the generator context and capture exceptions as failures.
+   *
+   * @category composition
+   */
   static genCatching<T extends Generator | AsyncGenerator, This, ErrorType = NativeError>(
     self: This,
     fn: (this: This) => T,
@@ -2084,10 +2233,11 @@ export class ResultFactory {
   }
 
   /**
-   * Asserts that the provided result is successful. If the result is a failure, an error is thrown.
-   * Useful in unit tests.
+   * Narrow a result to success.
    *
-   * @param result the result instance to assert against.
+   * @throws `Error` if the result is a failure.
+   *
+   * @category assertions
    */
   static assertOk<Value>(
     result: OuterResult<Value, any>,
@@ -2098,10 +2248,11 @@ export class ResultFactory {
   }
 
   /**
-   * Asserts that the provided result is a failure. If the result is successful, an error is thrown.
-   * Useful in unit tests.
+   * Narrow a result to failure.
    *
-   * @param result the result instance to assert against.
+   * @throws `Error` if the result is a success.
+   *
+   * @category assertions
    */
   static assertError<Err>(
     result: OuterResult<any, Err>,

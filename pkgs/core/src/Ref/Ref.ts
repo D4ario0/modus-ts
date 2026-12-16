@@ -1,7 +1,6 @@
 /**
- * A mutable cell that tells subscribers when its value changes. It has no dependency tracking
- * and no scheduling, so it works with any framework. `subscribe` follows the Svelte store
- * contract, and `get` with `subscribe` is what React's `useSyncExternalStore` expects.
+ * Read, update and subscribe to mutable cells or derive read-only views. Subscriptions
+ * run synchronously and receive the current value immediately.
  *
  * A change is detected with {@link equals}, so setting an equal value does nothing.
  * Listeners always receive the latest value. A listener that throws is a defect: the remaining
@@ -21,14 +20,23 @@
 import { equals } from "../Equal/Equal.ts";
 import { guard } from "../internal/guard.ts";
 
-/** A read-only view: the current value and change notifications. */
+/**
+ * A read-only view: the current value and change notifications.
+ *
+ * @category types
+ */
 export interface ReadonlyRef<A> {
+  /** Read the current value without subscribing. */
   get(): A;
   /** Call the listener now and after every change. Returns the unsubscribe function. */
   subscribe(listener: (value: A) => void): () => void;
 }
 
-/** A readable and writable cell. */
+/**
+ * A readable and writable cell.
+ *
+ * @category types
+ */
 export interface Ref<A> extends ReadonlyRef<A> {
   /** Replace the value. Listeners run only when it is not equal to the old one. */
   set(value: A): void;
@@ -36,13 +44,21 @@ export interface Ref<A> extends ReadonlyRef<A> {
   update(transform: (current: A) => A): void;
 }
 
-/** Options for {@link make}. */
+/**
+ * Options for {@link make}.
+ *
+ * @category configuration
+ */
 export interface Options<A> {
   /** Decide whether two values are the same. Defaults to {@link equals}. */
   equals?: (a: A, b: A) => boolean;
 }
 
-/** Create a cell holding `initial`. */
+/**
+ * Create a cell holding `initial`.
+ *
+ * @category construction
+ */
 export function make<A>(initial: A, options: Options<NoInfer<A>> = {}): Ref<A> {
   const same = options.equals ?? equals;
   const listeners = new Set<() => void>();
@@ -99,6 +115,8 @@ export function make<A>(initial: A, options: Options<NoInfer<A>> = {}): Ref<A> {
  * const name = Ref.map(user, u => u.name);
  * name.subscribe(n => console.log(n)); // logs "Ada"; later visits don't log
  * ```
+ *
+ * @category transformation
  */
 export function map<A, B>(source: ReadonlyRef<A>, transform: (value: A) => B, options: Options<NoInfer<B>> = {}): ReadonlyRef<B> {
   const same = options.equals ?? equals;

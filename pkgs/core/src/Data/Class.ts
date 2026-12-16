@@ -29,12 +29,16 @@ export class Value implements Equal.Equal {
  * Extend this class with a readonly payload. Fields are shallowly immutable.
  * Nested arrays and records retain their original references.
  *
+ * @throws `TypeError` when constructing an instance with a reserved payload field.
+ *
  * @example
  * ```ts
  * import { Data, Equal } from "modus.ts";
  * class User extends Data.Class<{ id: number }> {}
  * Equal.equals(new User({ id: 1 }), new User({ id: 1 })); // true
  * ```
+ *
+ * @category construction
  */
 export const Class = Value as {
   new <P extends object = {}>(...args: Args<P>): Value & Readonly<P>;

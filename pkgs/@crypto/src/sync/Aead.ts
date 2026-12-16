@@ -7,6 +7,7 @@
  * ```ts
  * import { Aead } from "@modus.ts/crypto/Sync";
  *
+ * const key = crypto.getRandomValues(new Uint8Array(32));
  * const sealed = Aead.make("ChaCha20-Poly1305", key)
  *   .flatMap(box => box.seal("hello", { additionalData: "v1" }));
  * ```
@@ -36,9 +37,13 @@ export interface Options {
 
 export interface Aead {
   readonly algorithm: Algorithm;
-  /** Encrypt with a fresh random nonce, or with `nonce` when you must reproduce a test vector. Never reuse a nonce with one key. */
+  /** Encrypt with a fresh random nonce. Never reuse an explicit nonce with the same key.
+   * @returns A sealed message or a `CryptoError` for an invalid nonce, unavailable randomness or encryption failure.
+   */
   seal(data: Input, options?: Options & { nonce?: Uint8Array }): Result<Sealed, CryptoError>;
-  /** Verify the tag and return the plaintext, or a `DecryptionFailed` {@link CryptoError}. */
+  /** Verify the tag and return plaintext. A `CryptoError` reports `InvalidArgument` for a wrong IV length
+   * or `DecryptionFailed` for a failed authentication check.
+   */
   open(sealed: Sealed, options?: Options): Result<Uint8Array<ArrayBuffer>, CryptoError>;
 }
 
@@ -49,9 +54,10 @@ const constructors = {
 } as const;
 
 /**
- * Bind a key to an algorithm.
+ * Bind a key to a cipher for repeated sealing and opening.
  *
- * @returns A cipher or an InvalidKey error for an incompatible key length.
+ * @returns A cipher or a `CryptoError` with reason `InvalidKey` for an incompatible key length.
+ * @category construction
  */
 export function make(algorithm: Algorithm, key: Uint8Array): Result<Aead, CryptoError> {
   if (!Obj.has(constructors, algorithm))

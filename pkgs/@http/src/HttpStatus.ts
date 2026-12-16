@@ -1,7 +1,7 @@
 /**
- * HTTP status code constants (`HttpStatus.NotFound` is `404`) and tagged errors for non-2xx
- * responses. {@link fromResponse} maps a response to the error for its status, so callers can
- * match on `_tag` instead of comparing numbers. Use `err.match({ ... })` for exhaustive handling.
+ * Use named HTTP status codes and convert responses to tagged errors for matching
+ * by `_tag`. {@link fromResponse} creates an error even for a 2xx status; use
+ * `HttpClient.checkStatus` to pass successful responses through.
  *
  * @example
  * ```ts
@@ -142,7 +142,7 @@ export const ServiceUnavailable = 503;
 export const GatewayTimeout = 504;
 
 /**
- * The tagged error for a response's status: a specific class for 400, 401, 403, 404, 409, 422,
+ * Build the tagged error for a response's status: a specific class for 400, 401, 403, 404, 409, 422,
  * 429, 502, 503 and 504, otherwise {@link StatusError}. The response is kept unread. This does not check
  * whether the status is an error: use `HttpClient.checkStatus` for that.
  *

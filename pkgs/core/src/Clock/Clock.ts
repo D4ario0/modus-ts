@@ -1,25 +1,66 @@
-/** Wall time, monotonic elapsed milliseconds and cancellable waits. */
+/**
+ * Read wall time, measure elapsed time and wait on a system or manual clock.
+ * Delays are non-negative milliseconds or fixed Temporal durations in hours or smaller units.
+ *
+ * @example
+ * ```ts
+ * import { Clock } from "modus.ts";
+ *
+ * const clock = Clock.manual();
+ * const wait = clock.sleep(100);
+ * clock.advance(100);
+ * await wait; // Ok(undefined), without a real timer
+ * ```
+ * @module
+ */
 import * as Deferred from "../Deferred/Deferred.ts";
 import { TaggedError } from "../Errors/TaggedError.ts";
 import * as Num from "../Num/Num.ts";
 import { AsyncResult, Result } from "../Result/Result.ts";
 import { Temporal } from "../Temporal/Temporal.ts";
 
+/**
+ * Elapsed milliseconds or a fixed duration without calendar units.
+ *
+ * @category types
+ */
 export type Delay = number | Temporal.Duration;
 
+/**
+ * The delay is negative, non-finite, outside the safe millisecond range or uses calendar units.
+ *
+ * @category errors
+ */
 export class InvalidDuration extends /* @__PURE__ */ TaggedError("Clock.InvalidDuration")<{
   message: string;
 }> {}
 
+/**
+ * The signal cancelled the wait before its deadline.
+ *
+ * @category errors
+ */
 export class Interrupted extends /* @__PURE__ */ TaggedError("Clock.Interrupted")<{}> {}
 
+/**
+ * Wall and monotonic readings with cancellable waits.
+ *
+ * @category types
+ */
 export interface Clock {
+  /** Read the current wall-clock instant. */
   now(): Temporal.Instant;
   /** Milliseconds from a clock-specific origin. Only compare readings of the same clock. */
   monotonic(): number;
+  /** Wait for a fixed delay, returning `Interrupted` on cancellation or `InvalidDuration` for an invalid delay. */
   sleep(delay: Delay, signal?: AbortSignal): AsyncResult<void, InvalidDuration | Interrupted>;
 }
 
+/**
+ * An isolated clock that moves only when explicitly advanced.
+ *
+ * @category types
+ */
 export interface Manual extends Clock {
   /** Advance both readings atomically, resolving due waits in deadline order. */
   advance(delay: Delay): Result<void, InvalidDuration>;
@@ -49,7 +90,13 @@ function nanos(delay: Delay): Result<bigint, InvalidDuration> {
     : invalid("Duration exceeds the safe millisecond range");
 }
 
-/** Convert fixed elapsed time to milliseconds, including fractional milliseconds. */
+/**
+ * Convert fixed elapsed time to milliseconds, including fractional milliseconds.
+ *
+ * @returns `InvalidDuration` for negative, non-finite or out-of-range delays or calendar units.
+ *
+ * @category conversion
+ */
 export function milliseconds(delay: Delay): Result<number, InvalidDuration> {
   return nanos(delay).map((ns) => Number(ns / perMillisecond) + Number(ns % perMillisecond) / 1e6);
 }
@@ -75,11 +122,26 @@ function sleeper(register: Register): Clock["sleep"] {
   };
 }
 
-/** System wall time at millisecond resolution. */
+/**
+ * Read system wall time at millisecond resolution.
+ *
+ * @category inspection
+ */
 export const now = () => Temporal.Instant.fromEpochMilliseconds(Date.now());
+/**
+ * Read elapsed milliseconds relative to the host performance clock’s origin.
+ *
+ * @category inspection
+ */
 export const monotonic = () => performance.now();
 
-/** Long waits are split to respect the host's signed 32-bit timer limit. */
+/**
+ * Wait for a delay or cancellation. Long waits are split to respect the host's signed 32-bit timer limit.
+ *
+ * @returns `InvalidDuration` for an invalid delay or `Interrupted` if the signal cancels the wait.
+ *
+ * @category waiting
+ */
 export const sleep = /* @__PURE__ */ sleeper((ns, wake) => {
   let remaining = Number((ns + perMillisecond - 1n) / perMillisecond);
   let timer: ReturnType<typeof setTimeout>;
@@ -92,9 +154,18 @@ export const sleep = /* @__PURE__ */ sleeper((ns, wake) => {
   return () => clearTimeout(timer);
 });
 
+/**
+ * Use the host wall clock, performance clock and timers together.
+ *
+ * @category configuration
+ */
 export const system: Clock = /* @__PURE__ */ Object.freeze({ now, monotonic, sleep });
 
-/** An isolated clock starting at the Unix epoch by default, with no real timers. */
+/**
+ * An isolated clock starting at the Unix epoch by default, with no real timers.
+ *
+ * @category construction
+ */
 export function manual(start = Temporal.Instant.fromEpochMilliseconds(0)): Manual {
   let instant = start;
   let elapsed = 0n;

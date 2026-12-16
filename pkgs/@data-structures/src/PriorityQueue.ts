@@ -1,14 +1,16 @@
 /**
- * Use a priority queue to pick the next job by urgency or the next event by time.
+ * Insert, inspect and remove items from an immutable priority queue. Items with
+ * equal priority come out in insertion order.
+ *
  * The comparator follows the same convention as `Array.sort`. A negative result
- * puts the first argument ahead of the second. A tie preserves insertion order.
+ * puts the first argument ahead of the second.
  *
  * For finite numbers, use `(a, b) => a - b` for smallest first or `(a, b) => b - a`
  * for largest first. If the comparator throws or returns `NaN`, the operation
  * raises a `Panic`. Keep the fields used for comparison unchanged while an item
  * is in the queue.
  *
- * Queues are immutable. Keep the queue returned by {@link insert} or the second
+ * Keep the queue returned by {@link insert} or the second
  * element of the pair returned by {@link pop} to continue with the updated queue.
  *
  * | Task | Operation | Time |
@@ -60,7 +62,7 @@ const next = /* @__PURE__ */ Symbol("PriorityQueue.next");
  * Methods mirror the module functions of the same name, so `queue.insert(x)` is
  * `PriorityQueue.insert(queue, x)`. Iterating yields the values in removal order, without
  * changing the queue. Internally it is a leftist heap that shares structure between versions.
- * @category model
+ * @category types
  */
 export class PriorityQueue<T> implements Iterable<T> {
   /** @hidden */
@@ -140,7 +142,7 @@ function compare<T>(q: PriorityQueue<T>, a: Item<T>, b: Item<T>): number {
  * const deadlines = PriorityQueue.empty<Date>((a, b) => a.getTime() - b.getTime());
  * deadlines.isEmpty(); // true
  * ```
- * @category constructors
+ * @category construction
  */
 export function empty<T>(compare: (a: T, b: T) => number): PriorityQueue<T> {
   const checked = flow(compare, (order) => {
@@ -157,7 +159,7 @@ export function empty<T>(compare: (a: T, b: T) => number): PriorityQueue<T> {
  * const largestFirst = PriorityQueue.from([3, 9, 1], (a, b) => b - a);
  * largestFirst.peek(); // 9
  * ```
- * @category constructors
+ * @category construction
  */
 export function fromIterable<T>(items: Iterable<T>, compare: (a: T, b: T) => number): PriorityQueue<T> {
   let q = empty(compare);
@@ -183,7 +185,7 @@ export const isEmpty = <T>(q: PriorityQueue<T>): boolean => q.size === 0;
  * ```ts
  * PriorityQueue.make((a: number, b: number) => a - b, 5, 2, 8).peek(); // 2
  * ```
- * @category access
+ * @category inspection
  */
 export const peek = <T>(q: PriorityQueue<T>): T | undefined => q[heap]?.item.value;
 /**
@@ -235,7 +237,10 @@ export function toArray<T>(q: PriorityQueue<T>): T[] {
   return Array.from(q);
 }
 
-/** Alias for {@link fromIterable}. */
+/**
+ * Alias for {@link fromIterable}.
+ * @category construction
+ */
 export const from = fromIterable;
 /**
  * Create a queue from a comparator and any number of starting values.
@@ -245,7 +250,7 @@ export const from = fromIterable;
  * const queue = PriorityQueue.make<string>((a, b) => a.localeCompare(b), "pear", "fig");
  * queue.toArray(); // ["fig", "pear"]
  * ```
- * @category constructors
+ * @category construction
  */
 export const make = <T>(compare: (a: T, b: T) => number, ...items: NoInfer<T>[]) =>
   fromIterable(items, compare);

@@ -1,6 +1,17 @@
 /**
- * Start here for Web Crypto in browsers, Workers and Node. Use SecureRandom
- * for synchronous randomness and @modus.ts/crypto/Sync for synchronous primitives.
+ * Use Web Crypto for asynchronous cryptography and {@link SecureRandom} for random bytes and identifiers.
+ * For synchronous primitives on raw bytes, import `@modus.ts/crypto/Sync`.
+ *
+ * - {@link Hash} computes message digests.
+ * - {@link Mac} authenticates messages with HMAC.
+ * - {@link Aead} encrypts and authenticates with AES-GCM.
+ * - {@link Cipher} supports older AES-CTR and AES-CBC protocols.
+ * - {@link Kdf} derives keys from secrets or passwords.
+ * - {@link Password} creates and verifies salted password records.
+ * - {@link Signature} signs and verifies messages with asymmetric keys.
+ * - {@link KeyAgreement} establishes shared secrets.
+ * - {@link KeyFormat} imports and exports keys.
+ * - {@link KeyWrap} protects keys for transport.
  *
  * @example
  * ```ts

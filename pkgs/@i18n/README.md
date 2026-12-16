@@ -17,7 +17,7 @@ const i18n = Translations.make({
     en: { one: "{count} item", other: "{count} items" },
     es: { one: "{count} artículo", other: "{count} artículos" },
   },
-});
+}).getOrThrow();
 
 const { welcome, greet, items } = i18n.es;
 welcome;                // "Bienvenido"
@@ -30,14 +30,18 @@ i18n.for("es-EC").welcome; // runtime tag; unmatched or invalid ones use the def
 ## Rules
 
 - Every message needs every locale, and placeholders must match across locales. Both are
-  compile-time errors, and invalid definitions also throw `TypeError` at startup.
+  compile-time errors. `make` also checks them at runtime and returns a `TranslationsError`
+  (`kind`: `InvalidLocale`, `UnknownFallback`, `MissingTranslation`, `InvalidMessage`,
+  `PlaceholderMismatch`), which matters for definitions loaded from JSON. Use `.getOrThrow()`
+  for literals you control.
 - A message without placeholders is a string. Any other message is a typed function, so
   `greet({})` and `i18n.de` do not compile.
 - Plural messages take `count` and an `other` form. Plural rules follow the translation's language,
   and numbers follow the requested locale (`i18n.for("fr-FR")` formats with `fr-FR`).
 - The default locale is the first one defined. Pass `{ fallback: "en" }` as the second argument
   to choose another.
-- Nothing returns a `Result`. Runtime tags that are invalid or unmatched use the default locale.
+- `make` returns a `Result`. Message functions are plain. Calling one without the values the
+  types require is a bug and raises a `Panic`. Runtime tags that are invalid or unmatched use the default locale.
 
 ## Reactive locale
 
@@ -72,7 +76,7 @@ const Text = NamedTuple.define("en", "es");
 const i18n = Translations.make({
   welcome: Text.make("Welcome", "Bienvenido"),
   greet: Text.make("Hello, {name}", "Hola, {name}"),
-});
+}).getOrThrow();
 i18n.es.greet({ name: "Ana" }); // "Hola, Ana"
 ```
 
@@ -87,10 +91,11 @@ and pick the closest available locale. `parse` returns `undefined` for an invali
 skips invalid tags.
 
 `Format.number`, `currency`, `dateTime`, `relativeTime` and `list` wrap `Intl` with an explicit
-locale and throw `RangeError` for invalid input, as `Intl` does.
+locale and return `Result<string, FormatError>`. A malformed locale, currency code or time zone
+is a `FormatError` whose `cause` is the `RangeError` from `Intl`.
 
 ```ts
 import { Format } from "@modus.ts/i18n";
 
-Format.currency(12.5, "USD", "en-US"); // "$12.50"
+Format.currency(12.5, "USD", "en-US"); // Ok("$12.50")
 ```

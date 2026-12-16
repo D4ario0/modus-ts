@@ -1,15 +1,7 @@
 /**
- * Result-aware helpers for synchronous iterables.
- *
- * Plain operations (`map`, `filter`, `take`, `drop`, `flatMap`, `reduce`, `toArray`,
- * `Iterator.concat`) are native on `Iterator`, so they are not rewritten here. This module also adds
- * what native helpers lack: operations over `Iterable<Result<T, E>>`.
- *
- * A callback that throws is a defect and becomes a `Panic`.
- *
- * Convention for a fallible stream: **it ends after its first `Err`**. Every Result-aware function here
- * preserves that and stops pulling from its source as soon as it sees one. For streams whose
- * errors are per item, drain with {@link partitionResult} instead.
+ * Batch, deduplicate and pair synchronous iterables or transform and collect streams of Results.
+ * Callback exceptions become `Panic`. Fallible streams end at the first `Err`; use
+ * {@link partitionResult} to collect per-item failures without stopping early.
  *
  * @example
  * ```ts
@@ -37,7 +29,7 @@ import { Result } from "../Result/Result.ts";
  * ```ts
  * [...Iter.filterMap(["2", "bad", "3"], Num.parseInteger)]; // [2, 3]
  * ```
- * @category transformations
+ * @category transformation
  */
 export function filterMap<T, U, E>(
   v: Iterable<T>,
@@ -54,7 +46,7 @@ export function filterMap<T, U, E>(
  * ```ts
  * [...Iter.ok([1, 2])]; // [Ok(1), Ok(2)]
  * ```
- * @category constructors
+ * @category construction
  */
 export function* ok<T>(v: Iterable<T>): Generator<Result<T, never>, void, undefined> {
   for (const x of v) yield Result.ok(x) as Result<T, never>;
@@ -72,7 +64,7 @@ export function* ok<T>(v: Iterable<T>): Generator<Result<T, never>, void, undefi
  * ```ts
  * Iter.collectResult(Iter.ok([1, 2, 3])).getOrThrow(); // [1, 2, 3]
  * ```
- * @category consuming
+ * @category consumption
  */
 export const collectResult = <T, E>(v: Iterable<Result<T, E>>): Result<T[], E> => {
   const out: T[] = [];
@@ -93,7 +85,7 @@ export const collectResult = <T, E>(v: Iterable<Result<T, E>>): Result<T[], E> =
  * ```ts
  * Iter.partitionResult([Result.ok(1), Result.error("a"), Result.ok(2)]); // [[1, 2], ["a"]]
  * ```
- * @category consuming
+ * @category consumption
  */
 export const partitionResult = <T, E>(v: Iterable<Result<T, E>>): [T[], E[]] => {
   const oks: T[] = [];

@@ -12,9 +12,12 @@ import type { Signed } from "./signature.ts";
  *
  * @example
  * ```ts
- * const result = await Crl.verify(list, issuer);
- * if (!result.ok && result.error.reason === "Stale") console.log("fetch a newer CRL");
+ * async function stale(list: Crl.List, issuer: X509.Certificate) {
+ *   const result = await Crl.verify(list, issuer);
+ *   return !result.ok && result.error.reason === "Stale";
+ * }
  * ```
+ * @category errors
  */
 export class RevocationError extends TaggedError("RevocationError")<{
   message: string;

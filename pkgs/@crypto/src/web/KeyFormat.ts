@@ -3,10 +3,15 @@
  * keys or SPKI public keys. Export requires an extractable key.
  * @example
  * ```ts
+ * import { Result } from "modus.ts";
  * import { KeyFormat, Signature } from "@modus.ts/crypto";
- * const keys = (await Signature.generateKey()).getOrThrow();
- * const pem = (await KeyFormat.encode(keys.publicKey, "pem")).getOrThrow();
- * const restored = await KeyFormat.decode(pem, "pem", { algorithm: "Ed25519", usages: ["verify"] });
+ *
+ * const result = await Result.gen(async function* () {
+ *   const keys = yield* Signature.generateKey();
+ *   const pem = yield* KeyFormat.encode(keys.publicKey, "pem");
+ *   return KeyFormat.decode(pem, "pem", { algorithm: "Ed25519", usages: ["verify"] });
+ * });
+ * if (!result.ok) console.warn(result.error.reason._tag);
  * ```
  * @module
  */
@@ -33,7 +38,12 @@ export interface ImportOptions extends KeyOptions {
   usages: readonly KeyUsage[];
 }
 
-/** Export a key. PEM is available for public and private keys only. */
+/**
+ * Export a key. PEM is available for public and private keys only.
+ *
+ * @returns The encoded key or a `CryptoError`, including `InvalidKey` for a non-extractable key or a secret key in PEM.
+ * @category conversion
+ */
 export const encode = <F extends Format>(key: CryptoKey, format: F, provider?: Crypto) =>
   Result.gen(async function* () {
     const web = yield* provide("KeyFormat.encode", provider);
@@ -63,7 +73,12 @@ function parsePem(text: string) {
     }));
 }
 
-/** Import one key. Supply the expected algorithm and usages even for JWK and PEM. */
+/**
+ * Import one key. Supply the expected algorithm and usages even for JWK and PEM.
+ *
+ * @returns A non-extractable key by default, or a `CryptoError` for malformed input or incompatible import options.
+ * @category conversion
+ */
 export const decode = <F extends Format>(value: Encoded[NoInfer<F>], format: F, options: ImportOptions) =>
   Result.gen(async function* () {
     const web = yield* provide("KeyFormat.decode", options.provider);

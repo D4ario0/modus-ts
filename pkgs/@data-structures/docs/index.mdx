@@ -1,0 +1,31 @@
+---
+title: "@modus.ts/data-structures"
+description: Immutable maps and sets, typed tuples, asynchronous queues, priority queues, graphs and tries.
+---
+
+```sh
+pnpm add @modus.ts/data-structures modus.ts
+```
+
+Use **`@modus.ts/data-structures`** when native `Map`, `Set` and arrays are not enough: updates that return new values, queues with backpressure, graph search or prefix lookup. Updates never change their input. A failed update, such as a negative edge weight, returns a `Result`.
+
+```ts
+import * as Graph from "@modus.ts/data-structures/Graph";
+
+const routes = Graph.empty<string>(false)
+  .addEdge("Port", "Park", 9)
+  .flatMap(g => g.addEdge("Port", "Market", 2))
+  .flatMap(g => g.addEdge("Market", "Park", 3));
+const best = routes.flatMap(g => g.shortestPath("Port", "Park")); // distance 5 via Market
+```
+
+| Module | Use it for |
+|---|---|
+| `Map`, `Set` | Immutable updates, merges, unions and differences |
+| `Tuple`, `NamedTuple` | Fixed-length arrays with per-position types, optionally with field names |
+| `Queue` | First-in, first-out delivery between producers and consumers |
+| `PriorityQueue` | Taking the next item by urgency or time |
+| `Graph` | Weighted routes, breadth and depth search, dependency ordering |
+| `Trie` | String keys with prefix queries |
+
+Each module is imported by name, such as `@modus.ts/data-structures/Graph`. Operations are grouped by task in the API reference.

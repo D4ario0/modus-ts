@@ -1,6 +1,17 @@
 /**
  * Build and validate a certificate path to an explicit trust anchor, without network access.
  * Revocation checking is opt-in. Hostname and policy checks stay with the caller.
+ *
+ * @example
+ * ```ts
+ * import { Chain, X509 } from "@modus.ts/pki";
+ *
+ * async function check(leaf: X509.Certificate, root: X509.Certificate) {
+ *   const path = await Chain.validate(leaf, { trustAnchors: [root] });
+ *   if (!path.ok) console.warn(path.error.reason);
+ *   return path.ok;
+ * }
+ * ```
  * @module
  */
 import { equals } from "modus.ts/Bytes";
@@ -58,9 +69,12 @@ function index(certificates: Iterable<Certificate>, skip?: ReadonlySet<Certifica
  *
  * @example
  * ```ts
- * const store = Chain.trustStore(roots);
- * await Chain.validate(leaf, { trustAnchors: store, intermediates });
+ * function validator(roots: X509.Certificate[]) {
+ *   const store = Chain.trustStore(roots);
+ *   return (leaf: X509.Certificate) => Chain.validate(leaf, { trustAnchors: store });
+ * }
  * ```
+ * @category construction
  */
 export function trustStore(anchors: readonly Certificate[]): TrustStore {
   const copy = Object.freeze([...anchors]);
@@ -81,7 +95,10 @@ export interface Options extends X509.VerifyOptions {
   readonly revocation?: RevocationOptions;
 }
 
-/** Why the path failed. `depth` is zero for the target, one for its issuer, and so on. */
+/**
+ * Why the path failed. `depth` is zero for the target, one for its issuer, and so on.
+ * @category errors
+ */
 export class ValidationError extends TaggedError("Chain.ValidationError")<{
   message: string;
   depth: number;
@@ -104,11 +121,16 @@ type Path = readonly Certificate[];
  * and backtrack on failed signatures or constraints. An anchor supplies a trusted name and key:
  * its self-signature and dates are not checked, but explicit CA restrictions are enforced.
  *
+ * @returns The path or a `ValidationError` with the reason and depth if the time is invalid or no path passes validation.
  * @example
  * ```ts
- * const path = await Chain.validate(leaf, { intermediates: [issuer], trustAnchors: [root] });
- * if (!path.ok) console.log(path.error.reason, path.error.depth);
+ * async function check(leaf: X509.Certificate, root: X509.Certificate) {
+ *   const path = await Chain.validate(leaf, { trustAnchors: [root] });
+ *   if (!path.ok) console.warn(path.error.reason, path.error.depth);
+ *   return path.ok;
+ * }
  * ```
+ * @category verification
  */
 export async function validate(leaf: Certificate, options: Options): Promise<Result<readonly Certificate[], ValidationError>> {
   const { now = Date.now() / 1000, trustAnchors, intermediates = [] } = options;

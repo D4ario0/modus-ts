@@ -8,13 +8,13 @@
  *
  * @example
  * ```ts
- * import { Chain, Cms } from "@modus.ts/pki";
+ * import { Cms } from "@modus.ts/pki";
  *
- * const p7s = (await Cms.sign(file, { key, certificate }, { detached: true })).getOrThrow();
- *
- * const signed = Cms.parse(p7s).getOrThrow();
- * const [signer] = (await Cms.verify(signed, { content: file })).getOrThrow();
- * await Chain.validate(signer.certificate, { trustAnchors, intermediates: signed.certificates });
+ * async function checkDetached(p7s: Uint8Array, content: Uint8Array) {
+ *   const signed = Cms.parse(p7s);
+ *   if (!signed.ok) return signed;
+ *   return Cms.verify(signed.value, { content }); // Signers still need a trust check.
+ * }
  * ```
  * @module
  */
@@ -35,7 +35,10 @@ import { sameName } from "./internal/revocation.ts";
 import { plan, type SignOptions as SignatureOptions } from "./internal/sign.ts";
 import { verifySigned } from "./internal/signature.ts";
 
-/** Why a CMS operation failed. */
+/**
+ * Why a CMS operation failed.
+ * @category errors
+ */
 export class CmsError extends TaggedError("Cms.CmsError")<{
   message: string;
   /**
@@ -271,8 +274,11 @@ const labels = ["CMS", "PKCS7", "PKCS #7 SIGNED DATA"];
  * @returns The SignedData, or a CmsError with reason `Malformed` or `Unsupported`.
  * @example
  * ```ts
- * const chain = Cms.parse(p7bPem).getOrThrow().certificates;
+ * function certificates(p7b: Uint8Array) {
+ *   return Cms.parse(p7b).map(bundle => bundle.certificates);
+ * }
  * ```
+ * @category parsing
  */
 export function parse(input: Uint8Array | string): Result<SignedData, CmsError> {
   if (typeof input === "string") {
@@ -342,8 +348,13 @@ function essCheck(info: SignerInfo, cert: X509.Certificate, required: boolean) {
  * @returns The verified signers. Fails with a CmsError; see {@link CmsError} for reasons.
  * @example
  * ```ts
- * const signers = (await Cms.verify(Cms.parse(p7s).getOrThrow(), { content, cades: true })).getOrThrow();
+ * async function check(signed: Cms.SignedData, content: Uint8Array) {
+ *   const signers = await Cms.verify(signed, { content, cades: true });
+ *   if (!signers.ok) console.warn(signers.error.reason);
+ *   return signers;
+ * }
  * ```
+ * @category verification
  */
 export function verify(signed: SignedData, options: VerifyOptions = {}): AsyncResult<readonly Signer[], CmsError> {
   return Result.gen(async function* () {
@@ -407,8 +418,11 @@ const certificateSet = (certificates: readonly X509.Certificate[]) => {
  *   `InvalidArgument` for invalid options.
  * @example
  * ```ts
- * const p7s = await Cms.sign(pdfBytes, { key, certificate }, { detached: true, certificates: [intermediate] });
+ * function signPdf(pdf: Uint8Array, signer: Cms.SignerKey) {
+ *   return Cms.sign(pdf, signer, { detached: true }); // Separate .p7s file
+ * }
  * ```
+ * @category signing
  */
 export function sign(
   content: Uint8Array | string, signers: SignerKey | readonly SignerKey[], options: SignOptions = {},
@@ -477,8 +491,11 @@ function retag(set: Uint8Array) {
  * @returns The DER ContentInfo, or a CmsError with reason `InvalidArgument`.
  * @example
  * ```ts
- * const p7b = Cms.bundle([leaf, intermediate]).flatMap(der => Pem.encode("PKCS7", der));
+ * function bundle(chain: X509.Certificate[]) {
+ *   return Cms.bundle(chain).flatMap(der => Pem.encode("PKCS7", der));
+ * }
  * ```
+ * @category construction
  */
 export function bundle(certificates: readonly X509.Certificate[], crls: readonly Uint8Array[] = []): Result<Uint8Array<ArrayBuffer>, CmsError> {
   if (!certificates.length && !crls.length) return fail("InvalidArgument", "Expected certificates or CRLs");

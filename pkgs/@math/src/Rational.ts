@@ -1,6 +1,8 @@
 /**
- * Exact fractions of arbitrary-size integers, always in lowest terms with a positive denominator.
- * Use this when a result like `1/3` must stay exact through a chain of operations.
+ * Parse, add, multiply and compare fractions without rounding. Convert to a decimal
+ * only when you need a fixed number of fractional digits.
+ *
+ * `make` and `parse` reduce fractions to lowest terms with a positive denominator.
  *
  * @example
  * ```ts
@@ -8,7 +10,7 @@
  *
  * const third = Rational.make(1n, 3n).getOrThrow();
  * third.add(third).add(third).toString(); // "1"
- * third.toBigDecimal(4).toString();       // "0.3333"
+ * third.toBigDecimal(4).getOrThrow().toString(); // "0.3333"
  * ```
  * @module
  */
@@ -18,8 +20,12 @@ import * as BigDecimal from "./BigDecimal.ts";
 import { MathError } from "./MathError.ts";
 import { abs, divRound, gcd, pow10, type Rounding } from "./internal.ts";
 
-/** An immutable fraction. Build one with {@link make}, {@link parse} or {@link fromInt}. */
+/**
+ * An immutable fraction. Build one with {@link make}, {@link parse} or {@link fromInt}.
+ * @category types
+ */
 export class Rational extends Data.Class<{ numerator: bigint; denominator: bigint }> {
+  /** Add without rounding. */
   add(other: Rational): Rational {
     return build(
       this.numerator * other.denominator + other.numerator * this.denominator,
@@ -27,10 +33,12 @@ export class Rational extends Data.Class<{ numerator: bigint; denominator: bigin
     );
   }
 
+  /** Subtract `other` without rounding. */
   sub(other: Rational): Rational {
     return this.add(other.neg());
   }
 
+  /** Multiply without rounding. */
   mul(other: Rational): Rational {
     return build(this.numerator * other.numerator, this.denominator * other.denominator);
   }
@@ -41,23 +49,27 @@ export class Rational extends Data.Class<{ numerator: bigint; denominator: bigin
     return Result.ok(build(this.numerator * other.denominator, this.denominator * other.numerator));
   }
 
-  /** The reciprocal. Zero gives a `DivisionByZero` {@link MathError}. */
+  /** Return the reciprocal, or `DivisionByZero` for zero. */
   inv(): Result<Rational, MathError> {
     return fromInt(1n).div(this);
   }
 
+  /** Flip the sign. */
   neg(): Rational {
     return new Rational({ numerator: -this.numerator, denominator: this.denominator });
   }
 
+  /** Return the magnitude. */
   abs(): Rational {
     return this.numerator < 0n ? this.neg() : this;
   }
 
+  /** Return `-1` for negative values, `0` for zero or `1` for positive values. */
   sign(): -1 | 0 | 1 {
     return this.numerator < 0n ? -1 : this.numerator > 0n ? 1 : 0;
   }
 
+  /** Check whether the numerator is zero. */
   isZero(): boolean {
     return this.numerator === 0n;
   }
@@ -69,26 +81,39 @@ export class Rational extends Data.Class<{ numerator: bigint; denominator: bigin
     return a < b ? -1 : a > b ? 1 : 0;
   }
 
-  /** Round to a decimal with `scale` fractional digits. */
-  toBigDecimal(scale: number, rounding: Rounding = "halfEven"): BigDecimal.BigDecimal {
+  /**
+   * Round to `scale` fractional digits, using half-even rounding by default.
+   * @returns The decimal, or `InvalidInput` if `scale` is not an integer from 0 to 100000.
+   * @example
+   * ```ts
+   * Rational.make(1n, 3n).flatMap(third => third.toBigDecimal(4)); // Ok(0.3333)
+   * ```
+   */
+  toBigDecimal(scale: number, rounding: Rounding = "halfEven"): Result<BigDecimal.BigDecimal, MathError> {
+    if (!Number.isSafeInteger(scale) || scale < 0 || scale > 100_000) {
+      return Result.error(new MathError({ kind: "InvalidInput", message: "Invalid scale: " + String(scale) }));
+    }
     return BigDecimal.make(divRound(this.numerator * pow10(scale), this.denominator, rounding), scale);
   }
 
-  /** The nearest `number`. */
+  /** Convert to a JavaScript number, which may lose precision. */
   toNumber(): number {
     const { numerator: n, denominator: d } = this;
     if (abs(n) <= BigInt(Number.MAX_SAFE_INTEGER) && d <= BigInt(Number.MAX_SAFE_INTEGER)) {
       return Number(n) / Number(d);
     }
     const extra = Math.max(0, d.toString().length - abs(n).toString().length);
-    return this.toBigDecimal(20 + extra).toNumber();
+    // Only a denominator more than 99,980 digits longer than the numerator fails, and that value underflows to 0.
+    const decimal = this.toBigDecimal(20 + extra);
+    return decimal.ok ? decimal.value.toNumber() : 0;
   }
 
-  /** `"3/4"`, or just the integer when the denominator is `1`. */
+  /** Format as `"n"` for integers or `"n/d"` otherwise. */
   toString(): string {
     return this.denominator === 1n ? String(this.numerator) : this.numerator + "/" + this.denominator;
   }
 
+  /** Serialize as a string to preserve `bigint` precision. */
   toJSON(): string {
     return this.toString();
   }
@@ -108,25 +133,35 @@ function build(numerator: bigint, denominator: bigint): Rational {
 /**
  * Create `numerator / denominator` in lowest terms.
  *
- * @returns `Ok`, or a `DivisionByZero` {@link MathError} when `denominator` is `0n`.
+ * @returns The reduced fraction, or `DivisionByZero` when `denominator` is `0n`.
  * @example
  * ```ts
  * Rational.make(6n, -8n).getOrThrow().toString(); // "-3/4"
  * ```
+ * @category construction
  */
 export function make(numerator: bigint, denominator: bigint = 1n): Result<Rational, MathError> {
   return denominator === 0n ? divisionByZero() : Result.ok(build(numerator, denominator));
 }
 
-/** An integer as a fraction. */
-export function fromInt(value: bigint | number): Rational {
-  if (typeof value === "number" && !Number.isSafeInteger(value)) {
-    throw new RangeError("Expected a safe integer, got " + value);
-  }
-  return build(BigInt(value), 1n);
+/**
+ * Convert an integer to a fraction with denominator `1n`. A `bigint` always succeeds.
+ * A `number` must be a safe integer, otherwise the result is `InvalidInput`.
+ * @category conversion
+ */
+export function fromInt(value: bigint): Rational;
+export function fromInt(value: number): Result<Rational, MathError>;
+export function fromInt(value: bigint | number): Rational | Result<Rational, MathError> {
+  if (typeof value === "bigint") return build(value, 1n);
+  return Number.isSafeInteger(value)
+    ? Result.ok(build(BigInt(value), 1n))
+    : Result.error(new MathError({ kind: "InvalidInput", message: "Expected a safe integer, got " + value }));
 }
 
-/** The exact fraction equal to a decimal. */
+/**
+ * Convert a decimal to an exact fraction without rounding.
+ * @category conversion
+ */
 export function fromBigDecimal(value: BigDecimal.BigDecimal): Rational {
   return value.scale > 0
     ? build(value.coefficient, pow10(value.scale))
@@ -136,7 +171,13 @@ export function fromBigDecimal(value: BigDecimal.BigDecimal): Rational {
 /**
  * Parse `"3/4"`, `"-6/8"` or a plain decimal such as `"1.25"`. Whitespace is not allowed.
  *
- * @returns `Ok`, a `Parse` {@link MathError} for bad text, or `DivisionByZero` for `"1/0"`.
+ * @returns The reduced fraction, `Parse` for malformed text or `DivisionByZero` for a zero denominator.
+ * @example
+ * ```ts
+ * const amount = Rational.parse("1.25");
+ * if (amount.ok) amount.value.toString(); // "5/4"
+ * ```
+ * @category construction
  */
 export function parse(text: string): Result<Rational, MathError> {
   const slash = text.indexOf("/");
@@ -149,7 +190,10 @@ export function parse(text: string): Result<Rational, MathError> {
   return make(top, bottom);
 }
 
-/** Add fractions exactly. An empty input gives zero. */
+/**
+ * Add fractions exactly. An empty input gives zero.
+ * @category arithmetic
+ */
 export function sum(values: Iterable<Rational>): Rational {
   let total = fromInt(0n);
   for (const value of values) total = total.add(value);

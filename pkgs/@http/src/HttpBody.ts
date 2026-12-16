@@ -1,6 +1,7 @@
 /**
- * One-shot readers for native `Request` and `Response` bodies. Each reader consumes the body,
- * so a body can be read once; read it again only from a clone.
+ * Read a `Request` or `Response` as text, bytes, form data or JSON, validate JSON
+ * against a schema or stream byte chunks. Clone the message before reading if you
+ * need to consume the body twice.
  *
  * Failures to read become {@link ReadError}. Invalid JSON becomes a `JsonError`, and schema
  * issues become a `SchemaError`. Validator exceptions become a `ValidatorError`.
@@ -9,8 +10,9 @@
  * ```ts
  * import { HttpBody } from "@modus.ts/http";
  *
- * const res = await fetch("https://example.com/data.json");
- * const data = await HttpBody.json(res); // Result<unknown, ReadError | JsonError>
+ * const data = await HttpBody.json(Response.json({ ready: true }));
+ * if (data.ok) console.log(data.value); // { ready: true }
+ * else console.error(data.error._tag);
  * ```
  *
  * @module
@@ -23,7 +25,12 @@ import type { StandardSchemaV1 } from "modus.ts/Schema";
 
 const failure = (cause: unknown) => new ReadError({ cause, message: "Could not read HTTP body" });
 
-/** Consume multipart or URL-encoded form fields, preserving repeated names. */
+/**
+ * Consume multipart or URL-encoded form fields, preserving repeated names.
+ *
+ * @returns The parsed form or a {@link ReadError} if the body is unreadable or not valid form data.
+ * @category reading
+ */
 export const formData = (v: Request | Response) =>
   Result.try(() => v.formData(), failure);
 
@@ -34,9 +41,10 @@ export const formData = (v: Request | Response) =>
  * @returns `Ok` with the text, or `Err` with a {@link ReadError}.
  * @example
  * ```ts
+ * const res = new Response("<p>Hi</p>");
  * const html = await HttpBody.text(res).then(r => r.getOrDefault(""));
  * ```
- * @category readers
+ * @category reading
  */
 export const text = (v: Request | Response) =>
   Result.try(() => v.text(), failure);
@@ -48,9 +56,10 @@ export const text = (v: Request | Response) =>
  * @returns `Ok` with a `Uint8Array`, or `Err` with a {@link ReadError}.
  * @example
  * ```ts
+ * const res = new Response("Hi");
  * const bytes = await HttpBody.bytes(res); // Result<Uint8Array, ReadError>
  * ```
- * @category readers
+ * @category reading
  */
 export const bytes = (v: Request | Response) =>
   Result.try(async () => new Uint8Array(await v.arrayBuffer()), failure);
@@ -62,9 +71,10 @@ export const bytes = (v: Request | Response) =>
  * @returns `Ok` with the parsed value typed `unknown`, or `Err` with a {@link ReadError} or `JsonError`.
  * @example
  * ```ts
+ * const res = Response.json({ id: 42 });
  * const value = await HttpBody.json(res); // Result<unknown, ReadError | JsonError>
  * ```
- * @category readers
+ * @category reading
  */
 export const json = (v: Request | Response) =>
   text(v).flatMap(Json.parse);
@@ -75,12 +85,17 @@ export const json = (v: Request | Response) =>
  *
  * @param schema - The Standard Schema that describes the expected value.
  * @param v - The request or response whose body to read.
- * @returns `Ok` with the validated value, or `Err` with a read, JSON or schema error.
+ * @returns The validated value, `ReadError` for an unreadable body, `JsonError` for invalid JSON,
+ *   `SchemaError` for reported issues or `ValidatorError` if validation throws or rejects.
  * @example
  * ```ts
- * const user = await HttpBody.decode(UserSchema, res);
+ * import { z } from "zod";
+ *
+ * const schema = z.object({ id: z.number() });
+ * const user = await HttpBody.decode(schema, Response.json({ id: 42 }));
+ * if (user.ok) console.log(user.value.id); // 42
  * ```
- * @category readers
+ * @category reading
  */
 export const decode = <S extends StandardSchemaV1>(
   schema: S,
@@ -98,12 +113,13 @@ export const decode = <S extends StandardSchemaV1>(
  * @returns An async generator of `Result<Uint8Array, ReadError>` chunks.
  * @example
  * ```ts
+ * const res = new Response("Hi");
  * for await (const chunk of HttpBody.stream(res)) {
  *   if (!chunk.ok) break;
  *   console.log(chunk.value.byteLength);
  * }
  * ```
- * @category readers
+ * @category reading
  */
 export async function* stream(v: Request | Response): AsyncGenerator<Result<Uint8Array, ReadError>> {
   if (!v.body) return;

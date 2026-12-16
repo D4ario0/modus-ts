@@ -1,10 +1,10 @@
 /**
- * Promise-based file operations for Node. Paths are strings or `file:` URLs.
- * Binary reads return a plain `Uint8Array`.
+ * Read and write files, create and list directories, and inspect paths in Node.
+ * Pass a native path string or a `file:` URL.
  *
  * Every operation resolves to a `Result`. Expected I/O failures (missing file,
  * permission denied, file exists) are `FileSystemError` values whose `code` is the
- * Node error code, such as `"ENOENT"`. A throw means a bug.
+ * Node error code, such as `"ENOENT"`. Strict text reads can also fail with `Utf8.DecodeError`.
  *
  * @example
  * ```ts
@@ -21,7 +21,10 @@ import * as fs from "node:fs/promises";
 import { Result, TaggedError } from "modus.ts/Result";
 import * as Utf8 from "modus.ts/Utf8";
 
-/** Host I/O failure. `code` is the Node error code, such as `"ENOENT"`. */
+/**
+ * Host I/O failure. `code` is the Node error code, such as `"ENOENT"`.
+ * @category errors
+ */
 export class FileSystemError extends /* @__PURE__ */ TaggedError("FileSystem.Error")<{
   operation: string;
   code?: string;
@@ -40,9 +43,8 @@ const io = <T>(operation: string, fn: () => Promise<T>) =>
 export type Path = string | URL;
 
 /**
- * Read a complete file into independent bytes.
- * @param path - File path or file URL.
- * @returns File contents or a typed I/O error.
+ * Read a complete file without decoding it.
+ * @returns An independent `Uint8Array`, or `FileSystemError` if the read fails.
  * @example
  * ```ts
  * const bytes = await FileSystem.readFile("invoice.xml");
@@ -73,10 +75,9 @@ export interface WriteOptions {
 
 /**
  * Write bytes or UTF-8 text, replacing existing content by default.
- * @param path - File path or file URL.
  * @param data - Text or the visible bytes of a typed array.
- * @param options - Optional exclusive creation and permissions.
- * @returns A Result indicating whether the write completed.
+ * @param options - `exclusive` prevents overwriting. `mode` applies only to newly created files.
+ * @returns `FileSystemError` with code `EEXIST` if exclusive creation finds an existing file.
  * @example
  * ```ts
  * const saved = await FileSystem.writeFile("report.txt", "ready", { exclusive: true });
@@ -88,8 +89,6 @@ export const writeFile = (path: Path, data: string | Uint8Array, options: WriteO
 
 /**
  * Append bytes or UTF-8 text, creating the file if it is absent. No separator is added.
- * @param path - File path or file URL.
- * @param data - Text or bytes.
  * @param options - `mode` applies only when the file is created.
  * @category writing
  */
@@ -98,7 +97,6 @@ export const appendFile = (path: Path, data: string | Uint8Array, options?: Pick
 
 /**
  * Create a directory and any missing parents. An existing directory is not an error.
- * @param path - Directory path or file URL.
  * @category directories
  */
 export const makeDirectory = (path: Path) =>
@@ -106,14 +104,12 @@ export const makeDirectory = (path: Path) =>
 
 /**
  * List the names of a directory's direct children, in the host's order (not sorted).
- * @param path - Directory path or file URL.
  * @category directories
  */
 export const readDirectory = (path: Path) => io("readDirectory", () => fs.readdir(path));
 
 /**
  * Read metadata (size, modification time, type), following symbolic links.
- * @param path - File or directory path.
  * @category metadata
  */
 export const stat = (path: Path) => io("stat", () => fs.stat(path));

@@ -28,12 +28,22 @@
  * ```ts
  * LogLevel.values; // ["All", "Fatal", "Error", "Warn", "Info", "Debug", "Trace", "None"]
  * ```
+ *
+ * @category inspection
  */
 export const values = /* @__PURE__ */ Object.freeze(["All", "Fatal", "Error", "Warn", "Info", "Debug", "Trace", "None"] as const);
 
-/** A minimum logging threshold, including the two boundary levels. */
+/**
+ * A minimum logging threshold, including the two boundary levels.
+ *
+ * @category types
+ */
 export type LogLevel = typeof values[number];
-/** Levels accepted on individual messages. */
+/**
+ * Levels accepted on individual messages.
+ *
+ * @category types
+ */
 export type Severity = Exclude<LogLevel, "All" | "None">;
 
 const ordinals: Record<LogLevel, number> = /* @__PURE__ */ (() => ({
@@ -49,6 +59,8 @@ const ordinals: Record<LogLevel, number> = /* @__PURE__ */ (() => ({
  * LogLevel.isLogLevel("Info"); // true
  * LogLevel.isLogLevel("info"); // false: names are case-sensitive
  * ```
+ *
+ * @category inspection
  */
 export const isLogLevel = (v: unknown): v is LogLevel => typeof v === "string" && Object.hasOwn(ordinals, v);
 
@@ -60,6 +72,8 @@ export const isLogLevel = (v: unknown): v is LogLevel => typeof v === "string" &
  * LogLevel.isSeverity("Info"); // true
  * LogLevel.isSeverity("None"); // false: a threshold, not a severity
  * ```
+ *
+ * @category inspection
  */
 export const isSeverity = (v: unknown): v is Severity => isLogLevel(v) && v !== "All" && v !== "None";
 
@@ -70,6 +84,8 @@ export const isSeverity = (v: unknown): v is Severity => isLogLevel(v) && v !== 
  * ```ts
  * LogLevel.getOrdinal("Info") < LogLevel.getOrdinal("Warn"); // true
  * ```
+ *
+ * @category comparison
  */
 export const getOrdinal = (v: LogLevel): number => ordinals[v];
 
@@ -80,6 +96,8 @@ export const getOrdinal = (v: LogLevel): number => ordinals[v];
  * ```ts
  * ["Warn", "Trace", "Fatal"].sort(LogLevel.Order); // ["Trace", "Warn", "Fatal"]
  * ```
+ *
+ * @category comparison
  */
 export const Order = (v: LogLevel, other: LogLevel): -1 | 0 | 1 =>
   v === other ? 0 : ordinals[v] < ordinals[other] ? -1 : 1;
@@ -91,6 +109,8 @@ export const Order = (v: LogLevel, other: LogLevel): -1 | 0 | 1 =>
  * ```ts
  * LogLevel.Equivalence("Info", "Info"); // true
  * ```
+ *
+ * @category comparison
  */
 export const Equivalence = (v: LogLevel, other: LogLevel): boolean => v === other;
 
@@ -112,6 +132,8 @@ function comparison(test: (order: number) => boolean) {
  * const severe = LogLevel.isGreaterThan("Warn");        // curried: right operand first
  * ["Info", "Error"].filter(severe);                     // ["Error"]
  * ```
+ *
+ * @category comparison
  */
 export const isGreaterThan = /* @__PURE__ */ comparison(n => n > 0);
 /**
@@ -121,6 +143,8 @@ export const isGreaterThan = /* @__PURE__ */ comparison(n => n > 0);
  * ```ts
  * LogLevel.isGreaterThanOrEqualTo("Warn", "Warn"); // true
  * ```
+ *
+ * @category comparison
  */
 export const isGreaterThanOrEqualTo = /* @__PURE__ */ comparison(n => n >= 0);
 /**
@@ -130,6 +154,8 @@ export const isGreaterThanOrEqualTo = /* @__PURE__ */ comparison(n => n >= 0);
  * ```ts
  * LogLevel.isLessThan("Debug", "Info"); // true
  * ```
+ *
+ * @category comparison
  */
 export const isLessThan = /* @__PURE__ */ comparison(n => n < 0);
 /**
@@ -139,6 +165,8 @@ export const isLessThan = /* @__PURE__ */ comparison(n => n < 0);
  * ```ts
  * LogLevel.isLessThanOrEqualTo("Info", "Info"); // true
  * ```
+ *
+ * @category comparison
  */
 export const isLessThanOrEqualTo = /* @__PURE__ */ comparison(n => n <= 0);
 

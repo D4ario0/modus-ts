@@ -1,13 +1,14 @@
 /**
- * Native certificates and PKCS#12 keystores on `node:crypto`, sharing the `@modus.ts/pki` readers.
+ * Read PKCS#12 keystores, inspect X.509 certificates and check issuer signatures with `node:crypto`.
  * Import `@modus.ts/pki` directly for the portable version without Node built-ins.
  *
  * @example
  * ```ts
- * import { Pkcs12, X509 } from "@modus.ts/node/Pki";
+ * import { X509 } from "@modus.ts/node/Pki";
  *
- * const signer = Pkcs12.identity(pfx, "password", Date.now() / 1000).getOrThrow();
- * const cert = X509.parse(signer.certificateDer).getOrThrow(); // node:crypto X509Certificate
+ * function inspectCertificate(pem: string) {
+ *   return X509.parse(pem).flatMap(X509.info);
+ * }
  * ```
  * @module
  */

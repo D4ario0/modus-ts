@@ -1,6 +1,9 @@
 /**
- * Descriptive statistics over finite numbers. Every function consumes its input once, never changes it,
- * and returns a `Result` rather than `NaN`. `Num.average` and `Num.median` live in core.
+ * Measure spread, find percentiles and modes, or compare two series with covariance and correlation.
+ * Use `Num.average` and `Num.median` in core for the mean and median.
+ *
+ * Each operation consumes its iterable once. A non-finite value gives `InvalidInput`.
+ * Too few observations give `EmptyInput`: sample statistics require two, all others at least one.
  *
  * @example
  * ```ts
@@ -35,22 +38,40 @@ const finite = (n: number): Result<number, MathError> =>
     ? Result.ok(n)
     : Result.error(new MathError({ kind: "InvalidInput", message: "Result overflowed" }));
 
-/** Population variance (divides by `n`). Needs at least one value. */
+/**
+ * Compute population variance using `n` as the divisor.
+ * @category spread
+ */
 export function variance(values: Iterable<number>): Result<number, MathError> {
   return collect(values).flatMap(items => spread(items, items.length));
 }
 
-/** Sample variance (divides by `n - 1`). Needs at least two values. */
+/**
+ * Estimate variance using `n - 1` as the divisor.
+ * @returns The sample variance, or `EmptyInput` for fewer than two observations.
+ * @example
+ * ```ts
+ * const variance = Stats.sampleVariance([42]);
+ * if (!variance.ok) console.log(variance.error.kind); // "EmptyInput"
+ * ```
+ * @category spread
+ */
 export function sampleVariance(values: Iterable<number>): Result<number, MathError> {
   return collect(values, 2).flatMap(items => spread(items, items.length - 1));
 }
 
-/** Population standard deviation. */
+/**
+ * Compute the square root of the population variance.
+ * @category spread
+ */
 export function stdDev(values: Iterable<number>): Result<number, MathError> {
   return variance(values).map(Math.sqrt);
 }
 
-/** Sample standard deviation. */
+/**
+ * Compute the square root of the sample variance. Requires at least two values.
+ * @category spread
+ */
 export function sampleStdDev(values: Iterable<number>): Result<number, MathError> {
   return sampleVariance(values).map(Math.sqrt);
 }
@@ -68,10 +89,11 @@ function spread(items: number[], divisor: number): Result<number, MathError> {
 }
 
 /**
- * The value at percentile `p` (0 to 100), interpolating linearly between the two nearest ranks.
+ * Find percentile `p` by linear interpolation between adjacent ranks.
  * `percentile(v, 50)` equals the median.
  *
- * @returns `Ok`, `EmptyInput` for no values, or `InvalidInput` when `p` is outside `[0, 100]`.
+ * @returns The percentile, `EmptyInput` for no values, or `InvalidInput` for non-finite data or `p` outside `[0, 100]`.
+ * @category distribution
  */
 export function percentile(values: Iterable<number>, p: number): Result<number, MathError> {
   if (!(p >= 0 && p <= 100)) {
@@ -86,7 +108,10 @@ export function percentile(values: Iterable<number>, p: number): Result<number, 
   });
 }
 
-/** Every value that occurs most often, in ascending order. */
+/**
+ * Return all values tied for the highest frequency, in ascending order.
+ * @category distribution
+ */
 export function mode(values: Iterable<number>): Result<number[], MathError> {
   return collect(values).map(items => {
     const counts = new Map<number, number>();
@@ -96,7 +121,11 @@ export function mode(values: Iterable<number>): Result<number[], MathError> {
   });
 }
 
-/** Population covariance of two equal-length series. */
+/**
+ * Compute population covariance for paired observations.
+ * @returns The covariance, `EmptyInput` for an empty series or `InvalidInput` for unequal lengths or non-finite values.
+ * @category relationships
+ */
 export function covariance(xs: Iterable<number>, ys: Iterable<number>): Result<number, MathError> {
   return collect(xs).flatMap(a => collect(ys).flatMap(b => {
     if (a.length !== b.length) {
@@ -108,7 +137,11 @@ export function covariance(xs: Iterable<number>, ys: Iterable<number>): Result<n
   }));
 }
 
-/** Pearson correlation coefficient. A constant series has no defined correlation and gives `InvalidInput`. */
+/**
+ * Compute the Pearson correlation of two equal-length series.
+ * @returns The coefficient, `EmptyInput` for an empty series or `InvalidInput` for a constant series, unequal lengths or non-finite values.
+ * @category relationships
+ */
 export function correlation(xs: Iterable<number>, ys: Iterable<number>): Result<number, MathError> {
   const a = [...xs];
   const b = [...ys];

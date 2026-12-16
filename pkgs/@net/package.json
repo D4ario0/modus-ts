@@ -5,7 +5,11 @@
   "sideEffects": false,
   "exports": {
     ".": "./src/index.ts",
+    "./AddressResolver": "./src/AddressResolver.ts",
+    "./Dns": "./src/Dns.ts",
+    "./Host": "./src/Host.ts",
     "./Ip": "./src/Ip.ts",
+    "./IpInterface": "./src/IpInterface.ts",
     "./NetError": "./src/NetError.ts"
   },
   "scripts": {

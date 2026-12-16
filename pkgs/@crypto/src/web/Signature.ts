@@ -1,15 +1,20 @@
 /**
  * Sign and verify UTF-8 text or bytes with Ed25519, ECDSA, RSA-PSS or RSASSA-PKCS1-v1_5.
  *
- * RSASSA-PKCS1-v1_5 is for interoperability (JWT RS256, XML-DSig, SAML). Generated keys use
+ * RSASSA-PKCS1-v1_5 is for interoperability (JWT RS256, XML-DSig, SAML). Generated RSA keys use
  * SHA-256. An imported key may also be bound to SHA-384, SHA-512 or, for legacy formats only,
  * SHA-1: import it with `KeyFormat.decode(…, { algorithm: { name: "RSASSA-PKCS1-v1_5", hash } })`.
  * @example
  * ```ts
+ * import { Result } from "modus.ts";
  * import { Signature } from "@modus.ts/crypto";
- * const keys = (await Signature.generateKey()).getOrThrow();
- * const signature = (await Signature.sign("hello", keys.privateKey)).getOrThrow();
- * const valid = await Signature.verify("hello", signature, keys.publicKey);
+ *
+ * const result = await Result.gen(async function* () {
+ *   const keys = yield* Signature.generateKey();
+ *   const signature = yield* Signature.sign("hello", keys.privateKey);
+ *   return Signature.verify("hello", signature, keys.publicKey);
+ * });
+ * if (!result.ok) console.warn(result.error.reason._tag);
  * ```
  * @module
  */
@@ -19,6 +24,7 @@ import { fail, input, native, provide, rsa, type KeyOptions } from "../internal.
 /**
  * ECDSA uses P-256 and SHA-256. RSA-PSS uses SHA-256 with a 32-byte salt.
  * RSASSA-PKCS1-v1_5 uses the hash bound to the key: SHA-256 when generated here.
+ * @category configuration
  */
 export const Algorithm = /* @__PURE__ */ Object.freeze({
   Ed25519: "Ed25519", ECDSA: "ECDSA", RsaPss: "RSA-PSS", RsaPkcs1: "RSASSA-PKCS1-v1_5",
@@ -38,7 +44,12 @@ function parameters(operation: string, name: Algorithm) {
   }
 }
 
-/** Generate a signing key pair. Private keys are non-extractable by default. */
+/**
+ * Generate a signing key pair (Ed25519 by default). Private keys are non-extractable by default.
+ *
+ * @returns A key pair or a `CryptoError` if the provider is unavailable or rejects the parameters.
+ * @category keys
+ */
 export const generateKey = (algorithm: Algorithm = "Ed25519", options: KeyOptions = {}) =>
   Result.gen(async function* () {
     const web = yield* provide("Signature.generateKey", options.provider);
@@ -63,7 +74,12 @@ function scheme(operation: string, key: CryptoKey) {
   return fail(operation, "InvalidKey", "Incompatible signature key");
 }
 
-/** Sign with a private key. ECDSA signatures use the raw r || s format. */
+/**
+ * Sign with a private key. ECDSA signatures use the raw r || s format.
+ *
+ * @returns Signature bytes or a `CryptoError` for an incompatible key or provider failure.
+ * @category signing
+ */
 export const sign = (value: string | Uint8Array, key: CryptoKey, provider?: Crypto) =>
   Result.gen(async function* () {
     const web = yield* provide("Signature.sign", provider);
@@ -71,7 +87,12 @@ export const sign = (value: string | Uint8Array, key: CryptoKey, provider?: Cryp
     return native("Signature.sign", () => web.subtle.sign(params, key, input(value))).map(bytes => new Uint8Array(bytes));
   });
 
-/** Verify with a public key. A signature mismatch returns Ok(false). */
+/**
+ * Verify a signature with the corresponding public key.
+ *
+ * @returns `Ok(false)` for a mismatch or a `CryptoError` for an incompatible key or provider failure.
+ * @category verification
+ */
 export const verify = (value: string | Uint8Array, signature: Uint8Array, key: CryptoKey, provider?: Crypto) =>
   Result.gen(async function* () {
     const web = yield* provide("Signature.verify", provider);

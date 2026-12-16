@@ -19,6 +19,6 @@
     "publish:browser": "pnpm --filter @modus.ts/browser --fail-if-no-match publish --access public",
     "publish:all": "pnpm publish:core && pnpm publish:encoding && pnpm publish:crypto && pnpm publish:net && pnpm publish:pki && pnpm publish:math && pnpm publish:data-structures && pnpm publish:http && pnpm publish:i18n && pnpm publish:node && pnpm publish:browser",
     "check:treeshake": "./scripts/treeshake.sh",
-    "check:examples": "node scripts/check-examples.mjs pkgs/*"
+    "check:examples": "node scripts/check-examples.mjs"
   }
 }

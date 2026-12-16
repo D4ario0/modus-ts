@@ -1,0 +1,28 @@
+---
+title: "@modus.ts/encoding"
+description: CSV, XML, TOML, YAML and Base45 codecs that return typed errors.
+---
+
+```sh
+pnpm add @modus.ts/encoding modus.ts
+```
+
+Use **`@modus.ts/encoding`** to read and write text formats that are not part of `modus.ts` itself. `Base64`, `Hex`, `Json` and `Utf8` live in core. Each decoder returns a `Result`, so malformed input is a value with a position and a reason.
+
+```ts
+import { Csv } from "@modus.ts/encoding";
+
+const rows = Csv.parse("name,id\nLee,001", { headers: true });
+if (rows.ok) console.log(rows.value[0]?.id); // "001": cells stay strings
+```
+
+| Module | Use it for |
+|---|---|
+| `Csv` | RFC 4180 style CSV as a string or a stream |
+| `Xml` | A strict XML 1.0 reader and a Canonical XML 1.0 writer |
+| `Toml` | TOML 1.1 parsing |
+| `Yaml` | YAML configuration files, single or multi-document |
+| `Base45` | QR alphanumeric encoding (RFC 9285) |
+| `EncodingError` | The tagged errors shared by every codec |
+
+`Toml`, `Yaml` and `Xml` accept a Standard Schema. A mismatch returns `SchemaError`, and a validator that throws returns `ValidatorError` with the original cause.

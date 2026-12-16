@@ -1,0 +1,27 @@
+---
+title: "@modus.ts/i18n"
+description: Typed translations, locale matching and Intl formatting.
+---
+
+```sh
+pnpm add @modus.ts/i18n modus.ts @modus.ts/data-structures
+```
+
+Use **`@modus.ts/i18n`** to define each message once with a translation per locale. A missing translation or a mismatched placeholder is a compile-time error, and a locale reads as a plain object.
+
+```ts
+import { Translations } from "@modus.ts/i18n";
+
+const i18n = Translations.make({
+  welcome: { en: "Welcome", es: "Bienvenido" },
+  greet: { en: "Hello, {name}", es: "Hola, {name}" },
+}).getOrThrow();
+const { welcome, greet } = i18n.es;
+greet({ name: "Ana" }); // "Hola, Ana"
+```
+
+| Module | Use it for |
+|---|---|
+| `Translations` | Typed per-locale dictionaries, plurals and a reactive current locale |
+| `Locale` | Canonicalizing language tags and matching a preference list to available locales |
+| `Format` | Numbers, currencies, dates, relative times and lists through the host's `Intl`, with a `FormatError` for bad input |

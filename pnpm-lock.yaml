@@ -75,6 +75,9 @@ importers:
 
   pkgs/@http:
     devDependencies:
+      '@modus.ts/persistence':
+        specifier: workspace:*
+        version: link:../@persistence
       '@types/node':
         specifier: ^26.6.12
         version: 26.6.12
@@ -129,6 +132,21 @@ importers:
       typescript:
         specifier: ^7.0.2
         version: 7.0.2
+
+  pkgs/@persistence:
+    devDependencies:
+      '@types/node':
+        specifier: ^26.6.12
+        version: 26.6.12
+      modus.ts:
+        specifier: workspace:*
+        version: link:../core
+      typescript:
+        specifier: ^7.0.2
+        version: 7.0.2
+      valibot:
+        specifier: ^1.6.0
+        version: 1.6.0(typescript@7.0.2)
 
   pkgs/@pki:
     devDependencies:

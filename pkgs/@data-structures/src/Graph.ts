@@ -1,23 +1,10 @@
 /**
- * Model routes, links or dependencies as vertices connected by weighted edges.
- * In a directed graph, the default, `A → B` lets you travel from A to B.
- * For two-way connections, pass `false` to {@link empty} or {@link from}.
+ * Build immutable weighted graphs for routes and dependencies. Traverse by hop count
+ * with `bfs`, find the cheapest route with `shortestPath` or order tasks with `topologicalSort`.
  *
- * Vertices can be any value. Object vertices match by identity. Adding an edge
- * creates any missing vertices and assigns a default weight of 1. Each update
- * leaves the original graph unchanged.
- *
- * | Question | Operation |
- * |---|---|
- * | How do I start a graph? | {@link make}, {@link from}, {@link empty} |
- * | How do I change connections? | {@link addEdge}, {@link removeEdge}, {@link addVertex}, {@link removeVertex} |
- * | Which vertices and edges exist? | {@link hasVertex}, {@link vertices}, {@link neighbors}, `size`, `directed` |
- * | What can I reach? | {@link bfs} by hop count or {@link dfs} by branch |
- * | Which route has the lowest total weight? | {@link shortestPath} |
- * | Which tasks can run first? | {@link topologicalSort} |
- *
- * `addEdge`, `shortestPath` and `topologicalSort` return a `Result`. Chain updates
- * with `flatMap` and inspect {@link GraphError}.`code` on failure.
+ * Graphs are directed by default. For two-way edges, pass `false` to {@link empty} or {@link from}.
+ * Object vertices match by identity. Adding an edge creates missing vertices.
+ * Inspect `GraphError.code` when an update, route or dependency ordering fails.
  *
  * @example
  * ```ts
@@ -48,7 +35,7 @@ const adjacency = /* @__PURE__ */ Symbol("Graph.adjacency");
  * Methods mirror the module functions of the same name, so `graph.addEdge("a", "b")` is
  * `Graph.addEdge(graph, "a", "b")`. Because {@link addEdge} returns a `Result`, chain several
  * edges with `.flatMap`. Iterating a graph yields its vertices in insertion order.
- * @category model
+ * @category types
  */
 export class Graph<V> implements Iterable<V> {
   /** `false` for an undirected graph, where every edge goes both ways. */
@@ -147,7 +134,7 @@ const create = /* @__PURE__ */ (() => Graph[adjacency])();
  * people.size;     // 3
  * people.directed; // false
  * ```
- * @category constructors
+ * @category construction
  */
 export function from<V>(items: Iterable<V>, directed = true): Graph<V> {
   const map = new Map<V, ReadonlyMap<V, number>>();
@@ -165,7 +152,7 @@ export function from<V>(items: Iterable<V>, directed = true): Graph<V> {
  *   .getOrThrow();
  * tasks.topologicalSort().getOrThrow(); // ["install", "build", "test"]
  * ```
- * @category constructors
+ * @category construction
  */
 export const make = <V = never>(...items: V[]) => from(items);
 /**
@@ -177,7 +164,7 @@ export const make = <V = never>(...items: V[]) => from(items);
  * const friends = Graph.empty<string>(false).addEdge("ana", "bo").getOrThrow();
  * friends.toArray(); // ["ana", "bo"]
  * ```
- * @category constructors
+ * @category construction
  */
 export const empty = <V = never>(directed = true): Graph<V> => create(directed, new Map());
 /**
@@ -226,7 +213,7 @@ export function addVertex<V>(graph: Graph<V>, vertex: V): Graph<V> {
  *
  * @param weight - The edge's cost, used by {@link shortestPath}. A finite number of 0 or more;
  *   defaults to 1.
- * @returns The new graph, or `GraphError` with code `"InvalidWeight"`.
+ * @returns The updated graph, or `InvalidWeight` for a negative or non-finite weight.
  * @example
  * ```ts
  * const g = Graph.make("a").addEdge("a", "b", 4).getOrThrow();
@@ -345,8 +332,8 @@ export function dfs<V>(graph: Graph<V>, start: V): V[] {
  * The path includes both endpoints. A path from an existing vertex to itself has distance 0. When
  * several paths tie, one of them is returned.
  *
- * @returns `{ path, distance }`, or `GraphError` with code `"MissingVertex"`, `"Unreachable"` or
- *   `"DistanceOverflow"`.
+ * @returns `{ path, distance }` on success. `GraphError.code` is `MissingVertex` for an absent
+ *   endpoint, `Unreachable` for no route or `DistanceOverflow` for a non-finite distance.
  * @example
  * ```ts
  * const g = Graph.make("a")

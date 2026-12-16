@@ -1,0 +1,27 @@
+---
+title: "@modus.ts/math"
+description: Exact decimals, fractions and integer math, plus descriptive statistics.
+---
+
+```sh
+pnpm add @modus.ts/math modus.ts
+```
+
+Use **`@modus.ts/math`** when `number` cannot be exact: money, measurements, ratios and checks on large integers. Core's `Num` still provides predicates, checked arithmetic, `average` and `median`.
+
+```ts
+import { BigDecimal } from "@modus.ts/math";
+
+const price = BigDecimal.parse("19.99");
+const total = price.flatMap(p => p.mul(BigDecimal.fromInt(3n))); // exactly 59.97
+```
+
+| Module | Use it for |
+|---|---|
+| `BigDecimal` | Exact addition, subtraction and multiplication, division with an explicit scale and rounding |
+| `Rational` | Fractions such as `1/3` that stay exact through a chain of operations |
+| `Stats` | Variance, standard deviation, percentiles, mode, covariance and correlation |
+| `IntegerMath` | Combinatorics, primes, modular arithmetic and fair integer allocation |
+| `MathError` | The error returned for malformed numbers, bad arguments and empty input |
+
+Check `MathError.kind` to separate `Parse`, `InvalidInput`, `DivisionByZero` and `EmptyInput`.

@@ -1,8 +1,29 @@
+/**
+ * Dispatch tagged unions to exhaustive handlers or build reusable matchers.
+ * A missing handler or synchronous handler exception throws `Panic` at dispatch time.
+ *
+ * @example
+ * ```ts
+ * import { Match } from "modus.ts";
+ *
+ * const label = Match.match({ Found: (v: { id: number }) => `#${v.id}` });
+ * label({ _tag: "Found", id: 7 }); // "#7"
+ * ```
+ * @module
+ */
 import { Panic } from "../Errors/Panic.ts";
 
-/** A value discriminated by a string tag. */
+/**
+ * A value discriminated by a string tag.
+ *
+ * @category types
+ */
 export type Tagged = { readonly _tag: string };
-/** Exhaustive handlers with a narrowed argument per tag. */
+/**
+ * Exhaustive handlers with a narrowed argument per tag.
+ *
+ * @category types
+ */
 export type Handlers<E extends Tagged> = {
   [K in E["_tag"]]: (error: Extract<E, { _tag: K }>) => unknown;
 };
@@ -12,7 +33,11 @@ type Input<H extends HandlerMap> = {
     ? unknown
     : Parameters<H[K]>[0]);
 }[keyof H];
-/** Union of all handler return types. */
+/**
+ * Union of all handler return types.
+ *
+ * @category types
+ */
 export type Output<H> = H[keyof H] extends (...args: never[]) => infer R ? R : never;
 
 function dispatch(error: Tagged, handlers: HandlerMap) {
@@ -48,6 +73,8 @@ function dispatch(error: Tagged, handlers: HandlerMap) {
  *   });
  * }
  * ```
+ *
+ * @category matching
  */
 export function match<E extends Tagged, H extends Handlers<E>>(
   error: E,

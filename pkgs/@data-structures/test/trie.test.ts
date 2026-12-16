@@ -8,13 +8,12 @@ test("persistent updates preserve shared prefixes and count distinct keys", () =
   const changed = Trie.modify(original, "app", n => n + 1);
   const removed = Trie.removeMany(changed, ["app", "apple", "missing"]);
   assert.equal(Trie.size(original), 3);
-  assert.equal(Trie.getUnsafe(original, "app"), 4);
+  assert.equal(Trie.get(original, "app"), 4);
   assert.equal(Trie.get(changed, "app"), 5);
   assert.deepEqual([...removed], [["apply", 3]]);
   assert.equal(Trie.get(removed, "app"), undefined);
   assert.equal(Trie.remove(removed, "app"), removed);
   assert.equal(Trie.modify(removed, "app", () => assert.fail()), removed);
-  assert.throws(() => Trie.getUnsafe(removed, "app"), /Expected trie/);
   assert.ok(Trie.isEmpty(Trie.remove(removed, "apply")));
   const [pair] = original;
   pair[0] = "other";
@@ -37,7 +36,7 @@ test("prefix queries distinguish an exact key, its descendants and its ancestors
 test("empty keys and undefined values are distinguishable from absence", () => {
   const t = Trie.insertMany(Trie.empty<number | null | undefined>(), [["", 0], ["x", undefined], ["xy", null]]);
   assert.ok(Trie.has(t, "x"));
-  assert.equal(Trie.getUnsafe(t, "x"), undefined);
+  assert.equal(Trie.get(t, "x"), undefined);
   assert.deepEqual(Trie.longestPrefixOf(t, "xyz"), ["xy", null]);
   assert.deepEqual(Trie.longestPrefixOf(t, "xz"), ["x", undefined]);
   assert.deepEqual(Trie.longestPrefixOf(t, "other"), ["", 0]);

@@ -1,12 +1,10 @@
 /**
- * Base64 in two alphabets (RFC 4648):
- * - **standard** (§4): `+` and `/`, `=` padding. {@link encode}, {@link decode}, {@link decodeStr}.
- * - **URL-safe** (§5): `-` and `_`, no padding on output. {@link encodeUrl}, {@link decodeUrl},
- *   {@link decodeStrUrl}.
+ * Encode text or bytes and decode standard or URL-safe Base64 (RFC 4648).
+ * The standard alphabet uses `+` and `/` and requires padding where needed.
+ * The URL-safe alphabet uses `-` and `_`, omits padding on output and accepts
+ * optional padding on input. Use {@link decodeUrlCanonical} for stricter input.
  *
- * Encoding returns a string. Decoding returns a
- * `Result` with a {@link DecodeError}. Each decoder accepts only its own alphabet. The URL-safe
- * decoder accepts input with or without `=` padding; the standard decoder requires it.
+ * Decoders return `DecodeError` for malformed input or, for string decoders, invalid UTF-8.
  *
  * @example
  * ```ts

@@ -64,12 +64,16 @@ export type ValidProps<P, Base> = {
  * Extend a native error with readonly fields and optional native `message` and `cause`.
  * Use `yield* error` inside `Result.gen` to return a failed result.
  *
+ * @throws `TypeError` when constructing an instance with a reserved payload field.
+ *
  * @example
  * ```ts
  * import { Data } from "modus.ts";
  * class InvalidAge extends Data.Error<{ age: number }> {}
  * const error = new InvalidAge({ age: -1 });
  * ```
+ *
+ * @category construction
  */
 export const DataError = ErrorBase as {
   new <P extends object & ValidProps<P, ErrorBase> = {}>(...args: Args<P>): ErrorBase & Readonly<P>;

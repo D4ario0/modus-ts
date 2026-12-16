@@ -1,4 +1,17 @@
-/** Five- or six-field calendar schedules. Seconds default to zero, time zone to UTC. */
+/**
+ * Parse calendar schedules, test instants and find previous or upcoming occurrences.
+ * Five fields imply zero seconds. A sixth field goes first and specifies seconds.
+ * The time zone defaults to UTC and repeated local times use the earlier instant by default.
+ *
+ * @example
+ * ```ts
+ * import { Cron } from "modus.ts";
+ *
+ * const daily = Cron.parse("0 9 * * *");
+ * if (daily.ok) Cron.format(daily.value); // "0 9 * * *"
+ * ```
+ * @module
+ */
 import * as Clock from "../Clock/Clock.ts";
 import * as Equal from "../Equal/Equal.ts";
 import * as Hash from "../Hash/Hash.ts";
@@ -7,7 +20,17 @@ import { Result } from "../Result/Result.ts";
 import { Temporal } from "../Temporal/Temporal.ts";
 import { field, formatField } from "./fields.ts";
 
+/**
+ * Which occurrence of a repeated local time to use when clocks move back.
+ *
+ * @category types
+ */
 export type DstOverlapPolicy = "earlier" | "later" | "both";
+/**
+ * Settings for constructing a schedule.
+ *
+ * @category configuration
+ */
 export interface Options {
   readonly timeZone?: string;
   readonly onDstOverlap?: DstOverlapPolicy;
@@ -15,6 +38,11 @@ export interface Options {
   readonly and?: boolean;
 }
 
+/**
+ * The schedule has invalid fields, options or no possible calendar date.
+ *
+ * @category errors
+ */
 export class CronParseError extends /* @__PURE__ */ TaggedError("Cron.ParseError")<{
   input: string;
   message: string;
@@ -65,11 +93,33 @@ class Calendar {
   }
 }
 
+/**
+ * A validated schedule with calendar fields and time zone rules.
+ *
+ * @category types
+ */
 export type Cron = Calendar;
+/**
+ * Check whether a value is a calendar created by this module.
+ *
+ * @category inspection
+ */
 export const isCron = (value: unknown): value is Cron => value instanceof Calendar;
+/**
+ * Check whether a value is a schedule validation error.
+ *
+ * @category inspection
+ */
 export const isCronParseError = (value: unknown): value is CronParseError =>
   value instanceof CronParseError;
 
+/**
+ * Parse five or six cron fields.
+ *
+ * @returns A schedule or `CronParseError` for invalid fields, an invalid time zone or overlap policy, or an impossible date.
+ *
+ * @category construction
+ */
 export function parse(input: string, options: Options = {}): Result<Cron, CronParseError> {
   const invalid = (message: string) => Result.error(new CronParseError({ input, message }));
   const parts = input.trim().split(/\s+/);
@@ -107,7 +157,13 @@ export function parse(input: string, options: Options = {}): Result<Cron, CronPa
   );
 }
 
-/** Validate all fields before constructing a calendar. Empty iterables mean unrestricted. */
+/**
+ * Validate all fields before constructing a calendar. Empty iterables mean unrestricted.
+ *
+ * @returns `CronParseError` if reading or validating the fields fails.
+ *
+ * @category construction
+ */
 export function make(values: Fields & Options): Result<Cron, CronParseError> {
   const input = Result.try(
     () =>
@@ -123,13 +179,22 @@ export function make(values: Fields & Options): Result<Cron, CronParseError> {
   return input.flatMap((text) => parse(text, values));
 }
 
-/** Serialize the fields only. Preserve time zone and matching options separately. */
+/**
+ * Serialize the fields only. Preserve time zone and matching options separately.
+ *
+ * @category conversion
+ */
 export function format(cron: Cron, options: { includeSeconds?: boolean } = {}): string {
   const parts = names.map((name, i) => formatField(cron[name], i));
   if (!options.includeSeconds && parts[0] === "0") parts.shift();
   return parts.join(" ");
 }
 
+/**
+ * Compare calendar fields, time zones and matching options.
+ *
+ * @category comparison
+ */
 export function equals(a: Cron, b: Cron): boolean {
   return (
     a.timeZone === b.timeZone &&
@@ -155,7 +220,11 @@ function selected(c: Cron, local: Temporal.ZonedDateTime) {
   );
 }
 
-/** Match at one-second resolution. */
+/**
+ * Match at one-second resolution.
+ *
+ * @category matching
+ */
 export function match(c: Cron, at: Temporal.Instant): boolean {
   const local = at.toZonedDateTimeISO(c.timeZone);
   return (
@@ -249,6 +318,11 @@ function search(c: Cron, at: Temporal.Instant, dir: 1 | -1): Temporal.Instant | 
   }
 }
 
+/**
+ * No occurrence was found or the search exceeded the Temporal range.
+ *
+ * @category errors
+ */
 export class CronSearchError extends /* @__PURE__ */ TaggedError("Cron.SearchError")<{
   message: string;
   cause?: unknown;
@@ -269,12 +343,28 @@ function occurrence(
     : Result.ok(found.value);
 }
 
-/** First occurrence strictly after the supplied instant. */
+/**
+ * First occurrence strictly after the supplied instant.
+ *
+ * @returns `CronSearchError` if no occurrence is found or the search exceeds the Temporal range.
+ *
+ * @category search
+ */
 export const next = (c: Cron, at = Clock.now()) => occurrence(c, at, 1);
-/** Last occurrence strictly before the supplied instant. */
+/**
+ * Last occurrence strictly before the supplied instant.
+ *
+ * @returns `CronSearchError` if no occurrence is found or the search exceeds the Temporal range.
+ *
+ * @category search
+ */
 export const prev = (c: Cron, at = Clock.now()) => occurrence(c, at, -1);
 
-/** Stop after yielding the first search failure. */
+/**
+ * Stop after yielding the first search failure.
+ *
+ * @category search
+ */
 export function* sequence(
   c: Cron,
   at = Clock.now(),

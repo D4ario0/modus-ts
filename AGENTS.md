@@ -5,6 +5,10 @@
 - For a subpath import, look up `./<Module>` in that package's `package.json` exports. For a root import, follow `src/index.ts`.
 - Website: read `website/AGENTS.md` first. Docs live in `website/src/content/docs/`. The Modus agent skill lives in `skills/modus/`.
 
+# Public API documentation
+
+Read [CONVENTIONS.md](./CONVENTIONS.md) before writing public API comments or module overviews.
+
 # Keep context small
 
 Start with the target module and its test. If the path is unclear, list filenames before searching contents. Scope searches to one package and file type, e.g. `rg -n -F 'symbol' pkgs/@http/src -g '*.ts'`. Read matching line ranges. Expand to other packages only when tracing consumers or shared behavior.

@@ -1,8 +1,24 @@
+/**
+ * Inject dependencies into a class and run Result generators with the service as `this`.
+ *
+ * @example
+ * ```ts
+ * import { Service } from "modus.ts";
+ *
+ * class Greeter extends Service<{ name: string }> {
+ *   greet() { return `Hi ${this.deps.name}`; }
+ * }
+ * Greeter.make({ name: "Ada" }).greet(); // "Hi Ada"
+ * ```
+ * @module
+ */
 import { Result } from "../Result/Result.ts";
 
 /**
  * Extend with the dependencies your service needs. The inherited constructor
  * accepts them as one object and keeps the original references.
+ *
+ * @category construction
  */
 export abstract class Service<Dependencies extends object> {
   /** Construct the calling subclass with its own constructor arguments. */

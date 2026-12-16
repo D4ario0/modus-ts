@@ -1,19 +1,17 @@
 /**
- * Exact base-ten arithmetic with arbitrary precision. A value is `coefficient × 10^-scale`,
- * stored with trailing zeros removed so equal values are structurally equal. Addition,
- * subtraction and multiplication are exact. Division needs a scale and a rounding mode.
+ * Parse decimal text, add, subtract and multiply exactly, or divide to a chosen precision.
+ * Use `fromNumber` for a finite JavaScript number and `parse` to preserve the original digits.
+ *
+ * Values represent `coefficient × 10^-scale`. Trailing zeros are removed so equal values
+ * compare structurally equal.
  *
  * @example
  * ```ts
  * import { BigDecimal } from "@modus.ts/math";
  *
  * const price = BigDecimal.parse("19.99").getOrThrow();
- * const total = price.mul(BigDecimal.fromInt(3)).add(BigDecimal.parse("0.03").getOrThrow());
- * total.toString(); // "60"
- * 0.1 + 0.2;                                          // 0.30000000000000004
- * BigDecimal.parse("0.1").getOrThrow()
- *   .add(BigDecimal.parse("0.2").getOrThrow())
- *   .toString();                                      // "0.3"
+ * const total = price.mul(BigDecimal.fromInt(3n)).map(p => p.add(BigDecimal.parse("0.03").getOrThrow()));
+ * total.map(t => t.toString()); // Ok("60")
  * ```
  * @module
  */
@@ -26,23 +24,31 @@ export type { Rounding };
 
 const MAX_EXPONENT = 100_000;
 
-/** An immutable decimal number. Build one with {@link make}, {@link parse} or {@link fromNumber}. */
+/**
+ * An immutable decimal number. Build one with {@link make}, {@link parse} or {@link fromNumber}.
+ * @category types
+ */
 export class BigDecimal extends Data.Class<{ coefficient: bigint; scale: number }> {
-  /** Exact sum. */
+  /** Add without rounding. */
   add(other: BigDecimal): BigDecimal {
     const [a, b, scale] = align(this, other);
-    return make(a + b, scale);
+    return build(a + b, scale);
   }
 
-  /** Exact difference. */
+  /** Subtract `other` without rounding. */
   sub(other: BigDecimal): BigDecimal {
     const [a, b, scale] = align(this, other);
-    return make(a - b, scale);
+    return build(a - b, scale);
   }
 
-  /** Exact product. */
-  mul(other: BigDecimal): BigDecimal {
-    return make(this.coefficient * other.coefficient, this.scale + other.scale);
+  /**
+   * Multiply without rounding. The result scale is the sum of the operand scales.
+   * @returns The product, or `InvalidInput` if that scale leaves ±100000. Every value keeps its
+   *   scale in range, so `add`, `sub` and `neg` cannot fail and repeated products cannot grow a scale without bound.
+   */
+  mul(other: BigDecimal): Result<BigDecimal, MathError> {
+    const scale = this.scale + other.scale;
+    return validScale(scale) ? Result.ok(build(this.coefficient * other.coefficient, scale)) : invalid("scale", scale);
   }
 
   /**
@@ -50,11 +56,11 @@ export class BigDecimal extends Data.Class<{ coefficient: bigint; scale: number 
    *
    * @param options.scale - Fractional digits kept in the result. May be negative to round to tens, hundreds and so on.
    * @param options.rounding - Defaults to `"halfEven"`.
-   * @returns `Ok` with the rounded quotient, or `MathError` for a zero divisor or invalid scale.
+   * @returns The rounded quotient, `DivisionByZero` for a zero divisor or `InvalidInput` for an invalid scale.
    * @example
    * ```ts
-   * const one = BigDecimal.fromInt(1);
-   * one.div(BigDecimal.fromInt(3), { scale: 4 }).getOrThrow().toString(); // "0.3333"
+   * const one = BigDecimal.fromInt(1n);
+   * one.div(BigDecimal.fromInt(3n), { scale: 4 }).getOrThrow().toString(); // "0.3333"
    * ```
    */
   div(other: BigDecimal, options: { scale: number; rounding?: Rounding }): Result<BigDecimal, MathError> {
@@ -68,31 +74,39 @@ export class BigDecimal extends Data.Class<{ coefficient: bigint; scale: number 
     const shift = scale + other.scale - this.scale;
     const numerator = shift >= 0 ? this.coefficient * pow10(shift) : this.coefficient;
     const denominator = shift >= 0 ? other.coefficient : other.coefficient * pow10(-shift);
-    return Result.ok(make(divRound(numerator, denominator, rounding), scale));
+    return Result.ok(build(divRound(numerator, denominator, rounding), scale));
   }
 
-  /** Round to `scale` fractional digits. A value with fewer digits is returned unchanged. */
-  round(scale: number, rounding: Rounding = "halfEven"): BigDecimal {
-    assertScale(scale);
-    if (this.scale <= scale) return this;
-    return make(divRound(this.coefficient, pow10(this.scale - scale), rounding), scale);
+  /**
+   * Round to `scale` fractional digits. A negative scale rounds to tens, hundreds and so on.
+   * A value with fewer digits is returned unchanged.
+   *
+   * @returns The rounded value, or `InvalidInput` if `scale` is not an integer within ±100000.
+   * @example
+   * ```ts
+   * BigDecimal.parse("2.675").flatMap(d => d.round(2)); // Ok(2.68)
+   * ```
+   */
+  round(scale: number, rounding: Rounding = "halfEven"): Result<BigDecimal, MathError> {
+    return validScale(scale) ? Result.ok(roundTo(this, scale, rounding)) : invalid("scale", scale);
   }
 
   /** Flip the sign. */
   neg(): BigDecimal {
-    return make(-this.coefficient, this.scale);
+    return build(-this.coefficient, this.scale);
   }
 
-  /** The magnitude. */
+  /** Return the magnitude. */
   abs(): BigDecimal {
     return this.coefficient < 0n ? this.neg() : this;
   }
 
-  /** `-1`, `0` or `1`. */
+  /** Return `-1` for negative values, `0` for zero or `1` for positive values. */
   sign(): -1 | 0 | 1 {
     return this.coefficient < 0n ? -1 : this.coefficient > 0n ? 1 : 0;
   }
 
+  /** Check whether the coefficient is zero. */
   isZero(): boolean {
     return this.coefficient === 0n;
   }
@@ -108,34 +122,48 @@ export class BigDecimal extends Data.Class<{ coefficient: bigint; scale: number 
     return Number(this.toString());
   }
 
-  /** Plain notation without an exponent, such as `"0.05"` or `"1200"`. Trailing zeros are not kept. */
+  /** Format without an exponent or redundant fractional zeros, as in `"0.05"` or `"1200"`. */
   toString(): string {
     return render(this.coefficient, this.scale);
   }
 
   /**
-   * Plain notation with exactly `scale` fractional digits, rounding if needed.
+   * Format with exactly `scale` fractional digits, treating a negative scale as zero.
    *
+   * @returns The text, or `InvalidInput` if `scale` is not an integer within ±100000.
    * @example
    * ```ts
-   * BigDecimal.parse("2.5").getOrThrow().toFixed(2); // "2.50"
+   * BigDecimal.parse("2.5").map(d => d.toFixed(2)); // Ok("2.50")
    * ```
    */
-  toFixed(scale: number, rounding: Rounding = "halfEven"): string {
-    assertScale(scale);
-    const r = this.round(Math.max(scale, 0), rounding);
-    return render(r.coefficient * pow10(Math.max(scale, 0) - r.scale), Math.max(scale, 0));
+  toFixed(scale: number, rounding: Rounding = "halfEven"): Result<string, MathError> {
+    if (!validScale(scale)) return invalid("scale", scale);
+    const digits = Math.max(scale, 0);
+    const r = roundTo(this, digits, rounding);
+    return Result.ok(render(r.coefficient * pow10(digits - r.scale), digits));
   }
 
+  /** Serialize as a decimal string to avoid floating-point conversion. */
   toJSON(): string {
     return this.toString();
   }
 }
 
-function assertScale(scale: number): void {
-  if (!Number.isSafeInteger(scale) || Math.abs(scale) > MAX_EXPONENT) {
-    throw new RangeError("Expected an integer scale within ±" + MAX_EXPONENT + ", got " + scale);
+const validScale = (scale: number) => Number.isSafeInteger(scale) && Math.abs(scale) <= MAX_EXPONENT;
+
+/** Normalize without validating. Callers validate any scale a user supplied. */
+function build(coefficient: bigint, scale: number): BigDecimal {
+  if (coefficient === 0n) return zero;
+  while (coefficient % 10n === 0n) {
+    coefficient /= 10n;
+    scale--;
   }
+  return new BigDecimal({ coefficient, scale });
+}
+
+function roundTo(value: BigDecimal, scale: number, rounding: Rounding): BigDecimal {
+  if (value.scale <= scale) return value;
+  return build(divRound(value.coefficient, pow10(value.scale - scale), rounding), scale);
 }
 
 function invalid(name: string, value: unknown): Result<never, MathError> {
@@ -160,43 +188,54 @@ function align(a: BigDecimal, b: BigDecimal): [bigint, bigint, number] {
 /**
  * Create `coefficient × 10^-scale`. Trailing zeros are removed, so `make(100n, 2)` equals `make(1n)`.
  *
- * @throws RangeError if `scale` is not an integer within ±100000.
+ * @returns The decimal, or `InvalidInput` if `scale` is not an integer within ±100000.
  * @example
  * ```ts
- * BigDecimal.make(1999n, 2).toString(); // "19.99"
+ * BigDecimal.make(1999n, 2); // Ok(19.99)
  * ```
+ * @category construction
  */
-export function make(coefficient: bigint, scale = 0): BigDecimal {
-  assertScale(scale);
-  if (coefficient === 0n) return zero;
-  while (coefficient % 10n === 0n) {
-    coefficient /= 10n;
-    scale--;
-  }
-  return new BigDecimal({ coefficient, scale });
+export function make(coefficient: bigint, scale = 0): Result<BigDecimal, MathError> {
+  return validScale(scale) ? Result.ok(build(coefficient, scale)) : invalid("scale", scale);
 }
 
-/** The value `0`. */
+/**
+ * The value `0`.
+ * @category constants
+ */
 export const zero: BigDecimal = /* @__PURE__ */ new BigDecimal({ coefficient: 0n, scale: 0 });
-/** The value `1`. */
-export const one: BigDecimal = /* @__PURE__ */ make(1n);
+/**
+ * The value `1`.
+ * @category constants
+ */
+export const one: BigDecimal = /* @__PURE__ */ build(1n, 0);
 
-/** An exact decimal from a `bigint` or a safe integer. */
-export function fromInt(value: bigint | number): BigDecimal {
-  if (typeof value === "number" && !Number.isSafeInteger(value)) {
-    throw new RangeError("Expected a safe integer, got " + value);
-  }
-  return make(BigInt(value));
+/**
+ * Convert an integer to an exact decimal. A `bigint` always succeeds.
+ * A `number` must be a safe integer, otherwise the result is `InvalidInput`.
+ * @example
+ * ```ts
+ * BigDecimal.fromInt(3n).toString(); // "3"
+ * BigDecimal.fromInt(1.5);           // Err(InvalidInput)
+ * ```
+ * @category conversion
+ */
+export function fromInt(value: bigint): BigDecimal;
+export function fromInt(value: number): Result<BigDecimal, MathError>;
+export function fromInt(value: bigint | number): BigDecimal | Result<BigDecimal, MathError> {
+  if (typeof value === "bigint") return build(value, 0);
+  return Number.isSafeInteger(value) ? Result.ok(build(BigInt(value), 0)) : invalid("integer", value);
 }
 
 /**
  * Parse decimal text, optionally signed and with an exponent. No whitespace, no `NaN` or `Infinity`.
  *
- * @returns `Ok` with the exact value, or a `Parse` {@link MathError}.
+ * @returns The exact decimal, or `Parse` for malformed text or a scale outside ±100000.
  * @example
  * ```ts
  * BigDecimal.parse("-1.50e2").getOrThrow().toString(); // "-150"
  * ```
+ * @category construction
  */
 export function parse(text: string): Result<BigDecimal, MathError> {
   const match = /^([+-]?)(?:(\d+)(?:\.(\d*))?|\.(\d+))(?:[eE]([+-]?\d+))?$/.exec(text);
@@ -207,19 +246,23 @@ export function parse(text: string): Result<BigDecimal, MathError> {
   const power = Number(exponent) - fraction.length;
   if (!Number.isSafeInteger(power) || Math.abs(power) > MAX_EXPONENT) return fail();
   const digits = BigInt(whole + fraction);
-  return Result.ok(make(sign === "-" ? -digits : digits, -power));
+  return Result.ok(build(sign === "-" ? -digits : digits, -power));
 }
 
 /**
  * Convert a finite number using its shortest round-trip spelling, so `0.1` becomes exactly `0.1`.
  *
- * @returns `Ok`, or an `InvalidInput` {@link MathError} for `NaN` and infinities.
+ * @returns The decimal, or `InvalidInput` for `NaN` and infinities.
+ * @category conversion
  */
 export function fromNumber(value: number): Result<BigDecimal, MathError> {
   return Number.isFinite(value) ? parse(String(value)) : invalid("number", value);
 }
 
-/** Add values exactly. An empty input gives {@link zero}. */
+/**
+ * Add values exactly. An empty input gives {@link zero}.
+ * @category arithmetic
+ */
 export function sum(values: Iterable<BigDecimal>): BigDecimal {
   let total = zero;
   for (const value of values) total = total.add(value);

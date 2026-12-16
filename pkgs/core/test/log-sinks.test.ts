@@ -93,7 +93,7 @@ test("batched sinks deliver formatted values and preserve write errors through c
       lines.push(...values);
       return Result.error("disk");
     },
-  });
+  }).getOrThrow();
   const app = Logger.make({ sinks: [sink] });
   app.info("one");
   app.info("two");

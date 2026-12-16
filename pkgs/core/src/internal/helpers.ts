@@ -62,6 +62,8 @@ export function isAsyncGenerator(obj: any): obj is AsyncGenerator {
  *   }
  * }
  * ```
+ *
+ * @category matching
  */
 export function assertUnreachable(value: never): never {
 	throw new Error(`Unreachable case: ${value}`);

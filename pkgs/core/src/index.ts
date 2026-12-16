@@ -5,68 +5,68 @@
  * @packageDocumentation
  */
 export * from "./Result/Result.ts";
-/** Base64, standard and URL-safe alphabets. */
+/** Encode bytes or text and decode standard or URL-safe Base64. */
 export * as Base64 from "./Base64/Base64.ts";
-/** Hexadecimal. */
+/** Encode bytes or text as hexadecimal, decode hex strings and generate random hex. */
 export * as Hex from "./Hex/Hex.ts";
-/** UTF-8: strings to bytes and back, strictly. */
+/** Encode strings as UTF-8 and detect malformed byte sequences when decoding. */
 export * as Utf8 from "./Utf8/Utf8.ts";
-/** JSON. */
+/** Parse, validate and serialize JSON with typed failures. */
 export * as Json from "./Json/Json.ts";
 export { Service } from "./Service/Service.ts";
 export * from "./Errors/TaggedError.ts";
-/** Readonly data classes and native domain errors. */
+/** Define readonly data classes, tagged variants and native errors with typed payloads. */
 export * as Data from "./Data/Data.ts";
-/** Structural comparison and the custom equality protocol. */
+/** Compare arrays, records and data classes by value or implement custom equality. */
 export * as Equal from "./Equal/Equal.ts";
-/** Process-local hashing and the custom hashing protocol. */
+/** Hash values within a process or define custom hashes for domain objects. */
 export * as Hash from "./Hash/Hash.ts";
-/** Exhaustive matching for discriminated unions. */
+/** Dispatch tagged unions to exhaustive handlers or build reusable matchers. */
 export * as Match from "./Match/Match.ts";
-/** Validate unknown input with any Standard Schema v1 implementation. */
+/** Validate unknown input with synchronous or asynchronous Standard Schema v1 validators. */
 export * as Schema from "./Schema/Schema.ts";
-/** String transformations, lookups and line handling. */
+/** Search, split and transform strings, change casing and iterate over lines. */
 export * as Str from "./Str/Str.ts";
-/** Byte array construction, comparison and search. */
+/** Generate, combine, slice, compare and search byte arrays. */
 export * as Bytes from "./Bytes/Bytes.ts";
-/** Number predicates, parsing, checked arithmetic and statistics. */
+/** Parse and format numbers, check arithmetic, round values and compute statistics. */
 export * as Num from "./Num/Num.ts";
-/** Immutable array operations and chainable collections. */
+/** Filter, group, sort and batch arrays without mutating them, directly or through a chain. */
 export * as Arr from "./Arr/Arr.ts";
-/** Shallow operations on plain data records. */
+/** Inspect, select and update own properties without mutating the source record. */
 export * as Obj from "./Obj/Obj.ts";
-/** Iterable operations and incremental text decoding. */
+/** Transform and collect sync or async iterables, decode UTF-8 chunks and split lines. */
 export * as Stream from "./Stream/Stream.ts";
 export { Iter, AsyncIter, TextStream } from "./Stream/Stream.ts";
-/** Boolean logic, lazy branching and iterable reductions. */
+/** Combine boolean conditions, choose lazy branches and reduce iterables. */
 export * as Bool from "./Bool/Bool.ts";
-/** Standard Temporal API with a fallback for runtimes without native support. */
+/** Construct and manipulate dates, times, durations and instants with the standard Temporal API. */
 export { Temporal } from "./Temporal/Temporal.ts";
-/** Parse text into Temporal values with typed errors. */
+/** Parse dates, times, instants and durations into Temporal values with typed errors. */
 export * as DateTime from "./Temporal/DateTime.ts";
-/** Mutable cells and derived read-only views with synchronous subscriptions. */
+/** Read, update and subscribe to mutable cells and derive read-only views. */
 export * as Ref from "./Ref/Ref.ts";
-/** Left-to-right composition of synchronous steps. */
+/** Apply synchronous steps to a value or compose them into a reusable function. */
 export { flow, pipe } from "./Function/Function.ts";
-/** Direct output, console groups and timers. */
+/** Write console output, count events and scope groups and timers. */
 export * as Console from "./Console/Console.ts";
-/** Share one asynchronous result across multiple waiters. */
+/** Complete a shared result once and let multiple callers poll or await it. */
 export * as Deferred from "./Deferred/Deferred.ts";
-/** Pseudo-random sampling and independent seeded generators. */
+/** Sample numbers, choose items and shuffle collections with default or seeded generators. */
 export * as Random from "./Random/Random.ts";
-/** Limit concurrent work with weighted permits. */
+/** Limit concurrent work with weighted permits from a local queue or a custom backend. */
 export * as Semaphore from "./Semaphore/Semaphore.ts";
-/** Bounded LRU cache with shared loads. */
+/** Store expiring entries, evict least recently used keys and share concurrent loads. */
 export * as Cache from "./Cache/Cache.ts";
-/** Retry policies and execution. */
+/** Build retry policies and repeat failed operations with fixed or increasing delays. */
 export * as Schedule from "./Schedule/Schedule.ts";
-/** Calendar recurrence. */
+/** Parse calendar schedules, test instants and find previous or upcoming occurrences. */
 export * as Cron from "./Cron/Cron.ts";
-/** One-shot timers and custom alarm backends. */
+/** Schedule, replace or cancel a single deadline locally or through a host backend. */
 export * as Alarm from "./Alarm/Alarm.ts";
-/** System and manual time with cancellable waits. */
+/** Read wall time, measure elapsed time and wait on a system or manual clock. */
 export * as Clock from "./Clock/Clock.ts";
-/** Structured logging: loggers, levels, records, filters, formatters and sinks. */
+/** Create structured log records, filter by severity or category and route formatted output to sinks. */
 export * as Log from "./Log/Log.ts";
 /** Log messages, configure the default logger or create independent loggers. */
 export * as Logger from "./Log/Logger.ts";

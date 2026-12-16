@@ -1,5 +1,7 @@
 /**
- * TOML 1.1 parser. Hand-written, no dependencies.
+ * Parse TOML 1.1 configuration tables and validate them with synchronous or
+ * asynchronous Standard Schemas. Invalid TOML returns a {@link ParseError}
+ * before validation runs.
  *
  * @example
  * ```ts
@@ -577,15 +579,17 @@ export const parse = (v: string): Result<Record<string, unknown>, ParseError> =>
     new ParseError({ cause, message: cause instanceof Error ? cause.message : "Invalid TOML" }));
 
 /**
- * Parse Toml and validate it with any Standard Schema, in one step.
+ * Parse TOML and validate it with any Standard Schema, in one step.
  *
  * @param schema - Any Standard Schema (Zod, Valibot, ArkType...).
- * @param v - Toml text.
- * @returns `Ok` with the schema's output, or `Err` with a {@link ParseError} (not valid Toml) or a
+ * @param v - TOML text.
+ * @returns `Ok` with the schema's output, or `Err` with a {@link ParseError} (not valid TOML) or a
  *   `SchemaError` (value rejected). A schema that validates asynchronously is an
- *   `AsyncSchemaError`; use {@link decodeAsync} for it.
+ *   `AsyncSchemaError`; use {@link decodeAsync} for it. A thrown validator returns `ValidatorError`.
  * @example
  * ```ts
+ * import { z } from "zod";
+ *
  * Toml.decode(z.object({ port: z.number() }), "port = 8080").getOrThrow(); // { port: 8080 }
  * ```
  * @category decoding
@@ -599,13 +603,19 @@ export const decode = <S extends StandardSchemaV1>(
 };
 
 /**
- * {@link decode} for schemas that may validate asynchronously.
+ * Parse TOML and validate it with a synchronous or asynchronous schema.
  *
  * @param schema - Any Standard Schema, sync or async.
- * @param v - Toml text.
+ * @param v - TOML text.
+ * @returns The validated value, `ParseError` for invalid input, `SchemaError` for reported
+ *   issues, or `ValidatorError` if validation throws or rejects.
  * @example
  * ```ts
- * const r = await Toml.decodeAsync(schema, text);
+ * import { z } from "zod";
+ *
+ * const schema = z.object({ port: z.number() });
+ * const result = await Toml.decodeAsync(schema, "port = 8080");
+ * if (result.ok) console.log(result.value.port); // 8080
  * ```
  * @category decoding
  */

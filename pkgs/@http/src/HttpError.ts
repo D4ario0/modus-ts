@@ -1,6 +1,14 @@
 /**
- * Tagged errors for HTTP requests, responses and status codes.
- * The individual modules re-export these same constructors.
+ * Identify HTTP request, body, status, cookie and URL failures by their tags.
+ * {@link isHttpError} excludes JSON, schedule and schema errors.
+ *
+ * @example
+ * ```ts
+ * import { Url, isHttpError } from "@modus.ts/http";
+ *
+ * const result = Url.parse("/missing-base");
+ * if (!result.ok && isHttpError(result.error)) console.log(result.error._tag); // "Url.ParseError"
+ * ```
  *
  * @module
  */
@@ -55,7 +63,10 @@ export class CookiesError extends /* @__PURE__ */ TaggedError("CookiesError")<{
   readonly reason: CookiesErrorReason;
   message: string;
 }> {
-  /** Create a validation error with an optional underlying cause. */
+  /**
+   * Create a validation error with an optional underlying cause.
+   * @category construction
+   */
   static fromReason(tag: CookiesErrorReason["_tag"], cause?: unknown): CookiesError {
     return new CookiesError({ reason: new CookiesErrorReason({ _tag: tag, cause }), message: tag });
   }
@@ -73,7 +84,8 @@ export class ReadError extends /* @__PURE__ */ TaggedError("HttpBody.ReadError")
 
 /**
  * The network request failed before a response arrived (DNS, connection refused, TLS, and
- * similar). Also used for invalid route input when `HttpClient.make` cannot build the URL or headers.
+ * similar). Also returned when a route call cannot build the URL or headers, or a
+ * completion hook throws or rejects with a non-`Panic` error.
  *
  * @category errors
  */
@@ -83,7 +95,8 @@ export class FetchError extends /* @__PURE__ */ TaggedError("HttpClient.FetchErr
 }> {}
 
 /**
- * The request exceeded `timeoutMs`. The timeout covers reading the response body too.
+ * The request timed out before a response arrived, including time spent retrying.
+ * If the timeout interrupts a body read instead, the reader returns {@link ReadError}.
  *
  * @category errors
  */
@@ -292,13 +305,30 @@ export type RequestError = InvalidPolicy | FetchError | TimeoutError | AbortErro
  */
 export type JsonRequestError = RequestError | ResponseError | ReadError;
 
-/** A missing or malformed Content-Type header. */
+/**
+ * A missing or malformed Content-Type header.
+ * @category errors
+ */
 export class MediaTypeParseError extends /* @__PURE__ */ TaggedError("MediaType.ParseError")<{
   message: string;
 }> {}
 
+/**
+ * A session storage or cookie operation failed. `key` is the field name; the message
+ * never includes the session ID.
+ *
+ * @category errors
+ */
+export class SessionStoreError extends /* @__PURE__ */ TaggedError("HttpSessions.StoreError")<{
+  operation: "read" | "save" | "delete";
+  key: string;
+  message: string;
+  cause: unknown;
+}> {}
+
 const constructors = [
   MediaTypeParseError,
+  SessionStoreError,
   CookiesError,
   ReadError,
   FetchError,
@@ -318,9 +348,15 @@ const constructors = [
   UrlParseError,
 ] as const;
 
-/** HTTP-specific errors. JSON, schedule and schema errors retain their own types. */
+/**
+ * HTTP-specific errors. JSON, schedule and schema errors retain their own types.
+ * @category types
+ */
 export type HttpError = InstanceType<(typeof constructors)[number]>;
 
-/** Narrow an unknown value to a package error without inspecting its message. */
+/**
+ * Narrow an unknown value to a package error without inspecting its message.
+ * @category inspection
+ */
 export const isHttpError = (value: unknown): value is HttpError =>
   constructors.some(ErrorClass => value instanceof ErrorClass);

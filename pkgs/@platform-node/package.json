@@ -6,6 +6,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./Crypto": "./src/Crypto.ts",
+    "./Dns": "./src/Dns.ts",
     "./FileSystem": "./src/FileSystem.ts",
     "./Logger": "./src/Logger.ts",
     "./Path": "./src/Path.ts",
@@ -26,10 +27,14 @@
   "peerDependencies": {
     "modus.ts": "workspace:^",
     "@modus.ts/crypto": "workspace:^",
-    "@modus.ts/pki": "workspace:^"
+    "@modus.ts/pki": "workspace:^",
+    "@modus.ts/net": "workspace:^"
   },
   "peerDependenciesMeta": {
     "@modus.ts/pki": {
+      "optional": true
+    },
+    "@modus.ts/net": {
       "optional": true
     }
   },

@@ -262,3 +262,43 @@ const response = await Result.gen(async function* () {
 });
 // Ok(Response), or the first error: an invalid cookie or a failed request
 ```
+
+## Keep short-lived session state
+
+`HttpSessions` stores schema-checked fields, such as a draft ID, in a `KeyValueStore` from `@modus.ts/persistence`. The browser only gets a random UUID in an `HttpOnly` cookie. Each field is a separate entry that expires `ttl` seconds after its last save. Sessions do not authenticate anyone.
+
+```sh
+pnpm add @modus.ts/persistence
+```
+
+Create one session per request. The `cookies` jar reads the incoming header and collects `Set-Cookie` values for the response. Swap `MemoryKeyValueStore` for an adapter over Redis or Cloudflare KV in production.
+
+```ts
+import * as HttpSessions from "@modus.ts/http/HttpSessions";
+import { Cookies } from "@modus.ts/http";
+import { MemoryKeyValueStore } from "@modus.ts/persistence";
+import * as v from "valibot";
+
+const store = new MemoryKeyValueStore();
+
+async function handle(request: Request) {
+  const headers = new Headers();
+  const cookies: Pick<Cookies.CookieJar, "get" | "set"> = {
+    get: name => Cookies.get(request.headers.get("cookie"), name),
+    set: (name, value, options) => headers.append("Set-Cookie", Cookies.serialize(name, value, options).getOrThrow()),
+  };
+  const session = HttpSessions.create({
+    cookies,
+    store,
+    schemas: { draft: v.object({ id: v.number() }) },
+    config: { cookie: "sid", ttl: 900 },
+  });
+
+  const saved = await session.save("draft", { id: 42 });
+  if (!saved.ok) return new Response(saved.error._tag, { status: 500 });
+  const draft = await session.read("draft"); // Ok({ id: 42 })
+  return Response.json(draft.ok ? draft.value : null, { headers });
+}
+```
+
+`read` returns `null` for a missing session, an expired field or a stored value that no longer matches the schema. `save` validates first and writes nothing on a `SchemaError`. Store failures come back as `SessionStoreError` with the operation and field name, never the session ID.

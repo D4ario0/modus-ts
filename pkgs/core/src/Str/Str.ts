@@ -4,9 +4,9 @@
  * Offsets and lengths count UTF-16 code units, as in JavaScript, so a character outside the
  * Basic Multilingual Plane has length 2. Use {@link codePointAt} for code points.
  *
- * Transformations return plain values. Lookups return `undefined` on a miss, never `-1`
- * or an empty string. This module also exports casing helpers
- * and line handling utilities.
+ * Lookups return `undefined` on a miss. Padding, repetition, truncation and chunking
+ * return `InvalidLength` for unsupported lengths. Use the casing and line helpers to
+ * transform identifiers or process multiline text.
  *
  * @example
  * ```ts
@@ -47,7 +47,7 @@ export const empty = "";
  * Str.isString("a"); // true
  * Str.isString(new String("a")); // false
  * ```
- * @category predicates
+ * @category inspection
  */
 export const isString = (v: unknown): v is string => typeof v === "string";
 
@@ -61,7 +61,7 @@ export const isString = (v: unknown): v is string => typeof v === "string";
  * Str.isEmpty(""); // true
  * Str.isEmpty(" "); // false
  * ```
- * @category predicates
+ * @category inspection
  */
 export const isEmpty = (v: string): v is "" => v === "";
 
@@ -76,7 +76,7 @@ export const isEmpty = (v: string): v is "" => v === "";
  * Str.isNonEmpty(" "); // true
  * Str.isNonEmpty(""); // false
  * ```
- * @category predicates
+ * @category inspection
  */
 export const isNonEmpty = (v: string): boolean => v !== "";
 
@@ -92,7 +92,7 @@ export const isNonEmpty = (v: string): boolean => v !== "";
  * Str.isDigits("4.2"); // false
  * Str.isDigits(""); // false
  * ```
- * @category predicates
+ * @category inspection
  */
 export const isDigits = (v: string): boolean => /^\d+$/u.test(v);
 
@@ -106,7 +106,7 @@ export const isDigits = (v: string): boolean => /^\d+$/u.test(v);
  * Str.hasNonWhitespace(" \t\n"); // false
  * Str.hasNonWhitespace(" a "); // true
  * ```
- * @category predicates
+ * @category inspection
  */
 export const hasNonWhitespace = (v: string): boolean => /\S/.test(v);
 
@@ -120,7 +120,7 @@ export const hasNonWhitespace = (v: string): boolean => /\S/.test(v);
  * Str.isWellFormed("ok 😀"); // true
  * Str.isWellFormed("\uD800"); // false (lone high surrogate)
  * ```
- * @category predicates
+ * @category inspection
  */
 export const isWellFormed = (v: string): boolean => v.isWellFormed();
 
@@ -203,7 +203,7 @@ export const localeCompare = (
  * Str.digitAt("09", 1); // 9
  * Str.digitAt("a9", 0); // undefined
  * ```
- * @category access
+ * @category inspection
  */
 export const digitAt = (v: string, index: number): number | undefined => {
   if (!Number.isInteger(index)) return undefined;
@@ -222,7 +222,7 @@ export const digitAt = (v: string, index: number): number | undefined => {
  * Str.at("abc", -1); // "c"
  * Str.at("abc", 5); // undefined
  * ```
- * @category access
+ * @category inspection
  */
 export const at = (v: string, index: number) => v.at(index);
 
@@ -237,7 +237,7 @@ export const at = (v: string, index: number) => v.at(index);
  * Str.charAt("abc", 1); // "b"
  * Str.charAt("abc", 9); // undefined
  * ```
- * @category access
+ * @category inspection
  */
 export const charAt = (v: string, index: number): string | undefined => v.charAt(index) || undefined;
 
@@ -251,7 +251,7 @@ export const charAt = (v: string, index: number): string | undefined => v.charAt
  * ```ts
  * Str.charCodeAt("A", 0); // 65
  * ```
- * @category access
+ * @category inspection
  */
 export const charCodeAt = (v: string, index: number): number | undefined => {
   const code = v.charCodeAt(index);
@@ -269,7 +269,7 @@ export const charCodeAt = (v: string, index: number): number | undefined => {
  * ```ts
  * Str.codePointAt("😀", 0); // 128512
  * ```
- * @category access
+ * @category inspection
  */
 export const codePointAt = (v: string, index: number) => v.codePointAt(index);
 
@@ -367,6 +367,14 @@ export const lastIndexOf = (v: string, part: string, position?: number) => found
  */
 export const search = (v: string, pattern: RegExp) => found(v.search(pattern));
 
+/** The same pattern with the `g` flag, so native `matchAll` and `replaceAll` never throw. */
+const withGlobal = (pattern: RegExp) => {
+  if (pattern.global) return pattern;
+  const copy = new RegExp(pattern.source, pattern.flags + "g");
+  copy.lastIndex = pattern.lastIndex;
+  return copy;
+};
+
 /**
  * Run a regular expression once, or return the first match if the pattern is global.
  *
@@ -382,19 +390,19 @@ export const search = (v: string, pattern: RegExp) => found(v.search(pattern));
 export const match = (v: string, pattern: RegExp) => v.match(pattern) ?? undefined;
 
 /**
- * Iterate every match. Requires a global regular expression (`/…/g`); a non-global pattern throws a `TypeError`.
+ * Iterate every match. A non-global pattern is treated as global, so `/\d/` and `/\d/g` give the
+ * same matches. The pattern's own `lastIndex` is not changed.
  *
  * @param v - The string to match.
- * @param pattern - A global regular expression.
+ * @param pattern - The regular expression to apply repeatedly.
  * @returns An iterator of match results.
- * @throws {TypeError} When `pattern` is not global.
  * @example
  * ```ts
  * [...Str.matchAll("a1b2", /\d/g)].map(m => m[0]); // ["1", "2"]
  * ```
  * @category search
  */
-export const matchAll = (v: string, pattern: RegExp) => v.matchAll(pattern);
+export const matchAll = (v: string, pattern: RegExp) => v.matchAll(withGlobal(pattern));
 
 // -- transformations ---------------------------------------------------------
 
@@ -415,7 +423,7 @@ export type Concat<A extends string, B extends string> = `${A}${B}`;
  * ```ts
  * const path = Str.concat("/api/", "users"); // type "/api/users"
  * ```
- * @category transformations
+ * @category transformation
  */
 export const concat = <A extends string, B extends string>(v: A, other: B): Concat<A, B> =>
   `${v}${other}` as Concat<A, B>;
@@ -430,7 +438,7 @@ export const concat = <A extends string, B extends string>(v: A, other: B): Conc
  * ```ts
  * Str.trim("  hi\n"); // "hi"
  * ```
- * @category transformations
+ * @category transformation
  */
 export const trim = (v: string) => v.trim();
 
@@ -443,7 +451,7 @@ export const trim = (v: string) => v.trim();
  * ```ts
  * Str.trimStart("  hi "); // "hi "
  * ```
- * @category transformations
+ * @category transformation
  */
 export const trimStart = (v: string) => v.trimStart();
 
@@ -456,7 +464,7 @@ export const trimStart = (v: string) => v.trimStart();
  * ```ts
  * Str.trimEnd("  hi  "); // "  hi"
  * ```
- * @category transformations
+ * @category transformation
  */
 export const trimEnd = (v: string) => v.trimEnd();
 
@@ -469,7 +477,7 @@ export const trimEnd = (v: string) => v.trimEnd();
  * ```ts
  * Str.toWellFormed("a\uD800b"); // "a�b"
  * ```
- * @category transformations
+ * @category transformation
  */
 export const toWellFormed = (v: string) => v.toWellFormed();
 
@@ -483,7 +491,7 @@ export const toWellFormed = (v: string) => v.toWellFormed();
  * ```ts
  * Str.normalize("é", "NFC") === "é"; // true
  * ```
- * @category transformations
+ * @category transformation
  */
 export const normalize = (v: string, form?: "NFC" | "NFD" | "NFKC" | "NFKD") =>
   v.normalize(form);
@@ -499,7 +507,7 @@ export const normalize = (v: string, form?: "NFC" | "NFD" | "NFKC" | "NFKD") =>
  * ```ts
  * Str.slice("abcdef", -3, -1); // "de"
  * ```
- * @category transformations
+ * @category transformation
  */
 export const slice = (v: string, start: number, end?: number) => v.slice(start, end);
 
@@ -515,7 +523,7 @@ export const slice = (v: string, start: number, end?: number) => v.slice(start, 
  * ```ts
  * Str.substring("abcdef", 4, 1); // "bcd"
  * ```
- * @category transformations
+ * @category transformation
  */
 export const substring = (v: string, start: number, end?: number) => v.substring(start, end);
 
@@ -530,7 +538,7 @@ export const substring = (v: string, start: number, end?: number) => v.substring
  * Str.takeLeft("hello", 2); // "he"
  * Str.takeLeft("hello", 0); // ""
  * ```
- * @category transformations
+ * @category transformation
  */
 export const takeLeft = (v: string, n: number) => v.slice(0, Math.max(0, n));
 
@@ -544,11 +552,16 @@ export const takeLeft = (v: string, n: number) => v.slice(0, Math.max(0, n));
  * ```ts
  * Str.takeRight("hello", 3); // "llo"
  * ```
- * @category transformations
+ * @category transformation
  */
 export const takeRight = (v: string, n: number) =>
   n >= 1 ? v.slice(-Math.floor(n)) : "";
 
+/**
+ * The requested string length or count is invalid.
+ *
+ * @category errors
+ */
 export class InvalidLength extends /* @__PURE__ */ TaggedError("Str.InvalidLength")<{
   length: number;
   message: string;
@@ -567,12 +580,13 @@ function withLength(length: number, build: () => string): Result<string, Invalid
  * @param v - The string to pad.
  * @param size - The target length in code units.
  * @param fill - The padding to repeat. Defaults to a space.
- * @returns The padded string, or `v` unchanged if it is already long enough.
+ * @returns The padded string, or `v` if it already fits. `InvalidLength` indicates a negative
+ * or unsafe size, a fractional size or an output beyond runtime string limits.
  * @example
  * ```ts
  * Str.padStart("7", 3, "0"); // Ok("007")
  * ```
- * @category transformations
+ * @category transformation
  */
 export const padStart = (v: string, size: number, fill?: string) => withLength(size, () => v.padStart(size, fill));
 
@@ -582,12 +596,13 @@ export const padStart = (v: string, size: number, fill?: string) => withLength(s
  * @param v - The string to pad.
  * @param size - The target length in code units.
  * @param fill - The padding to repeat. Defaults to a space.
- * @returns The padded string, or `v` unchanged if it is already long enough.
+ * @returns The padded string, or `v` if it already fits. `InvalidLength` indicates a negative
+ * or unsafe size, a fractional size or an output beyond runtime string limits.
  * @example
  * ```ts
  * Str.padEnd("ab", 5, "."); // Ok("ab...")
  * ```
- * @category transformations
+ * @category transformation
  */
 export const padEnd = (v: string, size: number, fill?: string) => withLength(size, () => v.padEnd(size, fill));
 
@@ -597,12 +612,12 @@ export const padEnd = (v: string, size: number, fill?: string) => withLength(siz
  * @param v - The string to repeat.
  * @param n - A non-negative integer count.
  * @returns The concatenated repetitions.
- * Invalid lengths return InvalidLength.
+ * Invalid lengths or outputs beyond runtime string limits return `InvalidLength`.
  * @example
  * ```ts
  * Str.repeat("ab", 3); // Ok("ababab")
  * ```
- * @category transformations
+ * @category transformation
  */
 export const repeat = (v: string, n: number) => withLength(n, () => v.repeat(n));
 
@@ -617,27 +632,26 @@ export const repeat = (v: string, n: number) => withLength(n, () => v.repeat(n))
  * ```ts
  * Str.replace("a-b-c", "-", "+"); // "a+b-c"
  * ```
- * @category transformations
+ * @category transformation
  */
 export const replace = (v: string, pattern: string | RegExp, replacement: string) =>
   v.replace(pattern, replacement);
 
 /**
- * Replace every match of a string or pattern. A regular expression must have the `g` flag.
+ * Replace every match of a string or pattern. A non-global regular expression is treated as global.
  *
  * @param v - The string to edit.
- * @param pattern - A literal string or a global regular expression.
+ * @param pattern - A literal string or a regular expression.
  * @param replacement - The replacement text.
  * @returns A new string.
- * @throws {TypeError} When `pattern` is a non-global regular expression.
  * @example
  * ```ts
  * Str.replaceAll("a-b-c", "-", "+"); // "a+b+c"
  * ```
- * @category transformations
+ * @category transformation
  */
 export const replaceAll = (v: string, pattern: string | RegExp, replacement: string) =>
-  v.replaceAll(pattern, replacement);
+  v.replaceAll(typeof pattern === "string" ? pattern : withGlobal(pattern), replacement);
 
 /**
  * Split on a separator. Always returns at least one part: an empty input yields `[""]`. When a
@@ -651,7 +665,7 @@ export const replaceAll = (v: string, pattern: string | RegExp, replacement: str
  * Str.split("a,b,,c", ","); // ["a", "b", "", "c"]
  * Str.split("", ","); // [""]
  * ```
- * @category transformations
+ * @category splitting
  */
 export const split = (v: string, separator: string | RegExp): [string, ...string[]] => {
   const parts = v.split(separator);
@@ -670,13 +684,13 @@ export const split = (v: string, separator: string | RegExp): [string, ...string
  * @param max - The maximum length in code units. Must be a non-negative safe integer.
  * @param suffix - Appended when truncation happens. Defaults to `"…"`.
  * @returns `v` unchanged when it already fits, otherwise a truncated string ending in `suffix`.
- * Invalid lengths return InvalidLength.
+ * Invalid lengths or outputs beyond runtime string limits return `InvalidLength`.
  * @example
  * ```ts
  * Str.truncate("Hello, world", 8); // Ok("Hello, …")
  * Str.truncate("Hi", 8); // Ok("Hi")
  * ```
- * @category transformations
+ * @category transformation
  */
 export const truncate = (v: string, max: number, suffix = "…") => withLength(max, () => {
   if (v.length <= max) return v;
@@ -687,6 +701,8 @@ export const truncate = (v: string, max: number, suffix = "…") => withLength(m
 
 /**
  * Split into chunks of at most `size` UTF-16 code units. May split surrogate pairs.
+ *
+ * @returns An empty array for empty input, or `InvalidLength` unless `size` is a positive safe integer.
  * @example
  * ```ts
  * Str.chunks("abcde", 2); // Ok(["ab", "cd", "e"])

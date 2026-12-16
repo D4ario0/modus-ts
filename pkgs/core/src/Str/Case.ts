@@ -112,7 +112,7 @@ type Patterns = RegExp | readonly RegExp[];
 /**
  * Options for {@link noCase} and the helpers built on it.
  *
- * @category options
+ * @category configuration
  */
 export interface NoCaseOptions {
   /** Text placed between words. Defaults to a single space. */

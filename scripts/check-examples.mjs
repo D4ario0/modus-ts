@@ -51,7 +51,14 @@ function exportsOf(dir) {
   return { name: pkg.name, names };
 }
 
-for (const target of process.argv.slice(2)) {
+const targets = process.argv.slice(2);
+if (!targets.length) {
+  for (const name of readdirSync("pkgs")) {
+    const dir = join("pkgs", name);
+    if (existsSync(join(dir, "package.json")) && existsSync(join(dir, "src/index.ts"))) targets.push(dir);
+  }
+}
+for (const target of targets) {
   const dir = resolve(target);
   const { name, names } = exportsOf(dir);
   const out = join(dir, ".examples");

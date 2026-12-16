@@ -5,12 +5,13 @@
  *
  * @example
  * ```ts
- * import { Ocsp } from "@modus.ts/pki";
+ * import { Ocsp, X509 } from "@modus.ts/pki";
  *
- * const body = Ocsp.request(cert, issuer).getOrThrow();
- * const reply = await fetch(url, { method: "POST", body, headers: { "content-type": "application/ocsp-request" } });
- * const response = Ocsp.parse(new Uint8Array(await reply.arrayBuffer())).getOrThrow();
- * (await Ocsp.verify(response, cert, issuer)).getOrThrow().status; // "good"
+ * async function status(bytes: Uint8Array, cert: X509.Certificate, issuer: X509.Certificate) {
+ *   const reply = Ocsp.parse(bytes);
+ *   if (!reply.ok) return reply;
+ *   return (await Ocsp.verify(reply.value, cert, issuer)).map(entry => entry.status);
+ * }
  * ```
  * @module
  */
@@ -44,9 +45,12 @@ export interface RequestOptions {
  *   `cert`, and `Nonce` for a nonce outside 16 to 32 bytes.
  * @example
  * ```ts
- * const nonce = crypto.getRandomValues(new Uint8Array(16));
- * const body = Ocsp.request(cert, issuer, { nonce }).getOrThrow();
+ * function query(cert: X509.Certificate, issuer: X509.Certificate) {
+ *   const nonce = crypto.getRandomValues(new Uint8Array(16));
+ *   return Ocsp.request(cert, issuer, { nonce }).map(body => ({ body, nonce }));
+ * }
  * ```
+ * @category construction
  */
 export function request(cert: X509.Certificate, issuer: X509.Certificate, options: RequestOptions = {}): Result<Uint8Array<ArrayBuffer>, RevocationError> {
   return Result.gen(function* () {
@@ -144,9 +148,11 @@ function single(root: Der.Element) {
  *   response types and `Malformed` for invalid input.
  * @example
  * ```ts
- * const response = Ocsp.parse(bytes).getOrThrow();
- * response.producedAt; // Unix seconds
+ * function producedAt(bytes: Uint8Array) {
+ *   return Ocsp.parse(bytes).map(response => response.producedAt); // Unix seconds
+ * }
  * ```
+ * @category parsing
  */
 export function parse(input: Uint8Array): Result<Response, RevocationError> {
   return Result.gen(function* () {
@@ -202,9 +208,12 @@ export interface VerifyOptions extends Freshness {
  *   RevocationError: `WrongIssuer`, `Nonce`, `NoMatch`, `Stale`, `Unauthorized` or `Signature`.
  * @example
  * ```ts
- * const single = (await Ocsp.verify(response, cert, issuer, { nonce })).getOrThrow();
- * if (single.status === "revoked") console.log("revoked at", single.revokedAt);
+ * async function check(reply: Ocsp.Response, cert: X509.Certificate, issuer: X509.Certificate) {
+ *   const result = await Ocsp.verify(reply, cert, issuer);
+ *   return result.ok ? result.value.status : "unverified";
+ * }
  * ```
+ * @category verification
  */
 export async function verify(response: Response, cert: X509.Certificate, issuer: X509.Certificate,
   options: VerifyOptions = {}): Promise<Result<SingleResponse, RevocationError>> {

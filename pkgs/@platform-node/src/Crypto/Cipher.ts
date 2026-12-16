@@ -4,7 +4,10 @@
  *
  * @example
  * ```ts
- * const sealed = Cipher.aead("AES-GCM", key).seal("secret"); // Ok({ iv, ciphertext })
+ * import { Cipher } from "@modus.ts/node/Crypto";
+ * import { randomBytes } from "node:crypto";
+ *
+ * const sealed = Cipher.aead("AES-GCM", randomBytes(32)).seal("secret");
  * ```
  * @module
  */
@@ -15,7 +18,10 @@ import { bytes, cbc, fail, node, plain, type Cbc, type Input } from "./internal.
 
 export type { Cbc };
 
-/** AES-CBC with a 16, 24 or 32 byte key and a 16 byte IV. Unauthenticated: add a MAC. */
+/**
+ * AES-CBC with a 16, 24 or 32 byte key and a 16 byte IV. Unauthenticated: add a MAC.
+ * @category encryption
+ */
 export const aesCbc: Cbc = /* @__PURE__ */ cbc("aesCbc", n => ({ 16: "aes-128-cbc", 24: "aes-192-cbc", 32: "aes-256-cbc" })[n], 16);
 
 
@@ -24,7 +30,11 @@ export interface Sealed { readonly iv: Uint8Array; readonly ciphertext: Uint8Arr
 
 export type AeadAlgorithm = "AES-GCM" | "ChaCha20-Poly1305";
 
-/** Authenticated encryption with a 32 byte key (any AES size for AES-GCM). */
+/**
+ * Create an authenticated cipher. AES-GCM accepts 16, 24 or 32 bytes; ChaCha20-Poly1305 requires 32.
+ * @returns A cipher whose `seal` and `open` operations report invalid key lengths as `InvalidKey`.
+ * @category encryption
+ */
 export function aead(algorithm: AeadAlgorithm, key: Uint8Array) {
   const name = algorithm === "AES-GCM" ? ({ 16: "aes-128-gcm", 24: "aes-192-gcm", 32: "aes-256-gcm" })[key.length]
     : key.length === 32 ? "chacha20-poly1305" : undefined;

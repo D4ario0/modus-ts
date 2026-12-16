@@ -1,16 +1,14 @@
 /**
- * HTTP utilities built on the web platform (`Request`, `Response`, `Headers`, `URL`, `fetch`).
+ * Send HTTP requests and handle URLs, headers, forms and bodies with web platform types.
  *
- * Operations that can fail for expected reasons return a `Result` with a tagged error. Import
- * the namespaces from the package root, or from this module:
- *
- * - {@link HttpClient}: `fetch` (body read chosen by `as`, default JSON) and named endpoints via `create`, with typed failures.
- * - {@link MediaType}: MIME constants and Content-Type parsing.
- * - {@link HttpBody}: one-shot readers for request and response bodies.
- * - {@link FormData}: immutable form fields, uploads and schema validation.
- * - {@link Url}: parsing, immutable URL edits and query operations via `Url.UrlParams`.
- * - {@link Cookies}: cookie headers and request-scoped adapters via `Cookies.CookieJar.make`.
- * - {@link HttpStatus}: status-code classes.
+ * - {@link HttpClient} fetches individual URLs or creates named endpoints with shared defaults.
+ * - {@link MediaType} parses `Content-Type` headers and recognizes JSON and XML.
+ * - {@link HttpBody} reads or streams a request or response body once.
+ * - {@link FormData} edits and validates repeated form fields and uploads without mutation.
+ * - {@link Url} resolves references, joins paths and edits query parameters.
+ * - {@link Cookies} reads request cookies and serializes request and response headers.
+ * - {@link HttpStatus} provides status constants and maps responses to tagged errors.
+ * - {@link isHttpError} identifies HTTP-specific failures.
  *
  * @example
  * ```ts
@@ -18,8 +16,9 @@
  *
  * const url = Url.withQuery(new URL("https://api.example.com/search"), { q: "tea" });
  * const res = await HttpClient.fetch(url, { timeoutMs: 5000 });
+ * if (res.ok) console.log(res.value);
+ * else console.error(res.error._tag);
  * ```
- *
  * @module
  */
 export * as Url from "./Url.ts";

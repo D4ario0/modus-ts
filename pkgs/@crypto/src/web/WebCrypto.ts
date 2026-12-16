@@ -19,7 +19,12 @@ export interface KeyOptions {
   provider?: Crypto;
 }
 
-/** Resolve a provider, returning a typed error when Web Crypto is unavailable. */
+/**
+ * Resolve the Web Crypto provider for this call.
+ *
+ * @returns The supplied provider or `globalThis.crypto`, or a `CryptoError` with reason `ProviderUnavailable` if it lacks `subtle`.
+ * @category configuration
+ */
 export function get(provider?: Crypto): Result<Crypto, CryptoError> {
   const web = provider ?? globalThis.crypto;
   return web?.subtle

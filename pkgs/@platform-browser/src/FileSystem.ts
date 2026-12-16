@@ -1,24 +1,26 @@
 /**
- * Read a `File` or `Blob`, or read and write through a file handle your application
- * already holds (for example from `showOpenFilePicker`). There are no paths, and
- * nothing here opens a picker or requests permission.
+ * Read bytes or strict UTF-8 from a `File`, `Blob` or handle. Write through an existing writable handle.
+ * This module does not open a picker or request permission.
  *
- * Operations return a `Result`. Failures are `FileSystemError` values whose `code`
- * is the DOMException name, such as `"NotAllowedError"`.
+ * Check `FileSystemError.code` for the browser error name, such as `NotAllowedError`.
+ * Invalid UTF-8 returns `Utf8.DecodeError`.
  *
  * @example
  * ```ts
  * import { FileSystem } from "@modus.ts/browser";
  *
- * const text = await FileSystem.readTextFile(input.files![0]);
- * if (text.ok) console.log(text.value);
+ * const text = await FileSystem.readTextFile(new Blob(["invoice"]));
+ * if (text.ok) console.log(text.value); // "invoice"
  * ```
  * @module
  */
 import { Result, TaggedError } from "modus.ts/Result";
 import * as Utf8 from "modus.ts/Utf8";
 
-/** Host I/O failure. `code` is the DOMException name. */
+/**
+ * Host I/O failure. `code` is the DOMException name.
+ * @category errors
+ */
 export class FileSystemError extends /* @__PURE__ */ TaggedError("FileSystem.Error")<{
   operation: string;
   code?: string;
@@ -48,7 +50,7 @@ export interface WriteHandle {
 
 /**
  * Read bytes from a Blob, File or file handle.
- * @returns An independent byte array or FileSystemError.
+ * @returns An independent byte array or `FileSystemError`.
  * @example
  * ```ts
  * const bytes = await FileSystem.readFile(new Blob(["hello"]));
@@ -73,8 +75,8 @@ export const readTextFile = (source: Blob | ReadHandle) =>
 
 /**
  * Replace a file through a writable handle and commit on close.
- * @returns A typed error on open, write or commit failure. After a failed write the
- *   handle is aborted, so the file keeps its previous content.
+ * @returns `FileSystemError` if opening, writing or closing fails. The writer attempts to abort
+ *   after a failed write or close.
  * @example
  * ```ts
  * function save(handle: FileSystem.WriteHandle) {

@@ -12,5 +12,6 @@
  */
 export * as Crypto from "./Crypto.ts";
 export * as Pki from "./Pki.ts";
+export * as Dns from "./Dns.ts";
 export * as FileSystem from "./FileSystem.ts";
 export * as Path from "./Path.ts";

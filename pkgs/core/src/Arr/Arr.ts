@@ -1,23 +1,17 @@
 /**
- * Immutable operations on dense arrays: narrowing, partitioning, grouping, counting, sorting,
- * chunking and zipping. Inputs are never mutated; every operation returns a new array or value.
+ * Filter, partition, group, sort and batch dense arrays without mutating them.
+ * Use standalone functions for plain arrays or start a chain with `make` or `from`.
  *
- * Callbacks receive each item with its index, in input order (sorting callbacks receive pairs).
- * A callback that throws is a defect and surfaces as a `Panic`, never as a `Result`.
+ * For callbacks returning a `Result`, `filterMap` drops errors, `partitionMap`
+ * collects them and `traverse` stops at the first one. A thrown callback error
+ * becomes a `Panic`, not a failed `Result`.
  *
  * @example
  * ```ts
  * import { Arr } from "modus.ts";
  *
- * const users = [
- *   { name: "Ada", team: "core", age: 36 },
- *   { name: "Lin", team: "web", age: 29 },
- *   { name: "Sam", team: "core", age: 41 },
- * ];
- *
- * Arr.countBy(users, u => u.team); // { core: 2, web: 1 }
- * Arr.sortBy(users, u => u.team, [u => u.age, "desc"]).map(u => u.name); // ["Sam", "Ada", "Lin"]
- * Arr.chunk([1, 2, 3, 4, 5], 2); // Ok([[1, 2], [3, 4], [5]])
+ * const teams = ["core", "web", "core"];
+ * Arr.countBy(teams, team => team); // { core: 2, web: 1 }
  * ```
  *
  * @module
@@ -36,7 +30,6 @@ type Prefix<T, N extends number, P extends T[] = []> =
 /**
  * Narrow a dense array to one with a first item.
  *
- * @param v - The array to test.
  * @returns `true` when `v` has at least one item; narrows the type to a non-empty tuple.
  * @example
  * ```ts
@@ -50,7 +43,6 @@ export const isNonEmpty = <T>(v: readonly T[]): v is readonly [T, ...T[]] => v.l
 /**
  * Check a minimum length. Literal minima narrow up to 64 positions to bound compiler work.
  *
- * @param v - The array to test.
  * @param minimum - A safe, non-negative integer.
  * @returns `true` when `v.length >= minimum`.
  * Invalid minima return false.
@@ -71,7 +63,6 @@ export function hasAtLeast(v: readonly unknown[], minimum: number): boolean {
 /**
  * Return the sole item, or `undefined` for zero or multiple items.
  *
- * @param v - The array to inspect.
  * @returns The only item, or `undefined` when the length is not exactly one.
  * @example
  * ```ts
@@ -79,7 +70,7 @@ export function hasAtLeast(v: readonly unknown[], minimum: number): boolean {
  * Arr.only([]); // undefined
  * Arr.only(["a", "b"]); // undefined
  * ```
- * @category access
+ * @category inspection
  */
 export const only = <T>(v: readonly T[]): T | undefined => v.length === 1 ? v[0] : undefined;
 
@@ -94,7 +85,7 @@ export const only = <T>(v: readonly T[]): T | undefined => v.length === 1 ? v[0]
  * Arr.range(3, i => i * i); // [0, 1, 4]
  * Arr.range(0, i => i); // []
  * ```
- * @category building
+ * @category construction
  */
 export const range = <T>(length: number, f: (index: number) => T): T[] =>
   Array.from({ length }, (_, i) => guard("Arr.range", () => f(i)));
@@ -133,8 +124,9 @@ export function partitionMap<T, U, E>(v: readonly T[], f: Selector<T, Result<U, 
 }
 
 /**
- * Transform items in order, stopping at the first error. An empty array succeeds with `[]`.
+ * Transform items in order, stopping at the first error.
  * Use {@link partitionMap} to process every item and retain all errors.
+ * @returns The collected values (`[]` for empty input) or the first callback error.
  * @example
  * ```ts
  * Arr.traverse(["12", "0"], Num.parseInteger).getOrThrow(); // [12, 0]
@@ -155,7 +147,6 @@ export function traverse<T, U, E>(v: readonly T[], f: Selector<T, Result<U, E>>)
  * Split an array in one pass into items that match and items that do not, preserving order.
  * A type guard narrows both outputs.
  *
- * @param v - The array to split.
  * @param test - Called with each item and its index. Must not throw.
  * @returns `[matches, rest]`.
  * @example
@@ -175,7 +166,6 @@ export function partition<T>(v: readonly T[], test: Selector<T, boolean>): [T[],
 /**
  * Keep the first item for each distinct key. Keys are compared with `Set` equality (SameValueZero).
  *
- * @param v - The array to filter.
  * @param key - Derives the comparison key from each item and its index.
  * @returns A new array of the first item per key, in input order.
  * @example
@@ -190,7 +180,6 @@ export const uniqueBy = <T>(v: readonly T[], key: Selector<T, unknown>): T[] =>
 /**
  * Index items by a property key. Later items replace earlier ones with the same key.
  *
- * @param v - The items to index.
  * @param key - Derives the index key from each item and its index.
  * @returns A plain object mapping each key to its last matching item.
  * @example
@@ -211,7 +200,6 @@ export function indexBy<T, K extends PropertyKey>(
 /**
  * Count occurrences of each key. Keys that never occur are absent from the result.
  *
- * @param v - The items to count.
  * @param key - Derives the bucket key from each item and its index.
  * @returns A plain object mapping each observed key to its count.
  * @example
@@ -242,7 +230,6 @@ type Groups<P extends PropertyKey, T extends Record<P, PropertyKey>> = {
  * Group items by a required property. Each present group is non-empty, and its type keeps only
  * the union variants whose property matches that key.
  *
- * @param v - The items to group.
  * @param prop - The property whose value is the group key.
  * @returns A plain object of non-empty groups. Keys with no items are absent.
  * @example
@@ -274,14 +261,12 @@ function compare<T>(a: T, b: T, rules: readonly Rule<T>[]) {
 }
 
 /**
- * Stable sort by successive keys, returning a new array. Each rule is either a selector
+ * Sort a copy by successive keys, preserving the order of ties. Each rule is either a selector
  * (ascending) or a `[selector, "asc" | "desc"]` pair. Later rules break ties left by earlier ones.
  *
  * Keys are compared with `<` and `>`, so mixing types in one key is not meaningful.
  *
- * @param v - The array to sort. It is not mutated.
  * @param rules - One or more sort rules, applied in order.
- * @returns A new sorted array.
  * @example
  * ```ts
  * const people = [{ team: "A", age: 32 }, { team: "A", age: 45 }];
@@ -297,7 +282,6 @@ export const sortBy = <T>(v: readonly T[], ...rules: NonEmpty<Rule<T>>): T[] =>
  * Find the first item in {@link sortBy} order without sorting the whole array. A single pass.
  * Ties keep the earlier item.
  *
- * @param v - The array to search. It is not mutated.
  * @param rules - One or more sort rules, as for {@link sortBy}.
  * @returns The minimum item by the rules, or `undefined` for an empty array.
  * @example
@@ -319,10 +303,8 @@ export const firstBy = <T>(v: readonly T[], ...rules: NonEmpty<Rule<T>>): T | un
 /**
  * Split an array into consecutive batches of `n` items. The final batch may be shorter.
  *
- * @param v - The array to split.
- * @param n - The batch size. Must be a positive integer.
- * @returns A new array of batches. An empty input yields no batches.
- * Returns InvalidChunkSize for non-positive or unsafe sizes.
+ * @returns Consecutive batches, or `InvalidChunkSize` if `n` is not a positive safe integer.
+ *   An empty input produces no batches for a valid size.
  * @example
  * ```ts
  * Arr.chunk([1, 2, 3, 4, 5], 2); // Ok([[1, 2], [3, 4], [5]])
@@ -336,7 +318,6 @@ export const chunk = <T>(v: readonly T[], n: number) =>
 /**
  * Combine corresponding items with a function, up to the length of the shorter array.
  *
- * @param v - The first array.
  * @param other - The second array.
  * @param f - Combines `a` and `b` at index `i`.
  * @returns The results, one per index in the shorter array.
@@ -354,7 +335,6 @@ export function zipWith<T, U, R>(v: readonly T[], other: readonly U[], f: (a: T,
 /**
  * Pair corresponding items up to the length of the shorter array. Extra items are dropped.
  *
- * @param v - The first array.
  * @param other - The second array.
  * @returns Tuples `[a, b]`, one per index in the shorter array.
  * @example
@@ -370,7 +350,6 @@ export const zip = <T, U>(v: readonly T[], other: readonly U[]): [T, U][] =>
  * Split before the first item that matches. The matching item starts the second array.
  * Without a match, the first array holds everything and the second is empty.
  *
- * @param v - The array to split.
  * @param test - Called with each item and its index.
  * @returns `[before, fromMatch]`.
  * @example
@@ -393,6 +372,7 @@ export function splitWhen<T>(v: readonly T[], test: Selector<T, boolean>): [T[],
  * ```ts
  * Arr.make("Ada", "Lin", "Ada").map(name => name.toUpperCase()).toSet();
  * ```
+ * @category types
  */
 export class ImmutableArray<T> implements Iterable<T> {
   readonly #items: readonly T[];
@@ -517,11 +497,20 @@ export class ImmutableArray<T> implements Iterable<T> {
   }
 }
 
-/** Snapshot an iterable for method chaining. */
+/**
+ * Snapshot an iterable for method chaining.
+ * @category construction
+ */
 export const from = /* @__PURE__ */ (() => ImmutableArray.from)();
-/** Start a chain with no items. */
+/**
+ * Start a chain with no items.
+ * @category construction
+ */
 export const empty = <T = never>() => from<T>([]);
-/** Start a chain with the supplied items. */
+/**
+ * Start a chain with the supplied items.
+ * @category construction
+ */
 export function make<T = never>(...items: T[]): ImmutableArray<T>;
 export function make<T extends unknown[]>(...items: T): ImmutableArray<T[number]>;
 export function make(...items: unknown[]) {

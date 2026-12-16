@@ -1,6 +1,6 @@
 /**
- * Synchronous JSON storage keyed by Standard Schemas. Creating a store is safe
- * during server rendering. Browser storage is accessed only inside operations.
+ * Read, validate and write JSON in browser storage with a synchronous schema per key.
+ * Creating a store is safe during server rendering. Only store operations access storage.
  *
  * @example
  * ```ts
@@ -11,8 +11,8 @@
  *   theme: z.enum(["light", "dark"]),
  *   zoom: z.number().positive(),
  * }, { prefix: "prefs:" });
- * prefs.set("theme", "dark");
- * prefs.get("zoom"); // Result<number | undefined, ...>
+ * const saved = prefs.set("theme", "dark");
+ * if (!saved.ok) console.error(saved.error);
  * ```
  * @module
  */
@@ -31,7 +31,10 @@ export interface Options {
   readonly storage?: Backend;
 }
 
-/** A browser storage operation failed, for example due to quota or access restrictions. */
+/**
+ * A browser storage operation failed, for example due to quota or access restrictions.
+ * @category errors
+ */
 export class StorageError extends /* @__PURE__ */ TaggedError("LocalStorage.StorageError")<{
   operation: "get" | "set" | "has" | "remove";
   key: string;
@@ -39,7 +42,10 @@ export class StorageError extends /* @__PURE__ */ TaggedError("LocalStorage.Stor
   message: string;
 }> {}
 
-/** Every failure a store operation can return. */
+/**
+ * Every failure a store operation can return.
+ * @category errors
+ */
 export type Error = StorageError | Json.JsonError | Schema.SchemaError | Schema.AsyncSchemaError | Schema.ValidatorError;
 
 type Schemas = Record<string, StandardSchemaV1>;
@@ -66,14 +72,16 @@ export interface Store<S extends Schemas> {
  * any extra fields. Reads return the schema output, so transforms need not
  * accept their own output as input.
  *
- * @param schemas - One synchronous Standard Schema per key. Only these keys can be used.
  * @param options - A key `prefix` and an alternative `storage` (defaults to `localStorage`).
+ * @returns A store whose `get` returns `Ok(undefined)` for missing keys. Check `Error` for JSON, schema or storage failures.
  * @example
  * ```ts
+ * import * as z from "zod";
  * const prefs = LocalStorage.make({ theme: z.enum(["light", "dark"]) }, { prefix: "app:" });
- * prefs.set("theme", "dark"); // stored under "app:theme"
- * prefs.get("theme");         // Ok("dark")
+ * const theme = prefs.get("theme"); // reads "app:theme"
+ * if (theme.ok) console.log(theme.value ?? "light");
  * ```
+ * @category construction
  */
 export function make<const S extends Schemas>(
   schemas: S, { prefix = "", storage }: Options = {},

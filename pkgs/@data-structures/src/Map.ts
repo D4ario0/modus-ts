@@ -1,14 +1,9 @@
 /**
- * Immutable updates for maps. Nothing here changes the map you pass in: every update returns a
- * new map, or the same map when nothing changed, so `next === previous` is a cheap "did anything
- * happen?" check.
+ * Look up, update, transform and combine maps without mutating the input.
  *
- * There are two ways to use the module, and they share one implementation:
- *
- * | You have | Use | Updates return |
- * |---|---|---|
- * | A native `Map` (from a library, a cache, JSON you built) | The functions: `Map.set(v, key, value)` | A `ReadonlyMap` |
- * | Data you want to chain over | {@link make} or {@link from}, then methods: `prices.set(key, value)` | An {@link ImmutableMap} |
+ * Use the functions on a native `Map`, or chain methods on an {@link ImmutableMap}
+ * built with {@link make} or {@link from}. Updates that leave the map unchanged
+ * return the original map.
  *
  * Keys use native `Map` equality (SameValueZero): objects match by identity and `NaN` matches
  * itself. Replacing a value keeps its key's position in iteration order. Callbacks that throw
@@ -62,7 +57,7 @@ type RecordKey<K> = K extends number ? `${K}` : K;
  * doubled.toRecord(); // { apple: 20, pear: 10, banana: 40 }
  * prices.size;        // 2
  * ```
- * @category model
+ * @category types
  */
 export class ImmutableMap<K, V> implements ReadonlyMap<K, V> {
   readonly #data: ReadonlyMap<K, V>;
@@ -207,7 +202,7 @@ export class ImmutableMap<K, V> implements ReadonlyMap<K, V> {
  * const counts = Map.empty<string, number>().set("a", 1);
  * counts.get("a"); // 1
  * ```
- * @category constructors
+ * @category construction
  */
 export const empty = <K = never, V = never>(): ImmutableMap<K, V> => ImmutableMap.from<K, V>([]);
 
@@ -220,7 +215,7 @@ export const empty = <K = never, V = never>(): ImmutableMap<K, V> => ImmutableMa
  * const sizes = Map.make(["s", 36], ["m", 40], ["s", 38]);
  * sizes.toArray(); // [["s", 38], ["m", 40]]
  * ```
- * @category constructors
+ * @category construction
  */
 export function make<K = never, V = never>(...items: Pair<K, V>[]): ImmutableMap<K, V>;
 export function make<T extends Pair<unknown, unknown>[]>(
@@ -241,7 +236,7 @@ export function make(...items: Pair<unknown, unknown>[]): ImmutableMap<unknown, 
  * live.set("b", 2);
  * snapshot.size; // 1
  * ```
- * @category constructors
+ * @category construction
  */
 export const fromIterable = <K, V>(items: Iterable<Pair<K, V>>): ImmutableMap<K, V> =>
   ImmutableMap.from(items);
@@ -255,12 +250,15 @@ export const fromIterable = <K, V>(items: Iterable<Pair<K, V>>): ImmutableMap<K,
  * const limits = Map.fromRecord({ free: 3, pro: 50 });
  * limits.get("pro"); // 50
  * ```
- * @category constructors
+ * @category construction
  */
 export const fromRecord = <T extends object>(v: T): ImmutableMap<RecordKey<keyof T>, T[keyof T]> =>
   fromIterable(Obj.entries(v));
 
-/** Alias for {@link fromIterable}. */
+/**
+ * Alias for {@link fromIterable}.
+ * @category construction
+ */
 export const from = fromIterable;
 
 /**
@@ -276,31 +274,31 @@ export const toRecord = <K extends PropertyKey, V>(v: ReadonlyMap<K, V>) => Obj.
 
 /**
  * Iterate keys in insertion order.
- * @category access
+ * @category inspection
  */
 export const keys = <K, V>(v: ReadonlyMap<K, V>) => v.keys();
 
 /**
  * Iterate values in key insertion order.
- * @category access
+ * @category inspection
  */
 export const values = <K, V>(v: ReadonlyMap<K, V>) => v.values();
 
 /**
  * Iterate `[key, value]` pairs in insertion order.
- * @category access
+ * @category inspection
  */
 export const entries = <K, V>(v: ReadonlyMap<K, V>) => v.entries();
 
 /**
  * Number of keys.
- * @category access
+ * @category inspection
  */
 export const size = <K, V>(v: ReadonlyMap<K, V>): number => v.size;
 
 /**
  * Whether the map has no entries.
- * @category access
+ * @category inspection
  */
 export const isEmpty = <K, V>(v: ReadonlyMap<K, V>): boolean => v.size === 0;
 
@@ -314,14 +312,14 @@ export const isEmpty = <K, V>(v: ReadonlyMap<K, V>): boolean => v.size === 0;
  * Map.has(settings, "theme"); // true
  * Map.get(settings, "theme"); // undefined
  * ```
- * @category access
+ * @category inspection
  */
 export const has = <K, V>(v: ReadonlyMap<K, V>, key: K): boolean => v.has(key);
 
 /**
  * Look up a value. A missing key returns `undefined`, not an error. Use {@link has} or
  * {@link getOrElse} when `undefined` is also a valid value.
- * @category access
+ * @category inspection
  */
 export const get = <K, V>(v: ReadonlyMap<K, V>, key: K): V | undefined => v.get(key);
 
@@ -334,7 +332,7 @@ export const get = <K, V>(v: ReadonlyMap<K, V>, key: K): V | undefined => v.get(
  * const cache = Map.make(["home", "<h1>Home</h1>"]);
  * Map.getOrElse(cache, "about", () => "<h1>Not found</h1>"); // "<h1>Not found</h1>"
  * ```
- * @category access
+ * @category inspection
  */
 export const getOrElse = <K, V, B>(v: ReadonlyMap<K, V>, key: K, fallback: () => B): V | B =>
   v.has(key) ? (v.get(key) as V) : guard("Map.getOrElse", fallback);
@@ -417,7 +415,7 @@ export function upsert<K, V>(
  * ```ts
  * Map.make(["apple", 10], ["pear", 5]).map(price => price * 2).toRecord(); // { apple: 20, pear: 10 }
  * ```
- * @category transforms
+ * @category transformation
  */
 export function map<K, V, B>(v: ReadonlyMap<K, V>, fn: (value: V, key: K) => B): ReadonlyMap<K, B> {
   return guard("Map.map", () => {
@@ -436,7 +434,7 @@ export function map<K, V, B>(v: ReadonlyMap<K, V>, fn: (value: V, key: K) => B):
  * const headers = Map.make(["Content-Type", "text/html"], ["content-type", "text/plain"]);
  * headers.mapKeys(name => name.toLowerCase()).toRecord(); // { "content-type": "text/plain" }
  * ```
- * @category transforms
+ * @category transformation
  */
 export function mapKeys<K, V, B>(v: ReadonlyMap<K, V>, fn: (key: K, value: V) => B): ReadonlyMap<B, V> {
   return guard("Map.mapKeys", () => {
@@ -455,7 +453,7 @@ export function mapKeys<K, V, B>(v: ReadonlyMap<K, V>, fn: (key: K, value: V) =>
  * const scores = Map.make<string, number | null>(["ana", 9], ["bo", null]);
  * scores.filter((score): score is number => score !== null).toRecord(); // { ana: 9 }
  * ```
- * @category transforms
+ * @category transformation
  */
 export function filter<K, V, B extends V>(
   v: ReadonlyMap<K, V>,
@@ -482,7 +480,7 @@ export function filter<K, V>(v: ReadonlyMap<K, V>, fn: (value: V, key: K) => boo
  * const form = Map.make(["age", "42"], ["height", "tall"]);
  * form.filterMap(Num.parseInteger).toRecord(); // { age: 42 }
  * ```
- * @category transforms
+ * @category transformation
  */
 export function filterMap<K, V, B, E>(
   v: ReadonlyMap<K, V>,
@@ -499,7 +497,7 @@ export function filterMap<K, V, B, E>(
  * const cart = Map.make(["tea", 3], ["cake", 2]);
  * cart.reduce(0, (total, quantity) => total + quantity); // 5
  * ```
- * @category transforms
+ * @category transformation
  */
 export function reduce<K, V, B>(v: ReadonlyMap<K, V>, initial: B, fn: (acc: B, value: V, key: K) => B): B {
   return guard("Map.reduce", () => {

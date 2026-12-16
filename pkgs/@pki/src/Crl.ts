@@ -4,11 +4,15 @@
  *
  * @example
  * ```ts
- * import { Crl } from "@modus.ts/pki";
+ * import { Crl, X509 } from "@modus.ts/pki";
  *
- * const list = Crl.parse(der).getOrThrow();
- * if ((await Crl.verify(list, issuer)).getOrThrow() && Crl.appliesTo(list, cert))
- *   Crl.lookup(list, cert.serialNumber); // Entry when revoked
+ * async function check(der: Uint8Array, issuer: X509.Certificate, cert: X509.Certificate) {
+ *   const list = Crl.parse(der);
+ *   if (!list.ok || !Crl.appliesTo(list.value, cert)) return "unknown";
+ *   const valid = await Crl.verify(list.value, issuer);
+ *   if (!valid.ok || !valid.value) return "unknown";
+ *   return Crl.lookup(list.value, cert.serialNumber) ? "revoked" : "not listed";
+ * }
  * ```
  * @module
  */
@@ -100,8 +104,11 @@ function scopeOf(bytes: Uint8Array, issuer: Uint8Array) {
  *
  * @example
  * ```ts
- * Crl.appliesTo(list, cert); // false for a CA-only list and an end-entity certificate
+ * function covers(list: Crl.List, cert: X509.Certificate) {
+ *   return Crl.appliesTo(list, cert); // false for a CA-only list and a leaf
+ * }
  * ```
+ * @category inspection
  */
 export function appliesTo(list: List, cert: Certificate): boolean {
   if (!sameName(list.issuerDer, cert.issuerDer)) return false;
@@ -128,9 +135,11 @@ export function appliesTo(list: List, cert: Certificate): boolean {
  *   indirect, delta and reason-partitioned lists, which must not be treated as empty.
  * @example
  * ```ts
- * const list = Crl.parse(pem).getOrThrow();
- * list.entries.size; // number of revoked certificates
+ * function count(pem: string) {
+ *   return Crl.parse(pem).map(list => list.entries.size);
+ * }
  * ```
+ * @category parsing
  */
 export function parse(input: string | Uint8Array): Result<List, RevocationError> {
   return Result.gen(function* () {
@@ -190,8 +199,12 @@ export function parse(input: string | Uint8Array): Result<List, RevocationError>
  *   `WrongIssuer`, `Unauthorized`, `Stale` or `Signature`.
  * @example
  * ```ts
- * const valid = (await Crl.verify(list, issuer, { now: Date.now() / 1000 })).getOrThrow();
+ * async function verified(list: Crl.List, issuer: X509.Certificate) {
+ *   const result = await Crl.verify(list, issuer, { now: Date.now() / 1000 });
+ *   return result.ok && result.value;
+ * }
  * ```
+ * @category verification
  */
 export async function verify(list: List, issuer: Certificate, options: VerifyOptions = {}): Promise<Result<boolean, RevocationError>> {
   if (!sameName(list.issuerDer, issuer.subjectDer)) return Result.error(failure("WrongIssuer", "CRL issuer mismatch"));
@@ -209,9 +222,11 @@ export async function verify(list: List, issuer: Certificate, options: VerifyOpt
  * @returns The entry, or `undefined` when the serial number is not listed.
  * @example
  * ```ts
- * const entry = Crl.lookup(list, cert.serialNumber);
- * if (entry) console.log("revoked at", entry.revokedAt, "reason", entry.reason);
+ * function revokedAt(list: Crl.List, cert: X509.Certificate) {
+ *   return Crl.lookup(list, cert.serialNumber)?.revokedAt; // undefined if unlisted
+ * }
  * ```
+ * @category inspection
  */
 export function lookup(list: List, serialNumber: string): Entry | undefined {
   return list.entries.get(serialNumber);

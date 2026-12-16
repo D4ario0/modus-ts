@@ -1,11 +1,19 @@
-import { Result } from "../Result/Result.ts";
+import { Result, TaggedError } from "../Result/Result.ts";
 import type { BatchOptions } from "./Sink.ts";
 import { guard, guardAsync } from "./_guard.ts";
 
-export function batch<Input, O, E>(format: (entry: Input) => O, options: BatchOptions<O, E>) {
+/**
+ * A batch window was not an integer from 0 to 2,147,483,647 milliseconds.
+ * @category errors
+ */
+export class InvalidWindow extends /* @__PURE__ */ TaggedError("Log.InvalidWindow")<{ window: number }> {}
+
+export function batch<Input, O, E>(
+  format: (entry: Input) => O, options: BatchOptions<O, E>,
+): Result<BatchedSink<Input, E>, InvalidWindow> {
   const window = options.window ?? 1000;
   if (!Number.isInteger(window) || window < 0 || window > 2147483647)
-    throw new RangeError("Expected a non-negative 32-bit timer duration");
+    return Result.error(new InvalidWindow({ window })) as Result<never, InvalidWindow>;
   let pending: O[] = [];
   let timer: ReturnType<typeof setTimeout> | undefined;
   let closed = false;
@@ -33,8 +41,17 @@ export function batch<Input, O, E>(format: (entry: Input) => O, options: BatchOp
       timer = setTimeout(() => { void flush().catch(() => {}); }, window);
     }
   });
-  return Object.assign(destination, {
+  return Result.ok(Object.assign(destination, {
     flush,
     close() { closed = true; return flush(); },
-  });
+  }));
+}
+
+/** The sink returned by `batch`. */
+export interface BatchedSink<Input, E> {
+  (entry: Input): void;
+  /** Deliver pending entries now. Resolves to the first delivery failure, if any. */
+  flush(): Promise<Result<void, E>>;
+  /** Stop accepting entries, drain pending ones and resolve to the first delivery failure, if any. */
+  close(): Promise<Result<void, E>>;
 }

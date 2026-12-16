@@ -18,7 +18,11 @@ class TaggedValue<Tag extends string> extends Value {
   }
 }
 
-/** Constructor for a discriminated data class. The tag and match method are reserved. */
+/**
+ * Constructor for a discriminated data class. The tag and match method are reserved.
+ *
+ * @category types
+ */
 export interface TaggedClassConstructor<Tag extends string> {
   /** Supply the fields for this variant. */
   new <P extends object & { [K in keyof P]: K extends keyof TaggedValue<Tag> ? never : unknown } = {}>(
@@ -31,6 +35,8 @@ export interface TaggedClassConstructor<Tag extends string> {
 /**
  * Create a data class with a literal discriminant and exhaustive matching.
  *
+ * @throws The returned constructor throws `TypeError` if a payload field conflicts with a reserved property.
+ *
  * @example
  * ```ts
  * import { Data } from "modus.ts";
@@ -40,6 +46,8 @@ export interface TaggedClassConstructor<Tag extends string> {
  *   return event.match({ Added: e => String(e.id), Cleared: () => "empty" });
  * }
  * ```
+ *
+ * @category construction
  */
 export function TaggedClass<Tag extends string>(tag: Tag): TaggedClassConstructor<Tag> {
   return class extends TaggedValue<Tag> {

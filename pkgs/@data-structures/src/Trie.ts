@@ -1,19 +1,9 @@
 /**
- * A string-keyed dictionary that also answers questions about prefixes: every key that starts
- * with `"car"` (autocomplete), or the longest stored key that starts the input `"/users/42"`
- * (routing, longest-prefix matching).
+ * Store values by string key in an immutable trie. Look up exact keys, list
+ * matches for an autocomplete prefix or find the longest matching route.
  *
- * A trie works like an immutable `Map<string, V>` for exact lookups, plus:
- *
- * | Question | Use |
- * |---|---|
- * | Which stored key is the longest prefix of this input? | {@link longestPrefixOf} |
- * | Which keys start with this prefix? | {@link keysWithPrefix}, {@link entriesWithPrefix}, {@link valuesWithPrefix} |
- * | Is this exact key stored? | {@link has}, {@link get} |
- *
- * Tries are immutable. {@link insert}, {@link remove} and the other updates return a new trie that
- * shares unchanged branches with the old one, so keeping old versions is cheap. A lookup or
- * update takes time proportional to the key's length, not to the number of keys.
+ * Updates share unchanged branches with the original trie. Use {@link get} for
+ * an exact key and {@link longestPrefixOf} to match the start of an input.
  *
  * Keys are compared exactly: case-sensitive, with no Unicode normalization. Iteration is in
  * ascending JavaScript string order (UTF-16 code units), so `"B"` comes before `"a"`. The empty
@@ -51,7 +41,7 @@ const construct = /* @__PURE__ */ Symbol("Trie.construct");
  * Methods mirror the module functions of the same name, so `trie.insert("k", v)` is
  * `Trie.insert(trie, "k", v)`. Iterating yields `[key, value]` pairs in ascending key order, and
  * `size` is the number of keys. Use `toMap()` for a native `Map`.
- * @category model
+ * @category types
  */
 export class Trie<V> implements Iterable<[string, V]> {
   readonly [root]: Node<V>;
@@ -79,10 +69,6 @@ export class Trie<V> implements Iterable<[string, V]> {
   /** The value for the exact key, or `undefined`. See {@link get}. */
   get(key: string) {
     return get(this, key);
-  }
-  /** The value for a key that must exist. Throws when it is missing. See {@link getUnsafe}. */
-  getUnsafe(key: string) {
-    return getUnsafe(this, key);
   }
   /** The longest stored key that `input` starts with, as `[key, value]`. See {@link longestPrefixOf}. */
   longestPrefixOf(input: string) {
@@ -187,7 +173,7 @@ const vacant: Node<never> = { children: new Map() };
  * const words = Trie.empty<number>().insert("tea", 1);
  * words.get("tea"); // 1
  * ```
- * @category constructors
+ * @category construction
  */
 export const empty = <V = never>(): Trie<V> => create<V>(vacant, 0);
 
@@ -200,7 +186,7 @@ export const empty = <V = never>(): Trie<V> => create<V>(vacant, 0);
  * const commands = Trie.from(Object.entries({ build: 1, bundle: 2, test: 3 }));
  * Array.from(commands.keysWithPrefix("bu")); // ["build", "bundle"]
  * ```
- * @category constructors
+ * @category construction
  */
 export const fromIterable = <V>(items: Iterable<Entry<V>>): Trie<V> => insertMany(empty<V>(), items);
 
@@ -212,7 +198,7 @@ export const fromIterable = <V>(items: Iterable<Entry<V>>): Trie<V> => insertMan
  * const t = Trie.make(["car", 1], ["cart", 2], ["cat", 3]);
  * t.size; // 3
  * ```
- * @category constructors
+ * @category construction
  */
 export function make<T extends Entry<unknown>[]>(...items: T): Trie<T[number][1]> {
   return fromIterable<T[number][1]>(items);
@@ -250,28 +236,15 @@ function find<V>(v: Trie<V>, key: string): Node<V> | undefined {
  * t.get("cart"); // 2
  * t.get("car");  // undefined: only a prefix of "cart"
  * ```
- * @category access
+ * @category inspection
  */
 export const get = <V>(v: Trie<V>, key: string): V | undefined => find(v, key)?.entry?.[1];
 
 /**
  * Whether exactly `key` is stored, including keys whose value is `undefined`.
- * @category access
+ * @category inspection
  */
 export const has = <V>(v: Trie<V>, key: string): boolean => find(v, key)?.entry !== undefined;
-
-/**
- * The value stored under `key`, for keys your code guarantees are present. A missing key is a bug
- * and throws an `Error`. Use {@link get} when the key may be missing.
- *
- * @throws Error when the key is not stored.
- * @category access
- */
-export function getUnsafe<V>(v: Trie<V>, key: string): V {
-  const entry = find(v, key)?.entry;
-  if (!entry) throw new Error("Expected trie to contain key");
-  return entry[1];
-}
 
 /**
  * Find the longest stored key that `input` starts with, and return it with its value as a new
@@ -398,7 +371,7 @@ function* walk<V>(start?: Node<V>): IterableIterator<[string, V]> {
 
 /**
  * Iterate `[key, value]` pairs in ascending key order. Iterating the trie itself does the same.
- * @category iteration
+ * @category traversal
  */
 export const entries = <V>(v: Trie<V>) => walk(v[root]);
 
@@ -452,19 +425,19 @@ export function* valuesWithPrefix<V>(v: Trie<V>, prefix: string): IterableIterat
 
 /**
  * Iterate every key in ascending order.
- * @category iteration
+ * @category traversal
  */
 export const keys = <V>(v: Trie<V>) => keysWithPrefix(v, "");
 
 /**
  * Iterate every value in ascending key order.
- * @category iteration
+ * @category traversal
  */
 export const values = <V>(v: Trie<V>) => valuesWithPrefix(v, "");
 
 /**
  * Call `fn(value, key)` for each entry, in ascending key order.
- * @category iteration
+ * @category traversal
  */
 export function forEach<V>(v: Trie<V>, fn: (value: V, key: string) => void): void {
   guard("Trie callback", () => {
@@ -479,7 +452,7 @@ export function forEach<V>(v: Trie<V>, fn: (value: V, key: string) => void): voi
  * ```ts
  * Trie.make(["a", 1], ["b", 2]).reduce(0, (sum, n) => sum + n); // 3
  * ```
- * @category transforms
+ * @category transformation
  */
 export function reduce<V, A>(v: Trie<V>, initial: A, fn: (acc: A, value: V, key: string) => A): A {
   let acc = initial;
@@ -494,7 +467,7 @@ export function reduce<V, A>(v: Trie<V>, initial: A, fn: (acc: A, value: V, key:
  * ```ts
  * Trie.make(["a", 1], ["b", 2]).map(n => n * 10).toEntries(); // [["a", 10], ["b", 20]]
  * ```
- * @category transforms
+ * @category transformation
  */
 export function map<V, A>(v: Trie<V>, fn: (value: V, key: string) => A): Trie<A> {
   return reduce(v, empty<A>(), (out, value, key) => insert(out, key, fn(value, key)));
@@ -509,7 +482,7 @@ export function map<V, A>(v: Trie<V>, fn: (value: V, key: string) => A): Trie<A>
  * const t = Trie.make(["draft/a", false], ["post/b", true]);
  * Array.from(t.filter(published => published).keys()); // ["post/b"]
  * ```
- * @category transforms
+ * @category transformation
  */
 export function filter<V, A extends V>(v: Trie<V>, fn: (value: V, key: string) => value is A): Trie<A>;
 export function filter<V>(v: Trie<V>, fn: (value: V, key: string) => boolean): Trie<V>;
@@ -528,7 +501,7 @@ export function filter<V>(v: Trie<V>, fn: (value: V, key: string) => boolean): T
  * const raw = Trie.make(["age", "42"], ["height", "tall"]);
  * raw.filterMap(Num.parseInteger).toEntries(); // [["age", 42]]
  * ```
- * @category transforms
+ * @category transformation
  */
 export function filterMap<V, A, E>(v: Trie<V>, fn: (value: V, key: string) => Result<A, E>): Trie<A> {
   return reduce(v, empty<A>(), (out, value, key) => {
@@ -544,10 +517,13 @@ export function filterMap<V, A, E>(v: Trie<V>, fn: (value: V, key: string) => Re
  * ```ts
  * Trie.make(["a", undefined], ["b", null]).compact().toEntries(); // [["b", null]]
  * ```
- * @category transforms
+ * @category transformation
  */
 export const compact = <V>(v: Trie<V>): Trie<Exclude<V, undefined>> =>
   filter(v, (value): value is Exclude<V, undefined> => value !== undefined);
 
-/** Alias for {@link fromIterable}. */
+/**
+ * Alias for {@link fromIterable}.
+ * @category construction
+ */
 export const from = fromIterable;

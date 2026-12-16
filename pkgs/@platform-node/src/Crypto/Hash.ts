@@ -23,6 +23,9 @@ export type Algorithm = keyof typeof names;
 /** Node's name for an algorithm, shared with the other modules. @internal */
 export const nameOf = (algorithm: Algorithm): string => names[algorithm];
 
-/** Hash a message. Text is UTF-8. */
+/**
+ * Hash a message. Text is UTF-8.
+ * @category hashing
+ */
 export const digest = (algorithm: Algorithm, data: Input) =>
   node("digest", () => plain(createHash(names[algorithm]).update(data).digest()), "InvalidArgument");

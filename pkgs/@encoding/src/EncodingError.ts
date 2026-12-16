@@ -1,6 +1,14 @@
 /**
- * Tagged errors for encoding, decoding and serialization.
- * The individual modules re-export these same constructors.
+ * Identify Base45, CSV, TOML, XML and YAML failures by their tags. Use
+ * {@link isEncodingError} to distinguish codec failures from schema errors.
+ *
+ * @example
+ * ```ts
+ * import { Base45, isEncodingError } from "@modus.ts/encoding";
+ *
+ * const result = Base45.decode("!");
+ * if (!result.ok && isEncodingError(result.error)) console.log(result.error._tag); // "Base45.DecodeError"
+ * ```
  *
  * @module
  */
@@ -53,7 +61,8 @@ export class TomlParseError extends /* @__PURE__ */ TaggedError("Toml.ParseError
 }> {}
 
 /**
- * The input is not well-formed XML (or has an undeclared namespace prefix).
+ * XML input was malformed, exceeded a configured limit or contained invalid UTF-8.
+ * Namespace-aware readers also report undeclared prefixes.
  *
  * @category errors
  */
@@ -73,7 +82,10 @@ export class XmlParseError extends /* @__PURE__ */ TaggedError("Xml.ParseError")
  */
 export class XmlWriteError extends /* @__PURE__ */ TaggedError("Xml.WriteError")<{ message: string }> {}
 
-/** The schema's structure could not be read, or is not something XML can be decoded into. */
+/**
+ * The schema's structure could not be read, or is not something XML can be decoded into.
+ * @category errors
+ */
 export class XmlShapeError extends /* @__PURE__ */ TaggedError("Xml.ShapeError")<{
   message: string;
   /** `"unavailable"`: the schema does not expose its structure (`Xml.decode` then reads it generically). */
@@ -112,9 +124,15 @@ const constructors = [
   YamlStringifyError,
 ] as const;
 
-/** Errors defined by this package. External schema and dependency errors retain their own types. */
+/**
+ * Errors defined by this package. External schema and dependency errors retain their own types.
+ * @category types
+ */
 export type EncodingError = InstanceType<(typeof constructors)[number]>;
 
-/** Narrow an unknown value to a package error without inspecting its message. */
+/**
+ * Narrow an unknown value to a package error without inspecting its message.
+ * @category inspection
+ */
 export const isEncodingError = (value: unknown): value is EncodingError =>
   constructors.some(ErrorClass => value instanceof ErrorClass);

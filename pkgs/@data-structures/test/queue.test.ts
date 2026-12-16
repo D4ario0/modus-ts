@@ -6,7 +6,7 @@ import { Result } from "modus.ts/Result";
 import * as direct from "@modus.ts/data-structures/Queue";
 
 test("bounded queues resume producers in order and drain on end", async () => {
-  const q = direct.bounded<number>(2);
+  const q = direct.bounded<number>(2).getOrThrow();
   const input = Queue.asEnqueue(q);
   const output = Queue.asDequeue(q);
   assert.ok(Queue.isQueue(q) && Queue.isEnqueue(input) && Queue.isDequeue(output));
@@ -31,21 +31,27 @@ test("bounded queues resume producers in order and drain on end", async () => {
 });
 
 test("overflow strategies and immediate reads", async () => {
-  const q = Queue.dropping<number>(2);
+  const q = Queue.dropping<number>(2).getOrThrow();
   assert.deepEqual(await Queue.offerAll(q, [1, 2, 3]), [3]);
   assert.equal(await Queue.offer(q, 4), false);
   assert.equal(Queue.poll(q), 1);
   assert.equal(Queue.takeUnsafe(q)?.getOrThrow(), 2);
   assert.equal(Queue.takeUnsafe(q), undefined);
-  const sliding = Queue.sliding<number>(2);
+  const sliding = Queue.sliding<number>(2).getOrThrow();
   assert.deepEqual(Queue.offerAllUnsafe(sliding, [1, 2, 3]), []);
   assert.deepEqual((await Queue.takeAll(sliding)).getOrThrow(), [2, 3]);
-  assert.throws(() => Queue.bounded(-1), RangeError);
-  assert.throws(() => Queue.takeBetween(q, 2, 1), RangeError);
+  assert.equal(unwrapError(Queue.bounded(-1))._tag, "Queue.InvalidCapacity");
+  assert.equal(unwrapError(Queue.dropping(1.5))._tag, "Queue.InvalidCapacity");
+  assert.equal(unwrapError(Queue.sliding(Number.NaN))._tag, "Queue.InvalidCapacity");
+  assert.equal(unwrapError(Queue.make({ capacity: -1, strategy: "sliding" }))._tag, "Queue.InvalidCapacity");
+  assert.ok(Queue.bounded(Infinity).ok);
+  assert.equal(unwrapError(await Queue.takeBetween(q, 2, 1))._tag, "Queue.InvalidBatch");
+  assert.equal(unwrapError(await Queue.takeN(q, 1.5))._tag, "Queue.InvalidBatch");
+  assert.equal(unwrapError(await Queue.takeBetween(q, -1, 1))._tag, "Queue.InvalidBatch");
 });
 
 test("rendezvous works in either order and preserves undefined", async () => {
-  const q = Queue.bounded<number | undefined>(0);
+  const q = Queue.bounded<number | undefined>(0).getOrThrow();
   const first = Queue.take(q);
   assert.ok(Queue.offerUnsafe(q, undefined));
   assert.equal((await first).getOrThrow(), undefined);
@@ -68,7 +74,7 @@ test("a failure releases short batches before delivering the original error", as
 });
 
 test("shutdown discards buffers, returns unsent items and releases readers", async () => {
-  const q = Queue.bounded<number>(1);
+  const q = Queue.bounded<number>(1).getOrThrow();
   const pending = Queue.offerAll(q, [1, 2, 3]);
   assert.ok(Queue.shutdown(q));
   assert.deepEqual(await pending, [2, 3]);

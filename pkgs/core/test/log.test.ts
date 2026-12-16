@@ -1,5 +1,5 @@
 import { Logger as rootLogger } from "modus.ts";
-import { assertOk, assertError } from "modus.ts/testing";
+import { assertOk, assertError, unwrapError } from "modus.ts/testing";
 import assert from "node:assert/strict";
 import { test } from "vite-plus/test";
 import { Logger, LogLevel, Formatter, LogRecord, Sink, Filter } from "modus.ts/Log";
@@ -110,7 +110,7 @@ test("batch flushes serialize async deliveries and close drains exactly once", a
   const gate = Promise.withResolvers<void>();
   const sink = Sink.batched(e => String(e.message), {
     async flush(values) { batches.push(values); await gate.promise; },
-  });
+  }).getOrThrow();
   sink(event);
   sink(event);
   const first = sink.flush();
@@ -131,15 +131,19 @@ test("timer deliveries and failures are observable through close", async () => {
   const delivered = Promise.withResolvers<void>();
   const sink = Sink.batched(Formatter.json, {
     window: 0, flush() { delivered.resolve(); return Result.error("disk"); },
-  });
+  }).getOrThrow();
   sink(event);
   await delivered.promise;
   const result = await sink.close();
   assertError(result, "disk");
-  const failure = Sink.batched(Formatter.json, { flush() { throw Error("bug"); } });
+  const failure = Sink.batched(Formatter.json, { flush() { throw Error("bug"); } }).getOrThrow();
   failure(event);
   await assert.rejects(failure.close(), isPanic);
-  assert.throws(() => Sink.batched(Formatter.json, { window: -1, flush() {} }), RangeError);
+  for (const window of [-1, 1.5, Number.NaN, 2 ** 31]) {
+    const invalid = Sink.batched(Formatter.json, { window, flush() {} });
+    assert.equal(unwrapError(invalid)._tag, "Log.InvalidWindow");
+  }
+  assertOk(Sink.batched(Formatter.json, { window: 2 ** 31 - 1, flush() {} }));
 });
 
 test("explicit trace destinations", () => {

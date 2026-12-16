@@ -1,18 +1,18 @@
 /**
- * Create password-protected PFX files, and verify one and extract its key and certificate bags.
+ * Create password-protected PFX files or verify and extract their keys and certificates.
  * Reading supports PBES2 with AES or 3DES and legacy SHA-1 PBE with 3DES or RC2.
  *
  * The MAC is checked before any bag is parsed or decrypted. Inputs are limited to 16 MiB and
  * key derivation to 2,000,000 iterations, so an untrusted file cannot stall the thread forever.
- * This runs in pure TypeScript. `@modus.ts/node/Pki` offers the same API with native ciphers.
+ * Synchronous operations run in TypeScript. `@modus.ts/node/Pki` offers the same API with native ciphers.
  *
  * @example
  * ```ts
  * import { Pkcs12 } from "@modus.ts/pki";
  *
- * const signer = Pkcs12.identity(pfx, "password", Date.now() / 1000).getOrThrow();
- * signer.privateKeyPkcs8; // import with your signing provider
- * signer.certificateDer;  // embed in the signature
+ * function certificateCount(pfx: Uint8Array, password: string) {
+ *   return Pkcs12.parse(pfx, password).map(store => store.certificates.length);
+ * }
  * ```
  * @module
  */
@@ -49,8 +49,13 @@ export { deriveKey, type DeriveOptions } from "./internal/kdf.ts";
  *   oversized input.
  * @example
  * ```ts
- * const { keys, certificates } = Pkcs12.parse(pfx, "password").getOrThrow();
+ * function inspect(pfx: Uint8Array, password: string) {
+ *   const store = Pkcs12.parse(pfx, password);
+ *   if (!store.ok) console.warn(store.error.reason._tag);
+ *   return store;
+ * }
  * ```
+ * @category parsing
  */
 export const parse = reader(portable);
 
@@ -71,10 +76,11 @@ export { selectIdentity, type Identity } from "./internal/identity.ts";
  *   and the errors of {@link parse} otherwise.
  * @example
  * ```ts
- * const signer = Pkcs12.identity(pfx, "password", Date.now() / 1000).getOrThrow();
- * signer.publicKey.type;  // "RSA", "RSA-PSS", "EC" or "Ed25519"
- * signer.privateKeyPkcs8; // zero when done
+ * function signer(pfx: Uint8Array, password: string) {
+ *   return Pkcs12.identity(pfx, password, Date.now() / 1000);
+ * }
  * ```
+ * @category inspection
  */
 export const identity = identityReader(parse);
 
@@ -110,9 +116,11 @@ export interface CreateOptions {
  *   without secure randomness.
  * @example
  * ```ts
- * const pfx = Pkcs12.create({ key, certificates: [leafDer, caDer], friendlyName: "Signing Key" },
- *   "password").getOrThrow();
+ * function archive(leaf: Uint8Array, ca: Uint8Array, password: string) {
+ *   return Pkcs12.create({ certificates: [leaf, ca] }, password);
+ * }
  * ```
+ * @category construction
  */
 export function create(options: CreateOptions, password: string): Result<Uint8Array<ArrayBuffer>, CryptoError> {
   return createWith(options, password, portable);
@@ -125,41 +133,49 @@ export interface AsyncOptions {
 }
 
 /**
- * {@link create} with PBKDF2 on Web Crypto for the key and certificate encryption. The MAC still
- * uses the RFC 7292 KDF in TypeScript, which Web Crypto does not offer, so at the default
- * 600,000 iterations about a third of the synchronous cost remains.
+ * Write a PFX using Web Crypto for PBKDF2. The MAC still uses the RFC 7292 KDF in TypeScript.
  *
- * @returns The DER PFX, or the errors of {@link create}.
+ * @returns The result of {@link create}, or a `CryptoError` with reason `ProviderUnavailable` without Web Crypto.
  * @example
  * ```ts
- * const pfx = (await Pkcs12.createAsync({ key, certificates: [leafDer] }, password)).getOrThrow();
+ * function archive(leaf: Uint8Array, password: string) {
+ *   return Pkcs12.createAsync({ certificates: [leaf] }, password);
+ * }
  * ```
+ * @category construction
  */
 export function createAsync(options: CreateOptions & AsyncOptions, password: string): Promise<Result<Uint8Array<ArrayBuffer>, CryptoError>> {
   return withWebPbkdf2("Pkcs12.create", options?.provider, provider => createWith(options, password, provider));
 }
 
 /**
- * {@link parse} with PBKDF2 on Web Crypto, for PBES2 files. The MAC and legacy SHA-1 schemes still
+ * Read a PFX using Web Crypto for PBES2 derivation. The MAC and legacy SHA-1 schemes still
  * run in TypeScript, and the iteration limits still apply.
  *
+ * @returns The result of {@link parse}, or a `CryptoError` with reason `ProviderUnavailable` without Web Crypto.
  * @example
  * ```ts
- * const { keys, certificates } = (await Pkcs12.parseAsync(pfx, "password")).getOrThrow();
+ * async function count(pfx: Uint8Array, password: string) {
+ *   return (await Pkcs12.parseAsync(pfx, password)).map(store => store.certificates.length);
+ * }
  * ```
+ * @category parsing
  */
 export function parseAsync(bytes: Uint8Array, password: string | null, options: AsyncOptions = {}): Promise<Result<Contents, CryptoError>> {
   return withWebPbkdf2("Pkcs12.parse", options.provider, provider => reader(provider)(bytes, password));
 }
 
 /**
- * {@link identity} with PBKDF2 on Web Crypto. See {@link parseAsync} for what stays in TypeScript.
+ * Select a signing identity using Web Crypto for PBKDF2. See {@link parseAsync} for what stays in TypeScript.
  *
- * @returns The identity, or the errors of {@link identity}.
+ * @returns The result of {@link identity}, or a `CryptoError` with reason `ProviderUnavailable` without Web Crypto.
  * @example
  * ```ts
- * const signer = (await Pkcs12.identityAsync(pfx, password, Date.now() / 1000)).getOrThrow();
+ * function signer(pfx: Uint8Array, password: string) {
+ *   return Pkcs12.identityAsync(pfx, password, Date.now() / 1000);
+ * }
  * ```
+ * @category inspection
  */
 export function identityAsync(bytes: Uint8Array, password: string, now: number, options: AsyncOptions = {}): Promise<Result<Identity, CryptoError>> {
   return withWebPbkdf2("Pkcs12.identity", options.provider, provider => identityReader(reader(provider))(bytes, password, now));

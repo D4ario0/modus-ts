@@ -1,4 +1,8 @@
-/** A defect thrown by a callback, outside the expected failure channel. */
+/**
+ * A defect thrown by a callback, outside the expected failure channel.
+ *
+ * @category errors
+ */
 export class Panic extends Error {
   /** The native error name used in stack traces. */
   override readonly name = "Panic";
@@ -21,5 +25,9 @@ export class Panic extends Error {
   }
 }
 
-/** Standalone form of {@link Panic.is} for use in catch blocks and predicates. */
+/**
+ * Standalone form of {@link Panic.is} for use in catch blocks and predicates.
+ *
+ * @category inspection
+ */
 export const isPanic = /* @__PURE__ */ (() => Panic.is)();

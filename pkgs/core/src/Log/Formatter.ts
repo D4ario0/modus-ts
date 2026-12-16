@@ -1,10 +1,22 @@
 /**
- * Turn a record into text or structured data without writing it.
+ * Format records as text, JSON, structured data or browser console arguments without writing them.
+ *
+ * @example
+ * ```ts
+ * import { Log } from "modus.ts";
+ *
+ * const record = Log.LogRecord.make({ message: "Ready", logLevel: "Info" });
+ * Log.Formatter.structured(record).message; // "Ready"
+ * ```
  * @module
  */
 import type { LogRecord, Options } from "./LogRecord.ts";
 
-/** A synchronous rendering function. */
+/**
+ * A synchronous rendering function.
+ *
+ * @category types
+ */
 export type Formatter<Output = string> = (record: LogRecord) => Output;
 
 // Copy data properties only. Avoid invoking accessors or toJSON on logged objects.
@@ -46,6 +58,8 @@ const display = (value: unknown): string => typeof value === "string" ? value : 
  * Formatter.structured({ logLevel: "Info", message: "saved", annotations: { rows: 4 } });
  * // { timestamp: "2026-…", level: "INFO", message: "saved", cause: undefined, annotations: { rows: 4 }, spans: {} }
  * ```
+ *
+ * @category formatting
  */
 export const structured = (entry: Options) => ({
   timestamp: (entry.date ?? new Date()).toISOString(),
@@ -98,6 +112,8 @@ function fields(entry: Options, compact: boolean) {
  * Formatter.logFmt({ logLevel: "Warn", message: "slow request", annotations: { ms: 250 } });
  * // timestamp=2026-… level=WARN message="slow request" annotation.ms=250
  * ```
+ *
+ * @category formatting
  */
 export const logFmt = (entry: Options) => fields(entry, true);
 /**
@@ -107,18 +123,28 @@ export const logFmt = (entry: Options) => fields(entry, true);
  * ```ts
  * Formatter.simple({ logLevel: "Info", message: "saved", annotations: { rows: 4 } });
  * ```
+ *
+ * @category formatting
  */
 export const simple = (entry: Options) => fields(entry, false);
 
 const colors = { Trace: 90, Debug: 36, Info: 32, Warn: 33, Error: 31, Fatal: 35 } as const;
 
-/** Human-readable text options. */
+/**
+ * Human-readable text options.
+ *
+ * @category configuration
+ */
 export interface PrettyOptions {
   readonly colors?: boolean | "auto";
   readonly formatDate?: (date: Date) => string;
 }
 
-/** Build a human-readable text formatter. ANSI colors require explicit opt-in. */
+/**
+ * Build a human-readable text formatter. ANSI colors require explicit opt-in.
+ *
+ * @category formatting
+ */
 export function pretty(options: PrettyOptions = {}) {
   const color = options.colors === true;
   return (entry: Options) => {
@@ -127,7 +153,11 @@ export function pretty(options: PrettyOptions = {}) {
   };
 }
 
-/** Console arguments that keep browser objects inspectable. */
+/**
+ * Console arguments that keep browser objects inspectable.
+ *
+ * @category formatting
+ */
 export function browserArgs(entry: Options, options: PrettyOptions = {}) {
   return parts(entry, options, false);
 }

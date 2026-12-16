@@ -33,10 +33,12 @@ export interface DeriveOptions {
  * import { Legacy } from "@modus.ts/crypto/Sync";
  * import { Pkcs12 } from "@modus.ts/pki";
  *
+ * const salt = crypto.getRandomValues(new Uint8Array(16));
  * Pkcs12.deriveKey(Legacy.Hash.sha1, "password", {
  *   purpose: "key", salt, iterations: 2048, length: 24,
  * }); // Result<Uint8Array, CryptoError>
  * ```
+ * @category key derivation
  */
 export function deriveKey(hash: Hasher, password: string | null, options: DeriveOptions): Result<Uint8Array, CryptoError> {
   const operation = "Pkcs12.deriveKey";

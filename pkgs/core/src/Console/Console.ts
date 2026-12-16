@@ -1,6 +1,7 @@
 /**
- * Direct console operations and scoped helpers. Use make to direct output to
- * a different console without modifying global state.
+ * Write console output, count events and scope groups and timers. Use {@link make} to
+ * direct output to a different console without changing global state. A scoped callback
+ * that throws or rejects fails with `Panic`; its group or timer still closes.
  *
  * @example
  * ```ts
@@ -18,10 +19,18 @@ type Methods = Pick<typeof globalThis.console,
   "group" | "groupCollapsed" | "groupEnd" | "info" | "log" | "table" | "time" |
   "timeEnd" | "timeLog" | "trace" | "warn">;
 
-/** Custom targets need only log. Other output methods fall back to it. */
+/**
+ * Custom targets need only log. Other output methods fall back to it.
+ *
+ * @category types
+ */
 export type Console = Pick<Methods, "log"> & Partial<Methods>;
 
-/** Optional label and initial collapsed state for a group. */
+/**
+ * Optional label and initial collapsed state for a group.
+ *
+ * @category configuration
+ */
 export interface GroupOptions {
   readonly label?: string;
   readonly collapsed?: boolean;

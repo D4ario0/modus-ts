@@ -66,7 +66,7 @@ const results = await Promise.all(urls.map(url => Semaphore.withPermits(limit, 1
 
 - `Semaphore`: FIFO weighted permits. `withPermits` releases even when the callback rejects; an `AbortSignal` cancels a pending `acquire`.
 - `Deferred.make<A, E>()`, `Deferred.succeed` / `fail` / `complete`, `Deferred.await(d)` → `Promise<Result<A, E>>`. One completion shared by all waiters.
-- `Queue.bounded(n)` waits for space (run a consumer concurrently), `Queue.dropping` rejects overflow, `Queue.sliding` evicts the oldest, `Queue.unbounded()`. `Queue.offer`, `Queue.take` (promised Result), `Queue.end` for normal completion, `Queue.fail(q, error)`, `Queue.collect`, `Queue.shutdown` (discard and release waiters).
+- `Queue.bounded(n)` waits for space (run a consumer concurrently), `Queue.dropping` rejects overflow, `Queue.sliding` evicts the oldest; these three return `Result<Queue, InvalidCapacity>`. `Queue.unbounded()` returns a plain queue. `Queue.offer`, `Queue.take` (promised Result), `Queue.end` for normal completion, `Queue.fail(q, error)`, `Queue.collect`, `Queue.shutdown` (discard and release waiters).
 
 ## Retries
 

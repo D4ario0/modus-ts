@@ -1,23 +1,57 @@
+/**
+ * Validate unknown input with synchronous or asynchronous Standard Schema v1 validators.
+ * Reported issues become `SchemaError`. Validator exceptions and rejections become
+ * `ValidatorError` when using {@link parseAsync}.
+ *
+ * @example
+ * ```ts
+ * import { Schema } from "modus.ts";
+ * import * as z from "zod";
+ * const result = Schema.parse(z.string(), 42);
+ * if (!result.ok) console.log(result.error); // SchemaError
+ * ```
+ * @module
+ */
 import { Result, TaggedError, type AsyncResult } from "../Result/Result.ts";
 import type { StandardSchemaV1 } from "./_StandardSchema.ts";
 
-/** The structural validation contract implemented by Standard Schema v1 libraries. */
+/**
+ * The structural validation contract implemented by Standard Schema v1 libraries.
+ *
+ * @category types
+ */
 export type { StandardSchemaV1 };
 
-/** The input type declared by a schema before validation and transformations. */
+/**
+ * The input type declared by a schema before validation and transformations.
+ *
+ * @category types
+ */
 export type InferInput<S extends StandardSchemaV1> = StandardSchemaV1.InferInput<S>;
 
-/** The value produced by successful validation, including any transformations. */
+/**
+ * The value produced by successful validation, including any transformations.
+ *
+ * @category types
+ */
 export type InferOutput<S extends StandardSchemaV1> = StandardSchemaV1.InferOutput<S>;
 
-/** Validation failed. The message summarizes all issues with dot-separated paths. */
+/**
+ * Validation failed. The message summarizes all issues with dot-separated paths.
+ *
+ * @category errors
+ */
 export class SchemaError extends /* @__PURE__ */ TaggedError("SchemaError")<{
   /** The original issues, in the order reported by the validator. */
   issues: ReadonlyArray<StandardSchemaV1.Issue>;
   message: string;
 }> {}
 
-/** The validator returned a promise to {@link parse}. Use {@link parseAsync} instead. */
+/**
+ * The validator returned a promise to {@link parse}. Use {@link parseAsync} instead.
+ *
+ * @category errors
+ */
 export class AsyncSchemaError extends /* @__PURE__ */ TaggedError("AsyncSchemaError")<{ message: string }> {}
 
 function formatIssue({ path, message }: StandardSchemaV1.Issue): string {
@@ -46,6 +80,8 @@ function toResult(result: StandardSchemaV1.Result<unknown>): Result<unknown, Sch
 /**
  * The validator threw or rejected instead of reporting validation issues. `cause` holds the
  * thrown value or rejection reason, which may not be an Error.
+ *
+ * @category errors
  */
 export class ValidatorError extends /* @__PURE__ */ TaggedError("ValidatorError")<{
   cause: unknown;
@@ -75,6 +111,8 @@ function validatorError(cause: unknown): ValidatorError {
  * const result = Schema.parse(Length, "hello");
  * if (result.ok) console.log(result.value); // 5
  * ```
+ *
+ * @category validation
  */
 export function parse<S extends StandardSchemaV1>(
   schema: S,
@@ -117,6 +155,8 @@ export function parse(
  * const name = await Schema.parseAsync(User, { name: "Ada" }).map(user => user.name);
  * if (name.ok) console.log(name.value); // "Ada"
  * ```
+ *
+ * @category validation
  */
 export function parseAsync<S extends StandardSchemaV1>(
   schema: S,

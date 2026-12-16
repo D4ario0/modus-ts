@@ -1,40 +1,20 @@
 /**
- * Parses and prints YAML configuration files.
+ * Parse, validate and print YAML configuration files as single documents or
+ * multi-document streams. Printing uses block style and drops comments and formatting.
  *
- * Supports YAML 1.2 block and flow collections, compact nested sequences
- * (`- - value`), indentless sequence values, single pairs in flow sequences
- * (`[a: 1]`), flow mapping keys without values (`{a, b: 1}`), multiline plain
- * and quoted scalars (inside flow collections too), block scalars, anchors
- * and aliases on values, YAML 1.1 merge keys (`<<`), document streams, and the
- * `%YAML 1.2` directive. Plain scalars resolve with the YAML 1.2 core schema. Parsing
- * returns a `Result` that fails with a `ParseError`.
+ * Plain scalars follow the YAML 1.2 core schema. Mapping keys are strings.
+ * The parser accepts anchors, aliases and YAML 1.1 merge keys (`<<`), but rejects
+ * recursive aliases. It limits nesting to 1,000 collections and merges to 100,000
+ * copied keys per document. See {@link parse} for syntax and precision limits.
  *
- * Unlike YAML 1.2, the closing bracket of a multiline flow collection may sit
- * at its parent's indentation.
+ * @example
+ * ```ts
+ * import { Yaml } from "@modus.ts/encoding";
  *
- * Resolves core tags `!!str`, `!!int`, `!!float`, `!!bool`, `!!null`, `!!seq`
- * and `!!map`; content that does not match its tag fails.
- *
- * Rejects other tags (local, non-specific, verbatim and YAML 1.1 tags), mapping
- * key properties (anchors, tags and aliases), explicit keys (`? key`), other
- * directives and YAML versions, and recursive aliases. Nesting is limited to
- * 1000 collection levels; merges may copy at most 100,000 keys per document.
- * Block sequences cannot start on a mapping key's line (`key: - value`), and
- * valueless flow keys cannot contain `:` (`{a:1}`).
- *
- * Mapping keys are JavaScript strings, read from plain or quoted scalars. Only
- * spaces and tabs are YAML white space, so characters such as a no-break space
- * (U+00A0) are kept as content. Numbers use JavaScript number semantics, so
- * integers beyond `Number.MAX_SAFE_INTEGER` lose precision.
- *
- * Known limits: reusing an anchor name inside its own node leaves the outer
- * binding when that node completes. In `a: &x` / `  b: &x 1` / `c: *x`, `c`
- * is `{ b: 1 }`, not the YAML 1.2.2 result `1`. Properties on separate lines
- * can also exhaust the runtime stack below 1000 levels, failing with an
- * `ParseError`.
- *
- * Printing turns JSON-like values into block-style YAML that `parse` reads
- * back unchanged. Comments and source formatting are not retained.
+ * const config = Yaml.parse("port: 8080");
+ * if (config.ok) console.log(config.value); // { port: 8080 }
+ * else console.error(config.error.message);
+ * ```
  *
  * @module
  */
@@ -1486,9 +1466,7 @@ const parseInput = <A>(input: string, f: (parser: YamlParser) => A) => {
 }
 
 /**
- * Parses a single YAML document into JavaScript values.
- *
- * **Details**
+ * Parse a single YAML document into JavaScript values.
  *
  * Returns the parsed value in a `Result`, or fails with a `ParseError`
  * for invalid or unsupported input. Empty or comment-only input parses to
@@ -1515,10 +1493,19 @@ const parseInput = <A>(input: string, f: (parser: YamlParser) => A) => {
  * to keep it as an ordinary key. Merges in one document may copy at most
  * 100,000 keys, since a chain of merges grows the result quadratically.
  *
- * **Example** (Parsing a YAML document)
+ * Only spaces and tabs count as whitespace. A multiline flow collection may
+ * close at its parent's indentation. Valueless flow keys cannot contain `:`
+ * (`{a:1}`), and a block sequence cannot start on a mapping key's line (`key: - value`).
+ * Only the `%YAML 1.2` directive is supported. Recursive aliases fail.
  *
+ * Known limits: reusing an anchor name inside its own node leaves the outer
+ * binding when that node completes. In `a: &x` / `  b: &x 1` / `c: *x`, `c`
+ * is `{ b: 1 }`, not the YAML 1.2.2 result `1`. Properties on separate lines
+ * can also exhaust the runtime stack below 1000 levels, failing with an
+ * `ParseError`.
+ *
+ * @example
  * ```ts
- * import { Result } from "modus.ts"
  * import { Yaml } from "@modus.ts/encoding"
  *
  * Yaml.parse("port: 8080") // => Result.ok({ port: 8080 })
@@ -1536,9 +1523,7 @@ export const parse = (input: string): Result<unknown, ParseError> =>
   parseInput(input, (parser) => parser.parseStream(1)[0] ?? null)
 
 /**
- * Parses a YAML stream into one JavaScript value per document.
- *
- * **Details**
+ * Parse a YAML stream into one JavaScript value per document.
  *
  * Returns `Result.ok` with the parsed documents, or `Result.error` with an
  * `ParseError` when any document is invalid. Documents are separated by
@@ -1552,10 +1537,8 @@ export const parse = (input: string): Result<unknown, ParseError> =>
  *
  * Each document is parsed like {@link parse}.
  *
- * **Example** (Parsing a document stream)
- *
+ * @example
  * ```ts
- * import { Result } from "modus.ts"
  * import { Yaml } from "@modus.ts/encoding"
  *
  * Yaml.parseAll("a: 1\n---\nb: 2\n") // => Result.ok([{ a: 1 }, { b: 2 }])
@@ -1877,9 +1860,7 @@ const printResult = (print: () => string): Result<string, StringifyError> => {
 }
 
 /**
- * Prints a JavaScript value as a YAML document.
- *
- * **Details**
+ * Print a JavaScript value as a YAML document.
  *
  * `null`, booleans, numbers, strings, arrays, and plain objects are supported.
  * Collections print in block style with keys in insertion order, empty ones
@@ -1906,15 +1887,13 @@ const printResult = (print: () => string): Result<string, StringifyError> => {
  * keys fail with their mapping's path. Shared references print in full,
  * without anchors. Output ends with a line break.
  *
- * **Example** (Printing a configuration object)
- *
+ * @example
  * ```ts
- * import { Result } from "modus.ts"
  * import { Yaml } from "@modus.ts/encoding"
  *
  * const yaml = Yaml.stringify({ name: "modus.ts", ports: [3000, 3001], version: "1" })
  *
- * yaml // => Result.ok("name: effect\nports:\n  - 3000\n  - 3001\nversion: \"1\"\n")
+ * yaml // => Result.ok("name: modus.ts\nports:\n  - 3000\n  - 3001\nversion: \"1\"\n")
  * Yaml.stringify({ id: 1n }).ok // => false
  * ```
  *
@@ -1928,19 +1907,15 @@ export const stringify = (
 ): Result<string, StringifyError> => printResult(() => printDocument(value, "value", indentStep(options)))
 
 /**
- * Prints JavaScript values as a stream of YAML documents separated by `---`.
- *
- * **Details**
+ * Print JavaScript values as a stream of YAML documents separated by `---`.
  *
  * Each value is printed with the rules of {@link stringify}, and an empty
  * iterable prints as an empty string. A value that cannot be printed fails
  * with a `StringifyError` whose path starts with the document index, such as
  * `value[1].id`.
  *
- * **Example** (Printing two documents)
- *
+ * @example
  * ```ts
- * import { Result } from "modus.ts"
  * import { Yaml } from "@modus.ts/encoding"
  *
  * Yaml.stringifyAll([{ a: 1 }, ["b"]]) // => Result.ok("a: 1\n---\n- b\n")
@@ -1971,9 +1946,11 @@ export const stringifyAll = (
  * @param v - YAML text with a single document.
  * @returns `Ok` with the schema's output, or `Err` with a {@link ParseError} (not valid YAML, or
  *   more than one document) or a `SchemaError` (value rejected). A schema that validates
- *   asynchronously is an `AsyncSchemaError`; use {@link decodeAsync} for it.
+ *   asynchronously is an `AsyncSchemaError`; use {@link decodeAsync} for it. A thrown validator returns `ValidatorError`.
  * @example
  * ```ts
+ * import { z } from "zod";
+ *
  * const Config = z.object({ port: z.number(), hosts: z.array(z.string()) });
  * Yaml.decode(Config, "port: 8080\nhosts: [a, b]").getOrThrow(); // { port: 8080, hosts: ["a", "b"] }
  * Yaml.decode(Config, "port: high"); // Err(SchemaError): "port: Invalid input…"
@@ -1989,13 +1966,19 @@ export const decode = <S extends StandardSchemaV1>(
 };
 
 /**
- * {@link decode} for schemas that may validate asynchronously.
+ * Parse YAML and validate it with a synchronous or asynchronous schema.
  *
  * @param schema - Any Standard Schema, sync or async.
  * @param v - YAML text with a single document.
+ * @returns The validated value, `ParseError` for invalid input, `SchemaError` for reported
+ *   issues, or `ValidatorError` if validation throws or rejects.
  * @example
  * ```ts
- * const r = await Yaml.decodeAsync(UniqueNames, text);
+ * import { z } from "zod";
+ *
+ * const schema = z.object({ port: z.number() });
+ * const result = await Yaml.decodeAsync(schema, "port: 8080");
+ * if (result.ok) console.log(result.value.port); // 8080
  * ```
  * @category decoding
  */
@@ -2013,9 +1996,12 @@ export const decodeAsync = <S extends StandardSchemaV1>(
  * @param schema - Any Standard Schema, applied to each document.
  * @param v - YAML text with any number of documents.
  * @returns `Ok` with one output per document, or `Err` for the first YAML error, or the first
- *   document the schema rejects (a `SchemaError`).
+ *   document the schema rejects (`SchemaError`). A promise returns `AsyncSchemaError`;
+ *   a thrown validator returns `ValidatorError`.
  * @example
  * ```ts
+ * import { z } from "zod";
+ *
  * Yaml.decodeAll(z.object({ n: z.number() }), "n: 1\n---\nn: 2").getOrThrow(); // [{ n: 1 }, { n: 2 }]
  * ```
  * @category decoding

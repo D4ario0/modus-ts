@@ -29,8 +29,9 @@ export const bytes = (v: Input): Uint8Array => (typeof v === "string" ? Utf8.enc
 
 /** Feed data in any chunking, then finish once. */
 export interface Incremental {
+  /** Append a chunk and return this hash, or a `CryptoError` if already finalized. */
   update(data: Input): Result<Incremental, CryptoError>;
-  /** Finish and return the digest. The instance cannot be used afterwards. */
+  /** Return the digest once. Later calls return a `CryptoError` with reason `InvalidArgument`. */
   digest(): Result<Uint8Array<ArrayBuffer>, CryptoError>;
 }
 
@@ -73,14 +74,43 @@ export function hasher(raw: CHash): Hasher {
   });
 }
 
+/**
+ * Compute a 32-byte SHA-256 digest.
+ * @category hashing
+ */
 export const sha256: Hasher = /* @__PURE__ */ hasher(nobleSha256);
+/**
+ * Compute a 48-byte SHA-384 digest.
+ * @category hashing
+ */
 export const sha384: Hasher = /* @__PURE__ */ hasher(nobleSha384);
+/**
+ * Compute a 64-byte SHA-512 digest.
+ * @category hashing
+ */
 export const sha512: Hasher = /* @__PURE__ */ hasher(nobleSha512);
+/**
+ * Compute a 32-byte SHA3-256 digest.
+ * @category hashing
+ */
 export const sha3_256: Hasher = /* @__PURE__ */ hasher(nobleSha3_256);
+/**
+ * Compute a 64-byte SHA3-512 digest.
+ * @category hashing
+ */
 export const sha3_512: Hasher = /* @__PURE__ */ hasher(nobleSha3_512);
-/** BLAKE2b with its default 64-byte output. */
+/**
+ * Compute a 64-byte BLAKE2b digest.
+ * @category hashing
+ */
 export const blake2b: Hasher = /* @__PURE__ */ hasher(nobleBlake2b);
-/** BLAKE2s with its default 32-byte output. */
+/**
+ * Compute a 32-byte BLAKE2s digest.
+ * @category hashing
+ */
 export const blake2s: Hasher = /* @__PURE__ */ hasher(nobleBlake2s);
-/** BLAKE3 with its default 32-byte output. */
+/**
+ * Compute a 32-byte BLAKE3 digest.
+ * @category hashing
+ */
 export const blake3: Hasher = /* @__PURE__ */ hasher(nobleBlake3);

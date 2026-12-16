@@ -40,7 +40,7 @@ const apiGroups = moduleGroups.map(({ id, label }) => {
 const guideSections = [
   { label: 'Start here', items: ['guides/start', 'guides/philosophy'] },
   { label: 'Errors as values', items: ['guides/errors-as-values', 'guides/results', 'guides/narrowing', 'guides/effect'] },
-  { label: 'Recipes', items: ['guides/csv', 'guides/xml', 'guides/streams', 'guides/http', 'guides/dates', 'guides/crypto', 'guides/schedules', 'guides/services'] },
+  { label: 'Recipes', items: ['guides/csv', 'guides/xml', 'guides/streams', 'guides/http', 'guides/persistence', 'guides/dates', 'guides/crypto', 'guides/schedules', 'guides/services'] },
 ];
 const guides = guideSections.flatMap(section => section.items);
 const llmsOptions = {

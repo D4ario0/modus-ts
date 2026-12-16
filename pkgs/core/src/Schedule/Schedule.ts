@@ -19,7 +19,7 @@
  * const result = await Schedule.retry(policy, () =>
  *   ++attempts < 3 ? Result.error("busy") : Result.ok("ready")
  * );
- * result.getOrThrow(); // "ready" after waits of 100 ms and 200 ms
+ * if (result.ok) console.log(result.value); // "ready" after waits of 100 ms and 200 ms
  * ```
  * @module
  */
@@ -29,17 +29,36 @@ import * as Random from "../Random/Random.ts";
 import { guard, guardAsync } from "../internal/guard.ts";
 import { AsyncResult, Result, TaggedError } from "../Result/Result.ts";
 
+/**
+ * A retry setting, delay decision or random sample is out of range.
+ *
+ * @category errors
+ */
 export class InvalidPolicy extends /* @__PURE__ */ TaggedError("Schedule.InvalidPolicy")<{
   field: "delay" | "retries" | "factor" | "maxDelay" | "random";
   value: number;
 }> {}
 
+/**
+ * A policy validation or clock failure, distinct from an operation error.
+ *
+ * @category errors
+ */
 export type RetryError = InvalidPolicy | Clock.InvalidDuration | Clock.Interrupted;
 type Decision = Result<number | undefined, InvalidPolicy>;
-/** A retry number starts at 1. Returning undefined stops after the latest failure. */
+/**
+ * A retry number starts at 1. Returning undefined stops after the latest failure.
+ *
+ * @category types
+ */
 export type Schedule<E = unknown> = (retry: number, error: E) => number | undefined | Decision;
 type Policy<E = unknown> = Result<Schedule<E>, InvalidPolicy>;
 type Input<E> = Schedule<E> | Policy<E>;
+/**
+ * Settings for constructing a schedule.
+ *
+ * @category configuration
+ */
 export interface Options {
   /** Excludes the initial attempt. */
   readonly retries: number;
@@ -56,17 +75,37 @@ function decide<E>(schedule: Schedule<E>, count: number, error: E): Decision {
   return delay === undefined || validDelay(delay) ? Result.ok(delay) : invalid("delay", delay);
 }
 
+/**
+ * Retry immediately up to the given number of times.
+ *
+ * @returns `InvalidPolicy` unless `retries` is a non-negative safe integer.
+ *
+ * @category construction
+ */
 export function recurs(retries: number): Policy {
   return fixed(0, { retries });
 }
 
+/**
+ * Use the same delay in milliseconds before every retry.
+ *
+ * @returns `InvalidPolicy` for a negative or unsafe retry count, or a delay outside the finite range from zero to `Number.MAX_SAFE_INTEGER` milliseconds.
+ *
+ * @category construction
+ */
 export function fixed(delay: number, { retries }: Options): Policy {
   if (!validDelay(delay)) return invalid("delay", delay);
   if (!Num.isSafeInteger(retries) || retries < 0) return invalid("retries", retries);
   return Result.ok((retry: number) => (retry <= retries ? delay : undefined));
 }
 
-/** The maximum caps every wait, including the first. */
+/**
+ * The maximum caps every wait, including the first.
+ *
+ * @returns `InvalidPolicy` for invalid retry counts or delays, or a non-finite factor or one below 1. The factor defaults to 2.
+ *
+ * @category construction
+ */
 export function exponential(
   delay: number,
   {
@@ -86,7 +125,12 @@ export function exponential(
   );
 }
 
-/** Randomize each delay using a fraction in [0, 1). */
+/**
+ * Multiply each delay by a random fraction in `[0, 1)`. The policy returns `InvalidPolicy`
+ * if the sample is non-finite or out of range.
+ *
+ * @category configuration
+ */
 export function jitter<E>(input: Input<E>, random: () => number = Random.next): Policy<E> {
   if (typeof input !== "function" && !input.ok) return input;
   const schedule = typeof input === "function" ? input : input.value;
@@ -99,6 +143,11 @@ export function jitter<E>(input: Input<E>, random: () => number = Random.next): 
   return Result.ok(policy);
 }
 
+/**
+ * Retry only while the latest error satisfies the predicate and the policy permits another attempt.
+ *
+ * @category configuration
+ */
 export function whileError<E>(input: Input<E>, predicate: (error: E) => boolean): Policy<E> {
   if (typeof input !== "function" && !input.ok) return input;
   const schedule = typeof input === "function" ? input : input.value;
@@ -109,17 +158,26 @@ export function whileError<E>(input: Input<E>, predicate: (error: E) => boolean)
   );
 }
 type Outcome = Result<any, any>;
+/**
+ * Override how the retry loop waits between attempts.
+ *
+ * @category configuration
+ */
 export interface RetryOptions {
   readonly clock?: Pick<Clock.Clock, "sleep">;
   /** A custom wait overrides the clock. */
   readonly sleep?: (milliseconds: number) => void | Promise<void>;
 }
 
-/** Run the operation once, then retry each `Err` until the policy stops.
+/**
+ * Run the operation once, then retry each `Err` until the policy stops.
  * Return the first `Ok` or the last `Err`. A thrown exception or rejected promise
  * from a callback rejects the retry promise with a `Panic`.
  *
  * Supply `sleep` to control positive waits. Zero delays skip `sleep`.
+ *
+ * @returns `InvalidPolicy` for invalid settings or decisions, or the clock failure if waiting fails.
+ * An invalid initial policy prevents even the first attempt.
  *
  * @example
  * ```ts
@@ -133,6 +191,8 @@ export interface RetryOptions {
  * );
  * // Three attempts return Err("busy"). waits is [50, 50].
  * ```
+ *
+ * @category execution
  */
 export function retry<R extends Outcome>(
   schedule: Input<NoInfer<R["$inferError"]>>,

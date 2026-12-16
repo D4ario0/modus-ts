@@ -1,20 +1,11 @@
 /**
- * Typed operations on fixed-length arrays, where each position has its own type, such as a CSV
- * row `[name, age, active]` or a `[key, value]` pair. Plain array methods widen
- * `[string, number]` to `(string | number)[]`. These functions keep the type of every position,
- * including the ones you don't touch.
+ * Build, inspect and transform fixed-length tuples while preserving each
+ * position's type. Compare or combine tuples one position at a time.
  *
- * Build tuples with {@link make}, or with an `as const` literal. Nothing changes its input: every
- * function returns a new array. Positions are checked at compile time, so `Tuple.get(pair, 2)` on
- * a pair does not compile. Callbacks that throw become a `Panic`.
- *
- * | Task | Use |
- * |---|---|
- * | Check an array's length and narrow it to a tuple | {@link isTupleOf}, {@link isTupleOfAtLeast} |
- * | Read, reorder or drop positions | {@link get}, {@link pick}, {@link omit}, {@link renameIndices} |
- * | Add positions | {@link appendElement}, {@link appendElements} |
- * | Change values | {@link map}, {@link evolve}, {@link mapPick}, {@link mapOmit} |
- * | Compare, sort or sum tuples position by position | {@link makeEquivalence}, {@link makeOrder}, {@link makeCombiner}, {@link makeReducer} |
+ * Start with {@link make} or an `as const` literal. Positions are checked at
+ * compile time, so `Tuple.get(pair, 2)` on a pair does not compile. Transformations
+ * leave the input unchanged. A thrown callback becomes a `Panic` when invoked,
+ * including callbacks used by a returned comparator or combiner.
  *
  * @example
  * ```ts
@@ -50,7 +41,7 @@ type Fixed<A, N extends number, P extends A[] = []> =
  * ```ts
  * const job = Tuple.make("resize", 640); // ["resize", 640]: type ["resize", 640]
  * ```
- * @category constructors
+ * @category construction
  */
 export const make = <const T extends Values>(...v: [...T]): [...T] => v;
 
@@ -66,7 +57,7 @@ export const make = <const T extends Values>(...v: [...T]): [...T] => v;
  *   const [hours, minutes] = parts; // both are string, not string | undefined
  * }
  * ```
- * @category guards
+ * @category inspection
  */
 export const isTupleOf = <A, N extends number>(v: readonly A[], n: N): v is Fixed<A, N> =>
   hasAtLeast(v, n) && v.length === n;
@@ -82,7 +73,7 @@ export const isTupleOf = <A, N extends number>(v: readonly A[], n: N): v is Fixe
  *   const command = args[0]; // string
  * }
  * ```
- * @category guards
+ * @category inspection
  */
 export const isTupleOfAtLeast = hasAtLeast;
 
@@ -94,7 +85,7 @@ export const isTupleOfAtLeast = hasAtLeast;
  * const entry = Tuple.make("theme", "dark");
  * Tuple.get(entry, 1); // "dark"
  * ```
- * @category access
+ * @category inspection
  */
 export const get = <const T extends Values, I extends Index<T>>(v: T, index: I): T[I] => v[index];
 
@@ -108,7 +99,7 @@ export const get = <const T extends Values, I extends Index<T>>(v: T, index: I):
  * Tuple.pick(row, [2, 0]); // ["London", "Ada"]
  * Tuple.pick(row, [0, 0]); // ["Ada", "Ada"]
  * ```
- * @category access
+ * @category inspection
  */
 export function pick<const T extends Values, const I extends readonly Index<T>[]>(v: T, indices: I) {
   return indices.map(i => v[i]) as { -readonly [K in keyof I]: T[I[K]] };
@@ -122,7 +113,7 @@ export function pick<const T extends Values, const I extends readonly Index<T>[]
  * const row = Tuple.make("Ada", 36, true);
  * Tuple.omit(row, [1]); // ["Ada", true]: [string, boolean]
  * ```
- * @category access
+ * @category inspection
  */
 export function omit<const T extends Values, const I extends readonly Index<T>[]>(v: T, indices: I) {
   const drop = new Set<number>(indices);
@@ -136,7 +127,7 @@ export function omit<const T extends Values, const I extends readonly Index<T>[]
  * ```ts
  * Tuple.appendElement(Tuple.make("Ada", 36), true); // ["Ada", 36, true]
  * ```
- * @category building
+ * @category updates
  */
 export const appendElement = <const T extends Values, const A>(v: T, item: A): [...T, A] => [...v, item];
 
@@ -147,7 +138,7 @@ export const appendElement = <const T extends Values, const A>(v: T, item: A): [
  * ```ts
  * Tuple.appendElements(Tuple.make("Ada"), Tuple.make(36, true)); // ["Ada", 36, true]
  * ```
- * @category building
+ * @category updates
  */
 export const appendElements = <const T extends Values, const U extends Values>(v: T, items: U): [...T, ...U] =>
   [...v, ...items];
@@ -165,7 +156,7 @@ type Changed<A, F> = F extends (item: never) => infer B ? B : A;
  * Tuple.evolve(row, [name => name.toUpperCase(), age => Number(age)]); // ["ADA", 36, true]
  * Tuple.evolve(row, [undefined, undefined, active => !active]);        // ["ada", "36", false]
  * ```
- * @category transforms
+ * @category transformation
  */
 export function evolve<const T extends Values, const F extends Evolver<T>>(v: T, callbacks: F) {
   return guard("Tuple.evolve", () => v.map((item, i) => {
@@ -184,7 +175,7 @@ export function evolve<const T extends Values, const F extends Evolver<T>>(v: T,
  * const pair = Tuple.make("key", 42);
  * Tuple.renameIndices(pair, [1, 0]); // [42, "key"]
  * ```
- * @category transforms
+ * @category transformation
  */
 export function renameIndices<const T extends Values, const M extends {
   readonly [K in keyof T]?: Index<T> | `${Index<T>}`
@@ -202,7 +193,7 @@ export function renameIndices<const T extends Values, const M extends {
  * ```ts
  * Tuple.map(Tuple.make(1, "2", 3n), item => String(item)); // ["1", "2", "3"]: [string, string, string]
  * ```
- * @category transforms
+ * @category transformation
  */
 export function map<const T extends Values, B>(v: T, fn: (item: T[number]) => B) {
   return guard("Tuple.map", () => v.map(item => fn(item))) as { [K in keyof T]: B };
@@ -217,7 +208,7 @@ export function map<const T extends Values, B>(v: T, fn: (item: T[number]) => B)
  * const line = Tuple.make(" Ada ", 36, " London ");
  * Tuple.mapPick(line, [0, 2], text => text.trim()); // ["Ada", 36, "London"]
  * ```
- * @category transforms
+ * @category transformation
  */
 export function mapPick<const T extends Values, const I extends readonly Index<T>[], B>(
   v: T, indices: I, fn: (item: T[I[number]]) => B,
@@ -237,7 +228,7 @@ export function mapPick<const T extends Values, const I extends readonly Index<T
  * const row = Tuple.make("id-7", 2, 3);
  * Tuple.mapOmit(row, [0], n => n * 10); // ["id-7", 20, 30]
  * ```
- * @category transforms
+ * @category transformation
  */
 export function mapOmit<const T extends Values, const I extends readonly Index<T>[], B>(
   v: T, indices: I, fn: (item: T[number extends I["length"] ? number : Exclude<Index<T>, I[number]>]) => B,

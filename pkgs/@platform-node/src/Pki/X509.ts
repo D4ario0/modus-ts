@@ -1,5 +1,6 @@
 /**
- * X.509 certificates on `node:crypto`: parse, read the fields legacy systems need, and check chains.
+ * Parse certificates, inspect their fields and check individual issuer signatures.
+ * These checks do not establish trust in a certificate chain.
  * @module
  */
 import { X509Certificate, createPublicKey, webcrypto } from "node:crypto";
@@ -7,7 +8,10 @@ import { node } from "../Crypto/internal.ts";
 
 export { X509Certificate };
 
-/** Parse a PEM string or DER bytes. */
+/**
+ * Parse a PEM string or DER bytes.
+ * @category parsing
+ */
 export const parse = (certificate: string | Uint8Array) =>
   node("x509.parse", () => new X509Certificate(certificate), "InvalidArgument");
 
@@ -23,7 +27,10 @@ export interface Info {
   readonly publicKey: webcrypto.JsonWebKey;
 }
 
-/** Read the certificate fields. */
+/**
+ * Read the certificate fields.
+ * @category inspection
+ */
 export const info = (certificate: X509Certificate) => node("x509.info", (): Info => ({
   subject: certificate.subject,
   issuer: certificate.issuer,
@@ -34,10 +41,16 @@ export const info = (certificate: X509Certificate) => node("x509.info", (): Info
   publicKey: createPublicKey(certificate.toString()).export({ format: "jwk" }),
 }));
 
-/** Does `issuer` look like the issuer of `certificate` (names and key identifiers)? */
+/**
+ * Check issuer names and key identifiers without verifying the signature. See {@link verifiedBy}.
+ * @category verification
+ */
 export const checkIssued = (certificate: X509Certificate, issuer: X509Certificate) =>
   node("x509.checkIssued", () => certificate.checkIssued(issuer));
 
-/** Is `certificate` signed by `issuer`'s key? Checks the signature only, not dates or constraints. */
+/**
+ * Verify the signature with the issuer’s public key. This does not check dates or constraints.
+ * @category verification
+ */
 export const verifiedBy = (certificate: X509Certificate, issuer: X509Certificate) =>
   node("x509.verifiedBy", () => certificate.verify(issuer.publicKey));

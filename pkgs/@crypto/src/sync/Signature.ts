@@ -74,11 +74,13 @@ function resolve(operation: string, algorithm: Algorithm, options: Options = {})
  *
  * @param algorithm - Ed25519 by default.
  * @returns The private and public key bytes. NIST public keys are uncompressed SEC1 points.
+ *   A `CryptoError` reports unavailable randomness or key generation failure.
  * @example
  * ```ts
  * const pair = Signature.generateKey("ECDSA-P256").getOrThrow();
  * pair.publicKey.length; // 65
  * ```
+ * @category keys
  */
 export function generateKey(algorithm: Algorithm = "Ed25519"): Result<KeyPair, CryptoError> {
   const operation = "Sync.Signature.generateKey";
@@ -100,7 +102,8 @@ export function generateKey(algorithm: Algorithm = "Ed25519"): Result<KeyPair, C
  * Derive the public key that belongs to a private key.
  *
  * @param options - `compressed: true` returns a 33, 49 or 67-byte compressed point for NIST curves.
- * @returns The public key bytes, or an InvalidKey error.
+ * @returns The public key bytes, or a `CryptoError` for an invalid key or unsupported compression option.
+ * @category keys
  */
 export function publicKey(
   algorithm: Algorithm, privateKey: Uint8Array, options: { compressed?: boolean } = {},
@@ -123,10 +126,13 @@ export function publicKey(
  *
  * @param options - ECDSA hash and output format. See {@link Options}.
  * @returns The signature: 64 bytes for Ed25519, r ‖ s or DER for ECDSA.
+ *   A `CryptoError` reports invalid key material, incompatible options or signing failure.
  * @example
  * ```ts
- * Signature.sign("ECDSA-P256", privateKey, data, { format: "der" }); // for X.509 or CMS
+ * const pair = Signature.generateKey("ECDSA-P256");
+ * pair.flatMap(key => Signature.sign("ECDSA-P256", key.privateKey, "hello", { format: "der" }));
  * ```
+ * @category signing
  */
 export function sign(
   algorithm: Algorithm, privateKey: Uint8Array, data: Input, options?: Options,
@@ -150,6 +156,7 @@ export function sign(
  * @param options - The hash and format the signature was made with. See {@link Options}.
  * @returns Ok(true) for a valid signature and Ok(false) for any mismatch, including a malformed
  *   signature. An invalid public key is an InvalidKey error.
+ * @category verification
  */
 export function verify(
   algorithm: Algorithm, publicKey: Uint8Array, data: Input, signature: Uint8Array, options?: Options,

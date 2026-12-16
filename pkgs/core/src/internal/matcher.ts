@@ -12,6 +12,8 @@ import {
  * The original failure is available through `error`.
  *
  * @typeParam E - The unmatched error type.
+ *
+ * @category errors
  */
 export class NonExhaustiveError<E> extends Error {
 	/** The error that did not match any registered case. */
@@ -105,15 +107,14 @@ export class Matcher<out E, InferredOutput = never> {
 	}
 
 	/**
-	 * Registers a handler that will be called if no other case matches.
-	 * Note: you can only register one `else` handler, otherwise it will throw an error.
-	 * Note: TS will complain if you try to register an `else` handler when all error cases
-	 * are already handled.
+	 * Register a fallback for the remaining cases.
+	 *
+	 * @throws `Error` if a fallback has already been registered.
 	 *
 	 * @example
 	 * ```ts
 	 * matcher.else((error) =>
-	 *   console.log("Handled any other error:", error);
+	 *   console.log("Handled any other error:", error)
 	 * );
 	 * ```
 	 */
@@ -129,12 +130,9 @@ export class Matcher<out E, InferredOutput = never> {
 		: <R>(handler: (error: E) => R) => Matcher<never, InferredOutput | R>;
 
 	/**
-	 * Executes the matcher and returns the result of the first matching handler.
-	 * If no handler matches, it will call the `else` handler if registered,
-	 * or throw a `NonExhaustiveError` if no `else` handler is registered.
+	 * Run the first matching handler or the fallback.
 	 *
-	 * Note: If not all error cases are handled, this will throw a `NonExhaustiveError`,
-	 * and TS will complain with a helpful message indicating which cases are not handled.
+	 * @throws `NonExhaustiveError` if no case matches and no fallback exists.
 	 */
 	readonly run = (() => {
 		const isAsync = this.cases.some((item) => isAsyncFn(item.handler));

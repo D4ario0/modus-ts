@@ -1,29 +1,15 @@
 /**
- * A strict XML 1.0 reader and a Canonical XML 1.0 writer.
+ * Parse XML 1.0 into a tree, stream events or matching elements, validate
+ * against a schema and write Canonical XML 1.0.
  *
- * **Reader** ({@link parse}, {@link events}, {@link eventsAsync})
- * - Well-formedness is enforced: names, characters, entities, attribute syntax (including
- *   duplicates and missing whitespace), comment and CDATA rules, matching tags, one root.
- * - DTDs are refused, so there is no entity expansion and no external entity. Only the five
- *   predefined entities and character references resolve.
- * - Line endings and attribute whitespace are normalized as the spec requires.
- * - `parse` resolves namespaces; `events` is the raw token stream and does not.
- * - Comments and processing instructions are validated and dropped; CDATA becomes text.
- * - The scanner is iterative, so nesting depth cannot overflow the call stack.
- * - Errors point at the offending character (`line`, `column`); with several problems in one
- *   place, the earliest is reported.
- * - Input can arrive in pieces ({@link eventsAsync}): bytes or strings, split anywhere, with the
- *   same result as the whole text. Each token is scanned once however it is chunked, so a
- *   hostile chunking cannot make it quadratic.
+ * {@link parse} resolves namespaces. Event readers and schema decoders do not.
+ * Readers reject DTDs, resolve only predefined entities and character references,
+ * drop comments and processing instructions, and treat CDATA as text. Streams
+ * yield a final {@link ParseError} for malformed XML.
  *
- * **Writer** ({@link Element.canonical})
- * - Emits [Canonical XML 1.0](http://www.w3.org/TR/2001/REC-xml-c14n-20010315) (inclusive,
- *   without comments) directly, so the bytes you digest are the bytes you send, with no
- *   general-purpose canonicalizer in between.
- * - Empty elements are start/end pairs; namespace declarations come first by prefix, then
- *   attributes by name; text escapes `& < >` and CR; attribute values escape `& < "` and TAB, LF, CR.
- * - Supported subset: prefixed namespace declarations (`xmlns:p`) and unprefixed attributes.
- *   Default namespaces and prefixed attributes are refused rather than half-supported.
+ * {@link Element} updates mutate the tree. Clone it first to preserve the original.
+ * {@link Element.canonical} writes inclusive canonical XML without comments.
+ * Default namespaces and prefixed attributes return a {@link WriteError}.
  *
  * @example
  * ```ts
@@ -56,7 +42,7 @@ import type { StandardSchemaV1 } from "modus.ts/Schema";
  * Limits for {@link parse}, {@link events} and {@link eventsAsync}, which guard against hostile
  * or runaway input.
  *
- * @category options
+ * @category configuration
  */
 export interface ParseOptions {
   /** Longest accepted input, in UTF-16 code units, summed over all chunks. Default: 16 Mi. */
@@ -135,7 +121,7 @@ const XML_DECL =
  * and an `end`. Text events carry decoded text (entities resolved, CDATA included); adjacent text
  * may arrive as several events.
  *
- * @category parsing
+ * @category types
  */
 export type Event =
   | { readonly type: "start"; readonly name: string; readonly attrs: ReadonlyArray<readonly [string, string]> }
@@ -758,9 +744,11 @@ export function* events(
  * @param options - Input size (across all chunks) and nesting limits.
  * @example
  * ```ts
+ * let count = 0;
  * const res = await fetch("https://example.com/feed.xml");
  * for await (const r of Xml.eventsAsync(res.body!)) {
- *   const e = r.getOrThrow();
+ *   if (!r.ok) { console.error(r.error.message); break; }
+ *   const e = r.value;
  *   if (e.type === "start" && e.name === "item") count++;
  * }
  * ```
@@ -850,8 +838,10 @@ async function* steps(
  * @param options - Input size and nesting limits.
  * @example
  * ```ts
- * for await (const r of Xml.eventChunks(body)) {
- *   for (const e of r.getOrThrow()) if (e.type === "start") count++;
+ * let count = 0;
+ * for await (const r of Xml.eventChunks(["<items>", "<item/></items>"])) {
+ *   if (!r.ok) { console.error(r.error.message); break; }
+ *   for (const e of r.value) if (e.type === "start") count++;
  * }
  * ```
  * @category parsing
@@ -881,7 +871,7 @@ export async function* eventChunks(
 /**
  * A child of an {@link Element}: another element, or a run of text.
  *
- * @category model
+ * @category types
  */
 export type Node = Element | string;
 
@@ -905,7 +895,7 @@ type Scope = ReadonlyMap<string, string>;
  * // '<p:order xmlns:p="urn:p" id="7"><p:total>9.50</p:total></p:order>'
  * ```
  *
- * @category model
+ * @category types
  */
 export class Element {
   /** The qualified name as written: `local` or `prefix:local`. */
@@ -927,7 +917,7 @@ export class Element {
   }
 
   /**
-   * An element with a single text child: `<name>text</name>`.
+   * Create an element with a single text child: `<name>text</name>`.
    *
    * @param name - The qualified name.
    * @param text - The text content (escaped when written).
@@ -935,6 +925,7 @@ export class Element {
    * ```ts
    * Xml.Element.leaf("total", "9.50").canonical().getOrThrow(); // "<total>9.50</total>"
    * ```
+   * @category construction
    */
   static leaf(name: string, text: string): Element {
     return new Element(name).addText(text);
@@ -954,9 +945,9 @@ export class Element {
   // -- building (mutating, chainable) ---------------------------------------
 
   /**
-   * A deep copy: changing the copy (adding a signature, say) leaves the original alone.
+   * Copy the entire subtree so edits to the copy leave the original unchanged.
    *
-   * @category building
+   * @category construction
    */
   clone(): Element {
     const copy = new Element(this.name, this.uri);
@@ -971,7 +962,7 @@ export class Element {
    *
    * @param name - The attribute name.
    * @param value - The value (escaped when written).
-   * @category building
+   * @category updates
    */
   attr(name: string, value: string): this {
     const slot = this.attrs.find(([n]) => n === name);
@@ -984,7 +975,7 @@ export class Element {
    * Append a child element.
    *
    * @param child - The element to append.
-   * @category building
+   * @category updates
    */
   add(child: Element): this {
     this.children.push(child);
@@ -995,7 +986,7 @@ export class Element {
    * Append a child element only when there is one; for optional fields.
    *
    * @param child - The element, or `null`/`undefined` to do nothing.
-   * @category building
+   * @category updates
    */
   addOpt(child: Element | null | undefined): this {
     return child ? this.add(child) : this;
@@ -1005,7 +996,7 @@ export class Element {
    * Append a text child.
    *
    * @param text - The text (escaped when written).
-   * @category building
+   * @category updates
    */
   addText(text: string): this {
     this.children.push(text);
@@ -1017,7 +1008,7 @@ export class Element {
    *
    * @param index - Position in {@link Element.children}.
    * @param child - The element to insert.
-   * @category building
+   * @category updates
    */
   insert(index: number, child: Element): this {
     this.children.splice(index, 0, child);
@@ -1121,7 +1112,8 @@ export class Element {
    * @returns The text, or `undefined` when the child is missing or empty.
    * @example
    * ```ts
-   * doc.getValue("total"); // "9.50" for <total>\n  9.50\n</total>
+   * const doc = Xml.parse("<order><total> 9.50 </total></order>").getOrThrow();
+   * doc.getValue("total"); // "9.50"
    * ```
    * @category reading
    */
@@ -1327,7 +1319,8 @@ function build(tokens: Iterable<Event>): Element {
  *
  * @param v - XML text. A leading BOM is ignored.
  * @param options - Input size (default 16 MiB) and nesting (default 256) limits.
- * @returns `Ok` with the root element, or `Err` with a {@link ParseError} carrying `line` and `column`.
+ * @returns The root element or a {@link ParseError} for malformed XML or exceeded limits.
+ *   Syntax errors include `line` and `column` when available.
  * @example
  * ```ts
  * Xml.parse("<a><b>1</b></a>").getOrThrow().get("b")!.value(); // "1"
@@ -1342,7 +1335,10 @@ export const parse = (v: string, options?: ParseOptions): Result<Element, ParseE
 // elements
 // ----------------------------------------------------------------------------
 
-/** Limits for {@link elements}: the scanner's, plus a cap on one collected element. */
+/**
+ * Limits for {@link elements}: the scanner's, plus a cap on one collected element.
+ * @category configuration
+ */
 export interface ElementsOptions extends ParseOptions {
   /**
    * The most one collected element may hold, counted in UTF-16 code units of its names,
@@ -1396,9 +1392,10 @@ const matches = (seg: Segment, name: string, uri: string | undefined): boolean =
  * @param options - Scanner limits, and `maxElementSize`.
  * @example
  * ```ts
+ * const body = ['<lote><factura id="42"/></lote>'];
  * for await (const r of Xml.elements(body, ["lote", "factura"])) {
- *   const factura = r.getOrThrow();
- *   console.log(factura.getAttr("id"));
+ *   if (r.ok) console.log(r.value.getAttr("id")); // "42"
+ *   else console.error(r.error.message);
  * }
  * ```
  * @category parsing
@@ -1475,7 +1472,10 @@ export async function* elements(
 // decode: XML straight into a validated value, guided by the schema's own shape
 // ----------------------------------------------------------------------------
 
-/** A JSON Schema document (any draft); only the parts {@link decode} reads are used. */
+/**
+ * A JSON Schema document (any draft); only the parts {@link decode} reads are used.
+ * @category types
+ */
 export type JsonSchema = { readonly [key: string]: unknown };
 
 /** What a schema node means for XML: a text leaf, an object, or a repeated element. */
@@ -1644,7 +1644,10 @@ class Builder {
   }
 }
 
-/** Options for decoding with a {@link Shape}: the scanner's limits, and how much to check. */
+/**
+ * Options for decoding with a {@link Shape}: the scanner's limits, and how much to check.
+ * @category configuration
+ */
 export interface DecodeOptions extends ParseOptions {
   /**
    * `"all"` (default) checks the whole document for well-formedness, including the parts the
@@ -1661,7 +1664,10 @@ export interface DecodeOptions extends ParseOptions {
   readonly arrays?: ReadonlyArray<string>;
 }
 
-/** Options for {@link shape}. */
+/**
+ * Options for {@link shape}.
+ * @category configuration
+ */
 export interface ShapeOptions {
   /**
    * The schema's input as a JSON Schema, for libraries that do not expose one themselves (for
@@ -1694,12 +1700,16 @@ export class Shape<S extends StandardSchemaV1 = StandardSchemaV1> {
    * @param v - XML text.
    * @param options - Input size and nesting limits.
    * @returns `Ok` with the schema's output, or `Err` with a {@link ParseError} (not well-formed)
-   *   or a `SchemaError` (value rejected).
+   *   or `SchemaError` (value rejected). A promise returns `AsyncSchemaError`; a thrown validator
+   *   returns `ValidatorError`.
    * @example
    * ```ts
-   * const Invoice = Xml.shape(InvoiceSchema).getOrThrow();
-   * const r = Invoice.decode(text); // compiled once, reused per document
+   * import { z } from "zod";
+   *
+   * const Invoice = Xml.shape(z.object({ total: z.number() })).getOrThrow();
+   * Invoice.decode("<i><total>9</total></i>").getOrThrow(); // { total: 9 }
    * ```
+   * @category decoding
    */
   decode(
     v: string,
@@ -1716,15 +1726,21 @@ export class Shape<S extends StandardSchemaV1 = StandardSchemaV1> {
   }
 
   /**
-   * {@link Shape.decode} for input that arrives in pieces, and for schemas that validate
-   * asynchronously.
+   * Decode chunks with the compiled mapping and await validation.
    *
    * @param chunks - `Uint8Array` or string chunks, split anywhere.
    * @param options - Input size and nesting limits.
+   * @returns The validated value, `ParseError` for invalid input, `SchemaError` for reported
+   *   issues or `ValidatorError` if validation throws or rejects.
    * @example
    * ```ts
-   * const r = await Invoice.decodeAsync(response.body);
+   * import { z } from "zod";
+   *
+   * const Invoice = Xml.shape(z.object({ total: z.number() })).getOrThrow();
+   * const r = await Invoice.decodeAsync(["<i><total>9", "</total></i>"]);
+   * if (r.ok) console.log(r.value.total); // 9
    * ```
+   * @category decoding
    */
   decodeAsync(
     chunks: Source<Uint8Array | string>,
@@ -1759,6 +1775,8 @@ const cache = new WeakMap<object, Shape>();
  *   read or is not something XML can be decoded into (a choice between shapes, a root array).
  * @example
  * ```ts
+ * import { z } from "zod";
+ *
  * const Invoice = Xml.shape(z.object({ "@id": z.coerce.number(), total: z.number() })).getOrThrow();
  * Invoice.decode(`<i id="7"><total>9.5</total></i>`).getOrThrow(); // { "@id": 7, total: 9.5 }
  * ```
@@ -1812,10 +1830,13 @@ export function shape<S extends StandardSchemaV1>(schema: S, options?: ShapeOpti
  * @param schema - Any Standard Schema; see {@link shape}.
  * @param v - XML text.
  * @param options - Input size and nesting limits, `check` (see {@link DecodeOptions}), and `json` (see {@link ShapeOptions}).
- * @returns `Ok` with the schema's output, or `Err` with a {@link ParseError}, {@link ShapeError}
- *   or `SchemaError`.
+ * @returns The validated value, {@link ParseError} for invalid XML, {@link ShapeError} for an
+ *   unsupported mapping, `SchemaError` for reported issues, `AsyncSchemaError` for a promise,
+ *   or `ValidatorError` if validation throws.
  * @example
  * ```ts
+ * import { z } from "zod";
+ *
  * const Invoice = z.object({
  *   "@id": z.coerce.number(),
  *   total: z.number(),
@@ -1841,14 +1862,20 @@ export function decode<S extends StandardSchemaV1>(
 }
 
 /**
- * {@link decode} for input that arrives in pieces, and for schemas that validate asynchronously.
+ * Decode chunks and await validation. An unsupported mapping returns {@link ShapeError}.
  *
  * @param schema - Any Standard Schema.
  * @param chunks - `Uint8Array` or string chunks, split anywhere.
  * @param options - Input size and nesting limits, and `json`.
+ * @returns The validated value, `ParseError` for invalid input, `SchemaError` for reported
+ *   issues or `ValidatorError` if validation throws or rejects.
  * @example
  * ```ts
- * const r = await Xml.decodeAsync(Invoice, response.body);
+ * import { z } from "zod";
+ *
+ * const Invoice = z.object({ total: z.number() });
+ * const r = await Xml.decodeAsync(Invoice, ["<i><total>9", "</total></i>"]);
+ * if (r.ok) console.log(r.value.total); // 9
  * ```
  * @category decoding
  */
@@ -1874,7 +1901,10 @@ export function decodeAsync(
 // toValue: a plain value for any schema to validate
 // ----------------------------------------------------------------------------
 
-/** Options for {@link toValue}. */
+/**
+ * Options for {@link toValue}.
+ * @category configuration
+ */
 export interface ValueOptions extends ParseOptions {
   /** Element names (local names) that are always arrays, even when they occur once or not at all. */
   readonly arrays?: ReadonlyArray<string>;
@@ -1941,7 +1971,7 @@ class ValueBuilder {
 
 /**
  * Turn a document into a plain value, with no schema involved: the input for any Standard
- * Schema validator (`Schema.parse(schema, Xml.toValue(text).getOrThrow())`).
+ * Schema validator after checking the result of {@link toValue}.
  *
  * - An element with no attributes and no child elements is its text (`<a>x</a>` → `"x"`, `<a/>` →
  *   `""`).
@@ -1984,7 +2014,8 @@ export function toValue(v: string, options?: ValueOptions): Result<unknown, Pars
  * @param options - Input size and nesting limits, and `arrays`.
  * @example
  * ```ts
- * const value = (await Xml.toValueAsync(response.body)).getOrThrow();
+ * const value = await Xml.toValueAsync(["<i><name>Ada", "</name></i>"]);
+ * if (value.ok) console.log(value.value); // { name: "Ada" }
  * ```
  * @category decoding
  */

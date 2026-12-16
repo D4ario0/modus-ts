@@ -1,18 +1,15 @@
 /**
- * Cryptography on the platform's Web Crypto API. Every operation returns a promise of a `Result`.
- * Keys are `CryptoKey` objects, which can be non-extractable so the secret never enters
- * JavaScript. Native code runs the work, which makes large payloads and password hashing fast.
+ * Hash, authenticate, encrypt and sign messages with Web Crypto. Generate, exchange and transport
+ * keys as `CryptoKey` objects. Operations return asynchronous results with `CryptoError` on failure.
  *
- * Web Crypto only offers what the platform implements. For SHA-3, BLAKE, ChaCha, scrypt or plain
- * byte keys, use `@modus.ts/crypto/Sync`.
+ * For SHA-3, BLAKE, ChaCha, scrypt or raw byte keys, use `@modus.ts/crypto/Sync`.
  *
  * @example
  * ```ts
- * import { Aead, Hash } from "@modus.ts/crypto";
+ * import { Hash } from "@modus.ts/crypto";
  *
- * const digest = (await Hash.digest(bigPayload)).getOrThrow();
- * const key = (await Aead.generateKey()).getOrThrow();
- * const sealed = (await Aead.encrypt("hello", key)).getOrThrow();
+ * const digest = await Hash.digest("hello");
+ * if (digest.ok) console.log(digest.value.length); // 32
  * ```
  * @module
  */

@@ -20,6 +20,7 @@ function documentation(comment?: Comment, { summary = true } = {}) {
   for (const text of tagText(comment, '@throws')) parts.push('**Throws** ' + text);
   const examples = tagText(comment, '@example');
   if (examples.length) parts.push('**Example**', ...examples);
+  for (const text of tagText(comment, '@see')) parts.push('**See also** ' + text);
   return parts.filter(Boolean).join('\n\n');
 }
 
@@ -60,9 +61,8 @@ function memberDocs(item: DeclarationReflection, aliases: string[] = []) {
     const first = <T,>(pick: (fn: SignatureReflection) => T | undefined) =>
       signatures.map(pick).find(value => value !== undefined && value !== '');
     const documented = signatures.find(fn => fn.comment?.blockTags.length) ?? signatures[0]!;
-    // A lone argument is already named and typed in the signature; list parameters only when there are several.
     const widest = [...signatures].sort((a, b) => (b.parameters?.length ?? 0) - (a.parameters?.length ?? 0))[0]!;
-    const params = (widest.parameters?.length ?? 0) < 2 ? [] : widest.parameters!.flatMap(p => {
+    const params = (widest.parameters ?? []).flatMap(p => {
       const description = prose(p.comment?.summary);
       return description ? ['- `' + p.name + '` ' + description] : [];
     });
@@ -147,7 +147,13 @@ function groupedMembers(mod: ContainerReflection, entry?: string) {
       return memberDocs(item, aliases.get(item.name)?.sort());
     }),
   ].join('\n\n'));
-  return { sections, kinds, exports: children.length };
+  // A compact index of every group, so a reader can pick an operation before loading the full reference.
+  const inventory = members.length <= 4 ? '' : [
+    '| Group | Operations |', '|---|---|',
+    ...[...groups].map(([label, items]) =>
+      '| ' + label + ' | ' + items.map(i => `[${i.name}](#${slug(i.name)})`).sort((x, y) => x.localeCompare(y)).join(', ') + ' |'),
+  ].join('\n');
+  return { sections, kinds, inventory, exports: children.length };
 }
 
 async function convert(root: string, modules: ReturnType<typeof publicModules>) {
@@ -170,10 +176,11 @@ async function convert(root: string, modules: ReturnType<typeof publicModules>) 
     const { title, summary, id, statement } = entry;
     const description = summary || title + ' API';
     const intro = documentation(mod.comment) || summary || `${title} API.`;
-    const { sections, kinds, exports } = groupedMembers(mod, path);
+    const { sections, kinds, inventory, exports } = groupedMembers(mod, path);
     const meta = `<p class="api-meta">${exports} export${exports === 1 ? '' : 's'} · ` +
       `${sections.length} group${sections.length === 1 ? '' : 's'}</p>`;
-    const body = [code(statement), entry.narrative, intro, meta, ...sections].filter(Boolean).join('\n\n');
+    const importBlock = intro.includes(statement) ? undefined : code(statement);
+    const body = [importBlock, entry.narrative, intro, meta, inventory, ...sections].filter(Boolean).join('\n\n');
     return { id, title, description, body, kinds };
   });
 }

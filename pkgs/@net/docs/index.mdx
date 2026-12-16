@@ -7,7 +7,7 @@ description: Network values without I/O. Parse, format and compare IPv4 and IPv6
 pnpm add @modus.ts/net modus.ts
 ```
 
-Use **`@modus.ts/net`** to validate and compare IP addresses and ranges, for example in allow lists or certificate name constraints. It does no DNS lookups or networking and imports no Node built-ins.
+Use **`@modus.ts/net`** to validate and compare IP addresses and ranges, for example in allow lists or certificate name constraints. It does no networking and imports no Node built-ins. DNS is a port; the Node adapter is `Dns.system` in `@modus.ts/node`.
 
 ```ts
 import { Ip } from "@modus.ts/net";
@@ -20,7 +20,11 @@ const permitted = client.ok && Ip.contains(allowed, client.value); // true
 | Module | Use it for |
 |---|---|
 | `Ip` | Strict address and CIDR parsing, RFC 5952 formatting, byte and netmask conversion, containment |
-| `NetError` | The error every parser returns, with kind `InvalidAddress` or `InvalidNetwork` |
+| `IpInterface` | An address with its prefix (`192.0.2.5/24`) and the network it belongs to |
+| `Host` | Domain name validation, `host:port` parsing and formatting with bracketed IPv6 |
+| `Dns` | The `Dns` port (lookup, record queries, reverse), record types and `DnsError`. Adapter: `@modus.ts/node` `Dns.system` |
+| `AddressResolver` | Resolve `host:port` to socket addresses through a `Dns` port |
+| `NetError` | The error every parser returns, with kind `InvalidAddress`, `InvalidNetwork`, `InvalidHost` or `InvalidPort` |
 
 ## Handling failures
 

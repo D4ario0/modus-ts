@@ -1,7 +1,9 @@
 /**
- * Base45 encoding (RFC 9285). Every output character is in the QR alphanumeric charset, so a
- * payload fits QR alphanumeric mode at 5.5 bits per character instead of byte mode's 8.
- * Output is uppercase; decoding is case-sensitive, as the RFC requires.
+ * Encode UTF-8 text or bytes for QR alphanumeric mode and decode Base45
+ * (RFC 9285) back to bytes or text. Decoding is case-sensitive.
+ *
+ * Invalid Base45 returns a {@link DecodeError}. {@link decodeStr} also rejects
+ * bytes that are not valid UTF-8.
  *
  * @example
  * ```ts
@@ -19,7 +21,10 @@ import { Base45DecodeError as DecodeError } from "./EncodingError.ts";
 export { DecodeError };
 import * as Utf8 from "modus.ts/Utf8";
 
-/** The RFC 9285 alphabet, indexed by base45 digit value (0..44). */
+/**
+ * The RFC 9285 alphabet, indexed by base45 digit value (0..44).
+ * @category constants
+ */
 export const alphabet = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ $%*+-./:";
 
 const codes = /* @__PURE__ */ Uint8Array.from(alphabet, (c) => c.charCodeAt(0));

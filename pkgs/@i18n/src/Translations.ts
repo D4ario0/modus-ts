@@ -1,19 +1,22 @@
 /**
- * Define every message once, with one translation per locale, and read a locale as a plain object.
- * Missing translations and wrong placeholder values are compile-time errors.
+ * Define typed messages and plurals, resolve fallback locales and subscribe to language changes.
+ * Each message must provide the same placeholders across locales.
  * @example
  * ```ts
  * import { Translations } from "@modus.ts/i18n";
- * const i18n = Translations.make({
+ * const catalog = Translations.make({
  *   welcome: { en: "Welcome", es: "Bienvenido" },
  *   greet: { en: "Hello, {name}", es: "Hola, {name}" },
  * });
- * const { welcome, greet } = i18n.es;
- * greet({ name: "Ana" }); // "Hola, Ana"
+ * if (catalog.ok) {
+ *   const { welcome, greet } = catalog.value.es;
+ *   greet({ name: "Ana" }); // "Hola, Ana"
+ * }
  * ```
  * @module
  */
 import * as Ref from "modus.ts/Ref";
+import { Panic, Result, TaggedError } from "modus.ts/Result";
 import * as Num from "modus.ts/Num";
 import * as Obj from "modus.ts/Obj";
 import * as Str from "modus.ts/Str";
@@ -23,6 +26,7 @@ import * as Locale from "./Locale.ts";
 type Scalar = string | number | bigint;
 /** The other form handles any category without an explicit translation. */
 export type Plural = Readonly<Partial<Record<Intl.LDMLPluralRule, string>> & { other: string }>;
+/** A template or a set of plural forms selected by `count`. */
 export type Message = string | Plural;
 /** Each message maps locales to translations, as an object or a named tuple of locales. */
 export type Definitions = Readonly<Record<string, object>>;
@@ -55,6 +59,7 @@ export interface Store<T> {
   subscribe(listener: (current: T) => void): () => void;
 }
 
+/** Look up a dictionary by language tag or subscribe to locale changes. */
 export interface Accessors<D extends Definitions> {
   /** Resolve a runtime tag such as "es-EC". Unmatched or invalid tags use the default locale. */
   for(tag: string): Bound<D, LocalesOf<D>>;
@@ -68,34 +73,57 @@ export type Catalog<D extends Definitions> =
 const categories = /* @__PURE__ */ new Set(["zero", "one", "two", "few", "many", "other"]);
 const placeholder = /\{([^{}]+)\}/g;
 
-function fieldsOf(key: string, locale: string, message: Message): Set<string> {
-  const fail = (why: string): never => {
-    throw new TypeError("Invalid message " + key + " for " + locale + ": " + why);
-  };
+/** The placeholder names a message needs, or the reason it is malformed. */
+function fieldsOf(message: Message): Set<string> | string {
   const fields = new Set<string>();
   const plural = typeof message !== "string";
   if (plural) {
     if (!message || typeof message !== "object" || !Obj.has(message, "other") ||
-        Object.keys(message).some(name => !categories.has(name))) fail("plural forms need 'other'");
+        Object.keys(message).some(name => !categories.has(name))) return "plural forms need 'other'";
     fields.add("count");
   }
   for (const text of plural ? Object.values(message) : [message]) {
-    if (typeof text !== "string" || /[{}]/.test(text.replace(placeholder, ""))) fail("malformed template");
+    if (typeof text !== "string" || /[{}]/.test(text.replace(placeholder, ""))) return "malformed template";
     for (const match of text.matchAll(placeholder)) fields.add(match[1]);
   }
   return fields;
 }
 
 /**
- * Build typed per-locale dictionaries. Invalid definitions throw TypeError, like
- * NamedTuple.define, because they are programmer errors that the types normally catch.
- * Plural rules follow the translation's language, while numbers follow the requested locale.
- * Calls at runtime throw TypeError if a value or count is missing, which types prevent.
+ * The definitions are not a valid catalog. Check `kind`:
+ * `InvalidLocale` for a tag that is not canonical, `UnknownFallback`, `MissingTranslation`,
+ * `InvalidMessage` for a malformed template or plural, and `PlaceholderMismatch` between locales.
+ * @category errors
+ */
+export class TranslationsError extends /* @__PURE__ */ TaggedError("Translations.TranslationsError")<{
+  kind: "InvalidLocale" | "UnknownFallback" | "MissingTranslation" | "InvalidMessage" | "PlaceholderMismatch";
+  message: string;
+}> {}
+
+/**
+ * Build a catalog with one dictionary per locale. Plural rules follow the translation’s
+ * language; number formatting follows the requested locale.
+ * @param options - `fallback` defaults to the first declared locale.
+ * @returns A catalog with `for(tag)` for lookup and `store(tag)` for subscriptions, or a
+ *   `TranslationsError` for invalid locale tags, an unknown fallback, missing translations,
+ *   malformed templates or inconsistent placeholders. The compiler already rejects most of
+ *   these in literals, so the error mainly guards definitions loaded at runtime. Message
+ *   functions are plain: calling one without the values the types require is a bug and raises a `Panic`.
+ * @example
+ * ```ts
+ * const messages = Translations.make({
+ *   items: { en: { one: "{count} item", other: "{count} items" } },
+ * }).getOrThrow();
+ * messages.for("en-GB").items({ count: 2 }); // "2 items"
+ * ```
+ * @category construction
  */
 export function make<const D extends Definitions>(
   definitions: D & { readonly [K in keyof D]: Readonly<Record<LocalesOf<D>, Message>> },
   options: { fallback?: LocalesOf<D> } = {},
-): Catalog<D> {
+): Result<Catalog<D>, TranslationsError> {
+  const invalid = (kind: TranslationsError["kind"], message: string) =>
+    Result.error(new TranslationsError({ kind, message })) as Result<never, TranslationsError>;
   const keys = Object.keys(definitions);
   const table: Record<string, Record<string, Message>> = Object.fromEntries(keys.map(key => {
     const entry: object = definitions[key];
@@ -107,21 +135,22 @@ export function make<const D extends Definitions>(
   const canonical = new Map<string, string>();
   for (const tag of locales) {
     if (Locale.parse(tag)?.toString() !== tag || tag === "for") {
-      throw new TypeError("Locale must be a canonical language tag: " + tag);
+      return invalid("InvalidLocale", "Locale must be a canonical language tag: " + tag);
     }
     canonical.set(tag, tag);
   }
   const fallback = options.fallback ?? locales[0];
-  if (!canonical.has(fallback)) throw new TypeError("Unknown fallback locale: " + fallback);
+  if (!canonical.has(fallback)) return invalid("UnknownFallback", "Unknown fallback locale: " + fallback);
   for (const key of keys) {
     const entry = table[key];
     let expected: Set<string> | undefined;
     for (const tag of locales) {
-      if (!Obj.has(entry, tag)) throw new TypeError("Missing " + tag + " translation for " + key);
-      const fields = fieldsOf(key, tag, entry[tag]);
+      if (!Obj.has(entry, tag)) return invalid("MissingTranslation", "Missing " + tag + " translation for " + key);
+      const fields = fieldsOf(entry[tag]);
+      if (typeof fields === "string") return invalid("InvalidMessage", "Invalid message " + key + " for " + tag + ": " + fields);
       expected ??= fields;
       if (fields.size !== expected.size || [...fields].some(name => !expected!.has(name))) {
-        throw new TypeError("Placeholders of " + key + " differ in " + tag);
+        return invalid("PlaceholderMismatch", "Placeholders of " + key + " differ in " + tag);
       }
     }
   }
@@ -131,14 +160,14 @@ export function make<const D extends Definitions>(
     const numbers = new Intl.NumberFormat(formatLocale);
     return Object.freeze(Obj.fromEntries(keys.map(key => {
       const message: Message = table[key][catalog];
-      const fields = fieldsOf(key, catalog, message);
+      const fields = fieldsOf(message) as Set<string>; // Validated above.
       if (typeof message === "string" && fields.size === 0) return [key, message];
       return [key, (values: Record<string, Scalar> = {}) => {
         let text = message;
         if (typeof text !== "string") {
           const count = Obj.get(values, "count");
           if (typeof count !== "number" || !Num.isFinite(count)) {
-            throw new TypeError("Expected a finite numeric count for " + key);
+            throw new Panic("Expected a finite numeric count for " + key, new TypeError("Invalid count"));
           }
           text = text[rules.select(count)] ?? text.other;
         }
@@ -146,7 +175,7 @@ export function make<const D extends Definitions>(
           const value = Obj.get(values, name);
           if (Str.isString(value)) return value;
           if (typeof value === "number" || typeof value === "bigint") return numbers.format(value);
-          throw new TypeError("Missing value for {" + name + "} in " + key);
+          throw new Panic("Missing value for {" + name + "} in " + key, new TypeError("Missing value"));
         });
       }];
     })));
@@ -180,5 +209,5 @@ export function make<const D extends Definitions>(
       subscribe: dictionary.subscribe,
     };
   };
-  return Object.freeze(result) as Catalog<D>;
+  return Result.ok(Object.freeze(result) as Catalog<D>) as Result<Catalog<D>, TranslationsError>;
 }

@@ -6,6 +6,7 @@ const icons: Record<string, string> = {
   'data-structures': 'M12 3v6M5 15v-6h14v6M2 15h6v6H2zM16 15h6v6h-6zM9 1h6v4H9z',
   encoding: 'M8 5l-7 7 7 7M16 5l7 7-7 7M14 3l-4 18',
   http: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM2 12h20M12 2c3 3 4 6.5 4 10s-1 7-4 10c-3-3-4-6.5-4-10s1-7 4-10z',
+  persistence: 'M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3zM4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3',
   log: 'M2 4h20v16H2zM6 9l3 3-3 3M12 15h5',
   math: 'M3 8h18M3 16h18M10 3L6 21M18 3l-4 18',
   crypto: 'M7 11V8a5 5 0 0 1 10 0v3M5 11h14v10H5z',
@@ -16,7 +17,7 @@ const icons: Record<string, string> = {
   browser: 'M2 4h20v16H2zM2 9h20M6 6.5h.01M9 6.5h.01',
 };
 
-const order = ['core', 'data-structures', 'encoding', 'http', 'math', 'crypto', 'pki', 'net', 'i18n', 'node', 'browser'];
+const order = ['core', 'data-structures', 'encoding', 'http', 'persistence', 'math', 'crypto', 'pki', 'net', 'i18n', 'node', 'browser'];
 
 export interface ModuleGroup { id: string; label: string; icon: string }
 

@@ -10,7 +10,8 @@
  * import { Hash, Kdf, KeyAgreement } from "@modus.ts/crypto/Sync";
  *
  * const mine = KeyAgreement.generateKey("X25519").getOrThrow();
- * const secret = KeyAgreement.derive("X25519", mine.privateKey, theirPublicKey);
+ * const peer = KeyAgreement.generateKey("X25519").getOrThrow();
+ * const secret = KeyAgreement.derive("X25519", mine.privateKey, peer.publicKey);
  * const key = secret.flatMap(s => Kdf.hkdf(Hash.sha256, s, { info: "session v1" }));
  * ```
  * @module
@@ -43,6 +44,8 @@ function curve(operation: string, algorithm: Algorithm) {
  *
  * @param algorithm - X25519 by default.
  * @returns The private and public key bytes. NIST public keys are uncompressed SEC1 points.
+ *   A `CryptoError` reports unavailable randomness or key generation failure.
+ * @category keys
  */
 export function generateKey(algorithm: Algorithm = "X25519"): Result<KeyPair, CryptoError> {
   const operation = "Sync.KeyAgreement.generateKey";
@@ -64,6 +67,9 @@ export function generateKey(algorithm: Algorithm = "X25519"): Result<KeyPair, Cr
  * Derive the public key that belongs to a private key.
  *
  * @param options - `compressed: true` returns a compressed point for NIST curves.
+ *
+ * @returns Public key bytes or a `CryptoError` with reason `InvalidKey` for an invalid private key.
+ * @category keys
  */
 export function publicKey(
   algorithm: Algorithm, privateKey: Uint8Array, options: { compressed?: boolean } = {},
@@ -87,6 +93,7 @@ export function publicKey(
  * @param peerPublicKey - 32 bytes for X25519, or a compressed or uncompressed point for ECDH.
  * @returns 32 bytes for X25519, or the x-coordinate for ECDH: 32, 48 or 66 bytes. A peer key that
  *   is not on the curve, or an X25519 key that would give an all-zero secret, is an InvalidKey error.
+ * @category key derivation
  */
 export function derive(
   algorithm: Algorithm, privateKey: Uint8Array, peerPublicKey: Uint8Array,

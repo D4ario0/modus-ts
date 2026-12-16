@@ -1,5 +1,6 @@
 /**
- * Read request `Cookie` headers and build `Cookie` and `Set-Cookie` values.
+ * Read request cookies, build `Cookie` and `Set-Cookie` headers and adapt a
+ * framework's cookie API to a request-scoped jar.
  * Append each response cookie separately with `headers.append("Set-Cookie", value)`.
  *
  * @example
@@ -43,7 +44,10 @@ export interface Options {
   partitioned?: boolean;
 }
 
-/** Cookie attributes passed to the framework when writing a cookie. */
+/**
+ * Cookie attributes passed to the framework when writing a cookie.
+ * @category configuration
+ */
 export interface CookieSetOptions {
   readonly path: string;
   /** Seconds until expiry. */
@@ -66,9 +70,15 @@ export interface CookieJar {
   delete(name: string, options: { readonly path: string }): void;
 }
 
-/** Adapt a framework's cookie operations for one request. */
+/**
+ * Adapt a framework's cookie operations for one request.
+ * @category construction
+ */
 export const CookieJar = {
-  /** Keep the original receiver when delegating to framework methods. */
+  /**
+   * Keep the original receiver when delegating to framework methods.
+   * @category construction
+   */
   make(adapter: CookieJar): CookieJar {
     return {
       get: (name) => adapter.get(name),
@@ -86,7 +96,7 @@ export const CookieJar = {
  * const error = Cookies.CookiesError.fromReason("InvalidCookieName");
  * Cookies.isCookiesError(error); // true
  * ```
- * @category guards
+ * @category inspection
  */
 export const isCookiesError = (value: unknown): value is CookiesError =>
   value instanceof CookiesError;
@@ -157,7 +167,7 @@ function encode(write: () => string): Result<string, CookiesError> {
  * value is percent-encoded exactly once.
  *
  * @param cookies - One value per cookie name.
- * @returns `Ok` with the header value (an empty string for an empty record), or `Err` with a {@link CookiesError}.
+ * @returns `Ok` with the header value (an empty string for an empty record), or `Err` with a {@link CookiesError} for an invalid name or unencodable value.
  * @example
  * ```ts
  * Cookies.stringify({ city: "New York", theme: "dark" });
@@ -181,7 +191,7 @@ export const stringify = (
  * @param name - A nonempty HTTP token.
  * @param value - The raw value to percent-encode.
  * @param options - Optional lifetime, scope and browser attributes.
- * @returns `Ok` with the header value, or `Err` with a {@link CookiesError}.
+ * @returns The header value or a {@link CookiesError} for an invalid name, value or attribute.
  * @example
  * ```ts
  * const headers = new Headers();
@@ -240,7 +250,7 @@ export const serialize = (
  *
  * @param name - The name used when setting the cookie.
  * @param options - Match the original path and domain. Omit the domain for a host-only cookie.
- * @returns `Ok` with the expiration header value, or `Err` with a {@link CookiesError}.
+ * @returns The expiration header or a {@link CookiesError} for an invalid name or attribute.
  * @example
  * ```ts
  * Cookies.remove("theme", { path: "/" });

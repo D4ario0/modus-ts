@@ -4,6 +4,8 @@
  * @example
  * ```ts
  * import { Kdf } from "@modus.ts/crypto";
+ * const secret = crypto.getRandomValues(new Uint8Array(32));
+ * const salt = crypto.getRandomValues(new Uint8Array(16));
  * const bytes = await Kdf.hkdf(secret, { salt, info: "app/v1" });
  * ```
  * @module
@@ -31,7 +33,12 @@ function params(operation: string, options: Options) {
   return Result.ok({ hash, salt: input(options.salt), bits: length * 8 });
 }
 
-/** Derive a context-specific key from high-entropy secret bytes. */
+/**
+ * Derive a context-specific key from high-entropy secret bytes.
+ *
+ * @returns Derived bytes (32 by default) or a `CryptoError` for an unsupported hash, invalid length or provider failure.
+ * @category key derivation
+ */
 export const hkdf = (secret: Uint8Array, options: Options & { info: string | Uint8Array }) =>
   Result.gen(async function* () {
     const web = yield* provide("Kdf.hkdf", options.provider);
@@ -42,7 +49,12 @@ export const hkdf = (secret: Uint8Array, options: Options & { info: string | Uin
       .map(derived => new Uint8Array(derived));
   });
 
-/** Derive bytes with an explicit PBKDF2 iteration count and salt. */
+/**
+ * Derive bytes with an explicit PBKDF2 iteration count and salt.
+ *
+ * @returns Derived bytes (32 by default) or a `CryptoError` for invalid parameters or provider failure.
+ * @category key derivation
+ */
 export const pbkdf2 = (password: string | Uint8Array, options: Options & { iterations: number }) =>
   Result.gen(async function* () {
     const web = yield* provide("Kdf.pbkdf2", options.provider);

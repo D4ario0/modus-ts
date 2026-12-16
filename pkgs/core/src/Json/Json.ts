@@ -1,13 +1,8 @@
 /**
- * JSON parsing and serialization that return a `Result` instead of throwing.
- *
- * - {@link parse} gives an `unknown` value, or a {@link JsonError} for malformed text.
- * - {@link decode} parses and validates in one step with any Standard Schema, so the result has
- *   the schema's type. {@link decodeAsync} does the same for schemas that validate asynchronously.
- * - {@link stringify} fails with a {@link JsonError} for values JSON cannot hold, such as
- *   circular references and bigints, instead of throwing.
- *
- * `Toml` and `Yaml` also support `parse`, `decode` and `decodeAsync`.
+ * Parse, validate and serialize JSON with typed failures. {@link parse} returns an unknown
+ * value. Choose {@link decode} for synchronous Standard Schema validation or
+ * {@link decodeAsync} for validators that may return a promise. Invalid JSON and
+ * serialization failures produce `JsonError`; validation failures retain their schema errors.
  *
  * @example
  * ```ts
@@ -56,15 +51,16 @@ export const parse = (v: string): Result<unknown, JsonError> =>
   Result.try(() => JSON.parse(v) as unknown, (cause) => new JsonError({ cause, message: "Invalid JSON" }));
 
 /**
- * Parse Json and validate it with any Standard Schema, in one step.
+ * Parse JSON and validate it with any Standard Schema, in one step.
  *
  * @param schema - Any Standard Schema (Zod, Valibot, ArkType...).
- * @param v - Json text.
- * @returns `Ok` with the schema's output, or `Err` with a {@link JsonError} (not valid Json) or a
+ * @param v - JSON text.
+ * @returns `Ok` with the schema's output, or `Err` with a {@link JsonError} (not valid JSON) or a
  *   `SchemaError` (value rejected). A schema that validates asynchronously is an
- *   `AsyncSchemaError`; use {@link decodeAsync} for it.
+ *   `AsyncSchemaError`; use {@link decodeAsync} for it. A thrown validator exception becomes `ValidatorError`.
  * @example
  * ```ts
+ * import * as z from "zod";
  * Json.decode(z.object({ port: z.number() }), '{"port":8080}').getOrThrow(); // { port: 8080 }
  * ```
  * @category decoding
@@ -78,13 +74,18 @@ export const decode = <S extends StandardSchemaV1>(
 };
 
 /**
- * {@link decode} for schemas that may validate asynchronously.
+ * Parse JSON and await validation with a synchronous or asynchronous schema.
  *
  * @param schema - Any Standard Schema, sync or async.
- * @param v - Json text.
+ * @param v - JSON text.
+ * @returns `JsonError` for malformed JSON, `SchemaError` for reported issues or
+ * `ValidatorError` if validation throws or rejects.
  * @example
  * ```ts
- * const r = await Json.decodeAsync(schema, text);
+ * import { Json } from "modus.ts";
+ * import * as z from "zod";
+ * const result = await Json.decodeAsync(z.number(), "42");
+ * if (result.ok) console.log(result.value); // 42
  * ```
  * @category decoding
  */

@@ -11,12 +11,8 @@
  * ```ts
  * import { Tsp } from "@modus.ts/pki";
  *
- * const request = Tsp.request(file).getOrThrow();
- * const reply = await fetch(tsaUrl, { method: "POST", body: request.der,
- *   headers: { "content-type": "application/timestamp-query" } });
- * const response = Tsp.parseResponse(new Uint8Array(await reply.arrayBuffer())).getOrThrow();
- * const stamp = (await Tsp.verifyResponse(response, request)).getOrThrow();
- * stamp.time; // Unix seconds
+ * const request = Tsp.request("signed document");
+ * if (request.ok) console.log(request.value.hash); // "SHA-256"
  * ```
  * @module
  */
@@ -34,7 +30,10 @@ import { Oid } from "./internal/oid.ts";
 import { randomBytes, sha1, sha256, sha384, sha512, type Hasher } from "./internal/primitives.ts";
 import { hashOids } from "./internal/pss.ts";
 
-/** Why a time-stamp operation failed. */
+/**
+ * Why a time-stamp operation failed.
+ * @category errors
+ */
 export class TspError extends TaggedError("Tsp.TspError")<{
   message: string;
   /**
@@ -225,8 +224,10 @@ function randomPositive(size: number) {
  * @returns The request, or a TspError with reason `InvalidArgument`.
  * @example
  * ```ts
- * const request = Tsp.request(signerInfo.signature).getOrThrow(); // CAdES-T
+ * const request = Tsp.request("invoice", { hash: "SHA-384" });
+ * if (request.ok) console.log(request.value.hash); // "SHA-384"
  * ```
+ * @category construction
  */
 export function request(data: Uint8Array | string, options: RequestOptions = {}): Result<Request, TspError> {
   return Result.gen(function* () {
@@ -256,9 +257,10 @@ export function request(data: Uint8Array | string, options: RequestOptions = {})
  * @returns The request, or a TspError with reason `Malformed` or `Unsupported`.
  * @example
  * ```ts
- * const request = Tsp.parseRequest(body).getOrThrow();
- * request.hash; // "SHA-256"
+ * const request = Tsp.request("invoice", { nonce: 42n });
+ * request.flatMap(r => Tsp.parseRequest(r.der)).map(r => r.nonce); // Ok(42n)
  * ```
+ * @category parsing
  */
 export function parseRequest(der: Uint8Array): Result<Request, TspError> {
   return settle(Result.gen(function* () {
@@ -337,11 +339,14 @@ function tstInfo(bytes: Uint8Array): Result<TstInfo, Failure> {
 /**
  * Read a time-stamp token: a CMS ContentInfo holding a TSTInfo, as found in a response or
  * a signature's unsigned attributes. Nothing is verified.
+ * @returns The unverified token or a `TspError` for malformed or unsupported input.
  * @example
  * ```ts
- * const token = Tsp.parseToken(tokenBytes).getOrThrow();
- * token.info.time; // claimed time, not yet verified
+ * function claimedTime(bytes: Uint8Array) {
+ *   return Tsp.parseToken(bytes).map(token => token.info.time); // Not yet verified
+ * }
  * ```
+ * @category parsing
  */
 export function parseToken(bytes: Uint8Array): Result<Token, TspError> {
   return settle(Result.gen(function* () {
@@ -358,9 +363,13 @@ export function parseToken(bytes: Uint8Array): Result<Token, TspError> {
  * @returns The response, or a TspError with reason `Malformed` or `Unsupported`.
  * @example
  * ```ts
- * const response = Tsp.parseResponse(bytes).getOrThrow();
- * if (response.status > 1) console.log(response.failInfo); // ["badAlg"]
+ * function inspect(bytes: Uint8Array) {
+ *   const reply = Tsp.parseResponse(bytes);
+ *   if (reply.ok && reply.value.status > 1) console.warn(reply.value.failInfo);
+ *   return reply;
+ * }
  * ```
+ * @category parsing
  */
 export function parseResponse(bytes: Uint8Array): Result<Response, TspError> {
   return settle(Result.gen(function* () {
@@ -398,12 +407,17 @@ function tsaCertificate(cert: X509.Certificate, time: number) {
  * signingCertificateV2 or RFC 3161 v1), the TSA certificate's timeStamping usage and validity at
  * the stated time, and the message imprint against `data` or `digest`.
  *
- * @returns The verified time-stamp. Validate `certificate` with `Chain.validate`, at `time` or now.
+ * @returns The time-stamp or a `TspError` for a bad signature, invalid TSA certificate or mismatched imprint.
+ *   Validate `certificate` with `Chain.validate` separately.
  * @example
  * ```ts
- * const stamp = (await Tsp.verify(token, { data: file })).getOrThrow();
- * await Chain.validate(stamp.certificate, { trustAnchors, intermediates: token.signed.certificates });
+ * async function check(token: Tsp.Token, data: Uint8Array) {
+ *   const stamp = await Tsp.verify(token, { data });
+ *   if (!stamp.ok) console.warn(stamp.error.reason);
+ *   return stamp; // Still check the TSA certificate chain.
+ * }
  * ```
+ * @category verification
  */
 export function verify(token: Token, options: VerifyOptions): AsyncResult<Timestamp, TspError> {
   return Result.gen(async function* () {
@@ -435,10 +449,13 @@ export function verify(token: Token, options: VerifyOptions): AsyncResult<Timest
  * @returns The verified time-stamp, or a TspError. `Rejected` carries the status text and failure names.
  * @example
  * ```ts
- * const request = Tsp.request(file).getOrThrow();
- * // ...POST request.der and read the reply...
- * const stamp = (await Tsp.verifyResponse(Tsp.parseResponse(reply).getOrThrow(), request)).getOrThrow();
+ * async function check(bytes: Uint8Array, sent: Tsp.Request) {
+ *   const reply = Tsp.parseResponse(bytes);
+ *   if (!reply.ok) return reply;
+ *   return Tsp.verifyResponse(reply.value, sent);
+ * }
  * ```
+ * @category verification
  */
 export function verifyResponse(response: Response, sent: Request, options: Omit<VerifyOptions, "data" | "digest"> = {}): AsyncResult<Timestamp, TspError> {
   return Result.gen(async function* () {
@@ -467,10 +484,13 @@ export function verifyResponse(response: Response, sent: Request, options: Omit<
  *   `TsaCertificate` for a certificate without timeStamping usage, and `InvalidArgument` otherwise.
  * @example
  * ```ts
- * const tsa = { key, certificate: tsaCertificate, policy: "1.3.6.1.4.1.99999.1" };
- * const body = (await Tsp.respond(requestDer, tsa)).getOrThrow();
- * new Response(body, { headers: { "content-type": "application/timestamp-reply" } });
+ * async function reply(request: Uint8Array, tsa: Tsp.Authority) {
+ *   const body = await Tsp.respond(request, tsa);
+ *   if (!body.ok) console.warn(body.error.reason);
+ *   return body;
+ * }
  * ```
+ * @category construction
  */
 export function respond(der: Uint8Array, authority: Authority, options: RespondOptions = {}): AsyncResult<Uint8Array<ArrayBuffer>, TspError> {
   return Result.gen(async function* () {
@@ -512,11 +532,14 @@ function withoutCertificates(der: Uint8Array) {
 /**
  * Read the signature time-stamp tokens (id-aa-signatureTimeStampToken) in a signer's unsigned
  * attributes, as CAdES-T adds them. Verify each with {@link verify} and `data: info.signature`.
+ * @returns The tokens, an empty array if absent, or a `TspError` if a token cannot be parsed.
  * @example
  * ```ts
- * const [token] = Tsp.signatureTimestamps(signer.info).getOrThrow();
- * const stamp = (await Tsp.verify(token, { data: signer.info.signature })).getOrThrow();
+ * function count(info: Cms.SignerInfo) {
+ *   return Tsp.signatureTimestamps(info).map(tokens => tokens.length);
+ * }
  * ```
+ * @category inspection
  */
 export function signatureTimestamps(info: Cms.SignerInfo): Result<readonly Token[], TspError> {
   return settle(Result.gen(function* () {
@@ -539,12 +562,15 @@ export function signatureTimestamps(info: Cms.SignerInfo): Result<readonly Token
  * @param signedDer - The DER ContentInfo, such as `Cms.sign` output.
  * @param token - The token's ContentInfo, `response.token.bytes`.
  * @param signer - Index of the signer in `signerInfos`. Defaults to 0.
+ * @returns Updated DER or a `TspError` for invalid input, a missing signer or malformed token DER.
+ *   This does not authenticate the token.
  * @example
  * ```ts
- * const request = Tsp.request(Cms.parse(p7s).getOrThrow().signers[0].signature).getOrThrow();
- * // ...obtain a response...
- * const cadesT = Tsp.attach(p7s, response.token!.bytes).getOrThrow();
+ * function timestamp(p7s: Uint8Array, token: Tsp.Token) {
+ *   return Tsp.attach(p7s, token.bytes, 0); // Update the first signer.
+ * }
  * ```
+ * @category updates
  */
 export function attach(signedDer: Uint8Array, token: Uint8Array, signer = 0): Result<Uint8Array<ArrayBuffer>, TspError> {
   return settle(Result.gen(function* () {

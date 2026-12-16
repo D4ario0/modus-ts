@@ -7,6 +7,8 @@
  * ```ts
  * import { Hash, Kdf } from "@modus.ts/crypto/Sync";
  *
+ * const secret = crypto.getRandomValues(new Uint8Array(32));
+ * const salt = crypto.getRandomValues(new Uint8Array(16));
  * const key = Kdf.hkdf(Hash.sha256, secret, { salt, info: "session" });
  * ```
  * @module
@@ -29,6 +31,9 @@ function derive(operation: string, run: () => Uint8Array<ArrayBuffer>) {
  * Expand high-entropy `secret` into `length` bytes (default 32). `salt` defaults to none.
  *
  * The maximum length is 255 times the hash size.
+ *
+ * @returns Derived bytes or a `CryptoError` with reason `InvalidArgument` for invalid derivation parameters.
+ * @category key derivation
  */
 export function hkdf(
   hash: Hasher, secret: Uint8Array, options: { salt?: Input; info?: Input; length?: number } = {},
@@ -38,7 +43,12 @@ export function hkdf(
     info === undefined ? undefined : bytes(info), length) as Uint8Array<ArrayBuffer>);
 }
 
-/** Derive `length` bytes (default 32) from a password with an explicit iteration count and salt. */
+/**
+ * Derive `length` bytes (default 32) from a password with an explicit iteration count and salt.
+ *
+ * @returns Derived bytes or a `CryptoError` with reason `InvalidArgument` for invalid derivation parameters.
+ * @category key derivation
+ */
 export function pbkdf2(
   hash: Hasher, password: Input, options: { salt: Input; iterations: number; length?: number },
 ): Result<Uint8Array<ArrayBuffer>, CryptoError> {
@@ -49,6 +59,9 @@ export function pbkdf2(
 /**
  * Derive `length` bytes (default 32) from a password with scrypt.
  * `N` is the CPU and memory cost and must be a power of two. 2^17 with `r` 8 and `p` 1 is a common choice.
+ *
+ * @returns Derived bytes or a `CryptoError` with reason `InvalidArgument` for invalid derivation parameters.
+ * @category key derivation
  */
 export function scrypt(
   password: Input, options: { salt: Input; N: number; r?: number; p?: number; length?: number },

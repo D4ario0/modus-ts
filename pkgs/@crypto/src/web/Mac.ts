@@ -66,8 +66,9 @@ export const generateKey = (algorithm: Algorithm = "SHA-256", provider?: Crypto)
  * @returns A secret CryptoKey or a CryptoError for an invalid key or unavailable provider.
  * @example
  * ```ts
- * const secret = SecureRandom.randomBytes(32).getOrThrow();
- * const key = (await Mac.key(secret)).getOrThrow();
+ * const secret = crypto.getRandomValues(new Uint8Array(32));
+ * const key = await Mac.key(secret);
+ * if (key.ok) console.log(key.value.extractable); // false
  * ```
  * @category keys
  */

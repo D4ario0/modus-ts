@@ -1,21 +1,15 @@
 /**
- * Byte-array utilities over `Uint8Array`, which has no concat, comparison or search of its own.
- * Text conversion lives in `Utf8`, and text encodings of bytes in `Base64` and `Hex`.
- *
- * Every function that returns bytes returns `Uint8Array<ArrayBuffer>`, backed by a plain
- * `ArrayBuffer`. That is what WebCrypto (`crypto.subtle`) and other `BufferSource` APIs accept;
- * the wider `Uint8Array<ArrayBufferLike>` (which may be backed by a `SharedArrayBuffer`) is not.
- * Inputs accept any `Uint8Array`.
- *
- * Searches return undefined on a miss. Random generation returns a Result.
+ * Generate, concatenate, slice, compare and search byte arrays.
+ * Use {@link slice} for an independent copy and {@link view} for shared memory.
+ * Byte outputs are backed by `ArrayBuffer` for use with WebCrypto. Searches return
+ * `undefined` on a miss. Use `Utf8` for text, or `Base64` and `Hex` for encoded bytes.
  *
  * @example
  * ```ts
  * import { Bytes } from "modus.ts";
  *
- * const msg = Bytes.concat(new TextEncoder().encode("id:"), Bytes.random(16).getOrThrow());
- * const digest = await crypto.subtle.digest("SHA-256", msg); // no cast needed
- * digest.byteLength; // 32
+ * const bytes = Bytes.concat(new Uint8Array([1, 2]), new Uint8Array([3]));
+ * Bytes.indexOf(bytes, new Uint8Array([2, 3])); // 1
  * ```
  *
  * @module
@@ -24,13 +18,24 @@
 import { Result, TaggedError } from "../Result/Result.ts";
 import { isSafeInteger } from "../Num/Num.ts";
 
+/**
+ * The length was invalid, allocation failed or the host could not provide random bytes.
+ *
+ * @category errors
+ */
 export class RandomBytesError extends /* @__PURE__ */ TaggedError("Bytes.RandomBytesError")<{
   size: number;
   message: string;
   cause?: unknown;
 }> {}
 
-/** Return secure bytes or a typed length, allocation or host randomness failure. */
+/**
+ * Return secure bytes or a typed length, allocation or host randomness failure.
+ *
+ * @returns `RandomBytesError` for an invalid size, failed allocation or unavailable host randomness.
+ *
+ * @category construction
+ */
 export function random(n: number): Result<Uint8Array<ArrayBuffer>, RandomBytesError> {
   if (!isSafeInteger(n) || n < 0)
     return Result.error(new RandomBytesError({size: n, message: "Expected a non-negative safe integer byte count"}));
@@ -50,7 +55,7 @@ export function random(n: number): Result<Uint8Array<ArrayBuffer>, RandomBytesEr
  * ```ts
  * Array.from(Bytes.concat(new Uint8Array([1]), new Uint8Array([2, 3]))); // [1, 2, 3]
  * ```
- * @category building
+ * @category construction
  */
 export const concat = (...parts: ReadonlyArray<Uint8Array>): Uint8Array<ArrayBuffer> => {
   let length = 0;
@@ -77,7 +82,7 @@ export const concat = (...parts: ReadonlyArray<Uint8Array>): Uint8Array<ArrayBuf
  * const copy = Bytes.slice(bytes, 1, 3); // [2, 3]
  * copy[0] = 9;                            // bytes is unchanged
  * ```
- * @category building
+ * @category construction
  */
 export const slice = (v: Uint8Array, start?: number, end?: number): Uint8Array<ArrayBuffer> =>
   new Uint8Array(v.subarray(start, end));
@@ -95,7 +100,7 @@ export const slice = (v: Uint8Array, start?: number, end?: number): Uint8Array<A
  * const window = Bytes.view(bytes, 1, 3); // [2, 3], sharing memory
  * window[0] = 9;                          // bytes is now [1, 9, 3, 4]
  * ```
- * @category building
+ * @category construction
  */
 export const view = (
   v: Uint8Array<ArrayBuffer>,
@@ -114,7 +119,7 @@ export const view = (
  * ```ts
  * Bytes.equals(new Uint8Array([1, 2]), new Uint8Array([1, 2])); // true
  * ```
- * @category comparing
+ * @category comparison
  */
 export const equals = (a: Uint8Array, b: Uint8Array): boolean => {
   if (a.length !== b.length) return false;
@@ -136,7 +141,7 @@ export const equals = (a: Uint8Array, b: Uint8Array): boolean => {
  * ```ts
  * Bytes.equalsConstantTime(new Uint8Array([1, 2]), new Uint8Array([1, 3])); // false
  * ```
- * @category comparing
+ * @category comparison
  */
 export const equalsConstantTime = (a: Uint8Array, b: Uint8Array): boolean => {
   if (a.length !== b.length) return false;
@@ -153,7 +158,7 @@ export const equalsConstantTime = (a: Uint8Array, b: Uint8Array): boolean => {
  * ```ts
  * Bytes.compare(new Uint8Array([1, 2]), new Uint8Array([1, 3])); // -1
  * ```
- * @category comparing
+ * @category comparison
  */
 export const compare = (a: Uint8Array, b: Uint8Array): -1 | 0 | 1 => {
   const n = Math.min(a.length, b.length);
@@ -172,7 +177,7 @@ export const compare = (a: Uint8Array, b: Uint8Array): -1 | 0 | 1 => {
  * ```ts
  * Bytes.startsWith(new Uint8Array([1, 2, 3]), new Uint8Array([1, 2])); // true
  * ```
- * @category searching
+ * @category search
  */
 export const startsWith = (v: Uint8Array, prefix: Uint8Array): boolean =>
   prefix.length <= v.length && matchesAt(v, prefix, 0);
@@ -184,7 +189,7 @@ export const startsWith = (v: Uint8Array, prefix: Uint8Array): boolean =>
  * ```ts
  * Bytes.endsWith(new Uint8Array([1, 2, 3]), new Uint8Array([2, 3])); // true
  * ```
- * @category searching
+ * @category search
  */
 export const endsWith = (v: Uint8Array, suffix: Uint8Array): boolean =>
   suffix.length <= v.length && matchesAt(v, suffix, v.length - suffix.length);
@@ -200,7 +205,7 @@ export const endsWith = (v: Uint8Array, suffix: Uint8Array): boolean =>
  * ```ts
  * Bytes.indexOf(new Uint8Array([1, 2, 1, 2, 3]), new Uint8Array([1, 2, 3])); // 2
  * ```
- * @category searching
+ * @category search
  */
 export const indexOf = (v: Uint8Array, needle: Uint8Array, from = 0): number | undefined => {
   const start = from < 0 ? Math.max(0, v.length + from) : Math.min(from, v.length);

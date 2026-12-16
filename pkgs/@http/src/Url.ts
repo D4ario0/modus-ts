@@ -1,5 +1,6 @@
 /**
- * Native URL parsing, path joining and immutable query edits. String references stay strings and URL inputs return new URL objects.
+ * Parse URLs, join paths, compare origins and edit query parameters without mutation.
+ * Path and query edits preserve string references as strings and return new objects for `URL` inputs.
  *
  * Parsing follows the WHATWG URL standard, the same rules the platform `URL` uses. Failures are
  * returned as a `Result` with a {@link ParseError}.
@@ -23,11 +24,11 @@ import * as Str from "modus.ts/Str";
 
 /**
  * Resolve a reference against an optional base using native URL rules. An absolute reference
- * ignores the base.
+ * does not need a base, but a supplied base must still be valid.
  *
  * @param v - The URL string or relative reference.
  * @param base - The base URL that a relative reference resolves against.
- * @returns `Ok` with the parsed `URL`, or `Err` with a {@link ParseError}.
+ * @returns The parsed `URL` or a {@link ParseError} for an invalid URL or base, or a relative reference without a base.
  * @example
  * ```ts
  * Url.parse("/docs?x=1", "https://example.com/app/"); // Ok(https://example.com/docs?x=1)
@@ -39,7 +40,7 @@ export const parse = (v: string, base?: string | URL): Result<URL, ParseError> =
   Result.try(() => new URL(v, base), (cause) => new ParseError({ cause, message: "Invalid URL or base" }));
 
 /**
- * Whether two URLs share a scheme, host and port. URLs with an opaque origin (reported as `"null"`,
+ * Check whether two URLs share a scheme, host and port. URLs with an opaque origin (reported as `"null"`,
  * such as `data:` URLs) are never equal, even to themselves.
  *
  * @param a - The first URL.
@@ -56,17 +57,29 @@ export const isSameOrigin = (a: URL, b: URL): boolean =>
   a.origin !== "null" && a.origin === b.origin;
 
 type Scalar = string | number | boolean;
-/** Arrays repeat a key, null and empty arrays remove it, and undefined skips it. */
+/**
+ * Arrays repeat a key, null and empty arrays remove it, and undefined skips it.
+ * @category types
+ */
 export type Query = Readonly<Record<string, Scalar | readonly Scalar[] | null | undefined>>;
 
-/** Parse a query string with or without its leading question mark. */
+/**
+ * Parse a query string with or without its leading question mark.
+ * @category parsing
+ */
 export const parseQuery = (value: string): URLSearchParams => new URLSearchParams(value);
 
-/** Read the first occurrence, preserving empty strings. */
+/**
+ * Read the first occurrence, preserving empty strings.
+ * @category inspection
+ */
 export const getParam = (params: URLSearchParams, name: string): string | undefined =>
   params.get(name) ?? undefined;
 
-/** Replace fields in a copy. Scalar replacements retain their original position. */
+/**
+ * Replace fields in a copy. Scalar replacements retain their original position.
+ * @category updates
+ */
 export function setQuery(params: URLSearchParams, fields: Query): URLSearchParams {
   const next = new URLSearchParams(params);
   for (const [key, value] of Object.entries(fields)) {
@@ -81,22 +94,37 @@ export function setQuery(params: URLSearchParams, fields: Query): URLSearchParam
   return next;
 }
 
-/** Encode query fields without a leading question mark. */
+/**
+ * Encode query fields without a leading question mark.
+ * @category conversion
+ */
 export const stringifyQuery = (fields: Query): string =>
   setQuery(new URLSearchParams(), fields).toString();
 
-/** Group all values per key, including duplicates, in a prototype-free record. */
+/**
+ * Group all values per key, including duplicates, in a prototype-free record.
+ * @category conversion
+ */
 export function toRecord(params: URLSearchParams): Record<string, string[]> {
   const out: Record<string, string[]> = Object.create(null);
   for (const [key, value] of params) (out[key] ??= []).push(value);
   return out;
 }
 
-/** Validate grouped values, including an array for each single-valued field. */
+/**
+ * Validate grouped values, including an array for each single-valued field.
+ *
+ * @returns The validated value, `SchemaError` for reported issues, `AsyncSchemaError`
+ *   for a promise, or `ValidatorError` if validation throws.
+ * @category validation
+ */
 export const decodeQuery = <S extends Schema.StandardSchemaV1>(schema: S, params: URLSearchParams) =>
   Schema.parse(schema, toRecord(params));
 
-/** Query-only helpers for native URLSearchParams. */
+/**
+ * Query-only helpers for native URLSearchParams.
+ * @category query
+ */
 export const UrlParams = {
   parse: parseQuery,
   stringify: stringifyQuery,
@@ -118,7 +146,10 @@ function parts(value: string) {
   return { path: Str.slice(path, 0, start), search: Str.slice(path, start), hash: Str.slice(value, hash) };
 }
 
-/** Read the query of an absolute URL or relative reference as grouped values. */
+/**
+ * Read the query of an absolute URL or relative reference as grouped values.
+ * @category inspection
+ */
 export function getQuery(value: URL | string): Record<string, string[]> {
   return toRecord(typeof value === "string" ? parseQuery(parts(value).search) : value.searchParams);
 }
@@ -130,7 +161,10 @@ function edit(value: string | URL, update: (params: URLSearchParams) => URLSearc
   return typeof value === "string" ? next : new URL(next);
 }
 
-/** Merge fields into an absolute URL or relative reference, preserving the fragment. */
+/**
+ * Merge fields into an absolute URL or relative reference, preserving the fragment.
+ * @category updates
+ */
 export function withQuery(value: URL, fields: Query): URL;
 export function withQuery(value: string, fields: Query): string;
 export function withQuery(value: string | URL, fields: Query): string | URL;
@@ -138,7 +172,10 @@ export function withQuery(value: string | URL, fields: Query) {
   return edit(value, params => setQuery(params, fields));
 }
 
-/** Remove every occurrence of the given keys, or the whole query if omitted. */
+/**
+ * Remove every occurrence of the given keys, or the whole query if omitted.
+ * @category updates
+ */
 export function withoutQuery(value: URL, keys?: readonly string[]): URL;
 export function withoutQuery(value: string, keys?: readonly string[]): string;
 export function withoutQuery(value: string | URL, keys?: readonly string[]): string | URL;
@@ -157,6 +194,7 @@ export function withoutQuery(value: string | URL, keys?: readonly string[]) {
  * ```ts
  * Url.join("/api/?lang=en", "/users", "42"); // "/api/users/42?lang=en"
  * ```
+ * @category updates
  */
 export function join(base: URL, ...paths: string[]): URL;
 export function join(base: string, ...paths: string[]): string;

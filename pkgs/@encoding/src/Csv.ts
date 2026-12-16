@@ -1,23 +1,12 @@
 /**
- * Read and write CSV (RFC 4180 style). Every cell is a `string`. Nothing is converted to a number
- * or a date, so an identifier such as `001` keeps its leading zeros. Convert fields with a schema or
- * `Num.parse` after reading.
+ * Read and write CSV as a whole string or a stream of text or UTF-8 chunks.
+ * Cells stay strings, so identifiers such as `001` keep their leading zeros.
  *
- * There are two ways in, and both stop at the first error:
- *
- * | You have | Read with | Write with |
- * |---|---|---|
- * | A whole string | {@link parse} | {@link stringify} |
- * | Chunks of text | {@link decodeString} | {@link encodeString} |
- * | Chunks of UTF-8 bytes (a file or response body) | {@link decode} | {@link encode} |
- *
- * Pass `headers: true` to read each row as an object keyed by the first row. To write objects,
- * give `columns`, which also fixes the column order. A malformed file is a {@link CsvError} with
- * the record, line and column. A record longer than `maxRecordSize` (1 MiB by default) is also an
- * error, so a missing closing quote cannot swallow the rest of a large file.
- *
- * Writing a non-string cell, or an object row without `columns`, is a {@link StringifyError} from
- * {@link stringify}.
+ * Set `headers: true` to read objects keyed by the first row. To write objects,
+ * supply `columns` in output order. Malformed records and records exceeding
+ * `maxRecordSize` (1,048,576 UTF-16 code units by default) return a {@link CsvError}.
+ * Invalid output options or rows return a {@link StringifyError}. Streams yield
+ * the first failure and then stop.
  *
  * @example
  * ```ts
@@ -44,7 +33,7 @@ import * as TextStream from "modus.ts/Stream/TextStream";
 
 /**
  * A positional CSV record. Cells retain whitespace, leading zeros and quoted line breaks.
- * @category model
+ * @category types
  */
 export type Row = readonly string[];
 type Fields = Record<string, string>;
@@ -53,7 +42,7 @@ type Output<H extends boolean> = H extends true ? Fields : string[];
 
 /**
  * Shared settings for {@link parse}, {@link decodeString} and {@link decode}.
- * @category options
+ * @category configuration
  */
 export interface DecodeOptions<H extends boolean = boolean> {
   /** One UTF-16 code unit except a double quote, CR or LF. Defaults to a comma. */
@@ -69,7 +58,7 @@ export interface DecodeOptions<H extends boolean = boolean> {
 
 /**
  * Shared settings for {@link stringify}, {@link encodeString} and {@link encode}.
- * @category options
+ * @category configuration
  */
 export interface EncodeOptions {
   /** One UTF-16 code unit except a double quote, CR or LF. Defaults to a comma. */
@@ -90,7 +79,7 @@ export interface EncodeOptions {
  * const failed = Csv.parse("a,b\n\"unterminated");
  * if (!failed.ok && Csv.isCsvError(failed.error)) console.log(failed.error.line);
  * ```
- * @category guards
+ * @category inspection
  */
 export const isCsvError = (value: unknown): value is CsvError => value instanceof CsvError;
 
@@ -249,6 +238,8 @@ async function* records(
  * Invalid options yield a `CsvError` before reading input.
  * @example
  * ```ts
+ * import * as AsyncIter from "modus.ts/Stream/AsyncIter";
+ *
  * const rows = Csv.decodeString(['"one\n', 'two",3']);
  * (await AsyncIter.collectResult(rows)).getOrThrow(); // [["one\ntwo", "3"]]
  * ```
@@ -263,11 +254,13 @@ export function decodeString<H extends boolean = false>(chunks: Source<string>, 
  *
  * @param chunks - A synchronous or asynchronous iterable of bytes, such as a response body.
  * @param options - See {@link DecodeOptions}.
- * @returns An async generator of record results. The first CSV error or invalid UTF-8 sequence
- *   yields an `Err` and ends the stream.
+ * @returns One result per record. A `CsvError` for malformed CSV or `TextStream.DecodeError`
+ *   for invalid UTF-8 ends the stream.
  * Invalid options yield a `CsvError` before reading input.
  * @example
  * ```ts
+ * import * as AsyncIter from "modus.ts/Stream/AsyncIter";
+ *
  * const bytes = new TextEncoder().encode("name\nJo");
  * (await AsyncIter.collectResult(Csv.decode([bytes], { headers: true }))).getOrThrow(); // [{ name: "Jo" }]
  * ```
@@ -335,9 +328,11 @@ export function stringify(rows: readonly Input[], options: EncodeOptions = {}): 
  *
  * @param rows - A synchronous or asynchronous iterable of string rows or objects.
  * @param options - See {@link EncodeOptions}. Object rows require `columns`.
- * Invalid options or rows yield a final `StringifyError`.
+ * @returns One result per record, ending with a `StringifyError` for invalid options or rows.
  * @example
  * ```ts
+ * import * as AsyncIter from "modus.ts/Stream/AsyncIter";
+ *
  * const lines = Csv.encodeString([["a"], ["b"]], { newline: "\n" });
  * (await AsyncIter.collectResult(lines)).getOrThrow(); // ["a\n", "b\n"]
  * ```
@@ -364,9 +359,11 @@ export async function* encodeString(rows: Source<Input>, options: EncodeOptions 
  *
  * @param rows - A synchronous or asynchronous iterable of string rows or objects.
  * @param options - See {@link EncodeOptions}. Object rows require `columns`.
- * Invalid options or rows yield a final `StringifyError`.
+ * @returns One result per record, ending with a `StringifyError` for invalid options or rows.
  * @example
  * ```ts
+ * import * as AsyncIter from "modus.ts/Stream/AsyncIter";
+ *
  * const chunks = (await AsyncIter.collectResult(Csv.encode([["a"]]))).getOrThrow();
  * new TextDecoder().decode(chunks[0]); // "a\r\n"
  * ```

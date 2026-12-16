@@ -1,4 +1,17 @@
-/** One pending instant per alarm. Setting it again replaces the previous deadline. */
+/**
+ * Schedule, replace or cancel a single deadline locally or through a host backend.
+ * Setting a new deadline replaces the pending one.
+ *
+ * @example
+ * ```ts
+ * import { Alarm } from "modus.ts";
+ *
+ * const alarm = Alarm.make(at => { console.log(at); });
+ * await alarm.delete();
+ * await alarm.get(); // Ok(undefined)
+ * ```
+ * @module
+ */
 import { TaggedError } from "../Errors/TaggedError.ts";
 import * as Clock from "../Clock/Clock.ts";
 import { AsyncResult, Result } from "../Result/Result.ts";
@@ -6,20 +19,39 @@ import { Temporal } from "../Temporal/Temporal.ts";
 
 type Instant = Temporal.Instant;
 
-/** Custom hosts own storage, delivery and retries. Register the handler with the host. */
+/**
+ * Custom hosts own storage, delivery and retries. Register the handler with the host.
+ *
+ * @category types
+ */
 export interface Backend<E> {
+  /** Read the pending deadline, or `undefined` if none is set. */
   get(): Promise<Result<Instant | undefined, E>>;
+  /** Replace the pending deadline. Success confirms scheduling, not delivery. */
   set(at: Instant): Promise<Result<void, E>>;
+  /** Cancel the pending deadline. */
   delete(): Promise<Result<void, E>>;
 }
 
+/**
+ * A single pending deadline. Backend failures use the error channel `E`.
+ *
+ * @category types
+ */
 export interface Alarm<E = never> {
+  /** Read the pending deadline, or `undefined` if none is set. */
   get(): AsyncResult<Instant | undefined, E>;
+  /** Replace the pending deadline. Success confirms scheduling, not delivery. */
   set(at: Instant): AsyncResult<void, E>;
+  /** Cancel the pending deadline. */
   delete(): AsyncResult<void, E>;
 }
 
-/** Adapt a host's single alarm slot without starting any local timers. */
+/**
+ * Adapt a host's single alarm slot without starting any local timers.
+ *
+ * @category construction
+ */
 export function fromBackend<E>(backend: Backend<E>): Alarm<E> {
   return {
     get: () => new AsyncResult((resolve, reject) => backend.get().then(resolve, reject)),
@@ -28,19 +60,34 @@ export function fromBackend<E>(backend: Backend<E>): Alarm<E> {
   };
 }
 
-/** A scheduled delivery failed after set() accepted the deadline. */
+/**
+ * A scheduled delivery failed after set() accepted the deadline.
+ *
+ * @category errors
+ */
 export class DeliveryError extends /* @__PURE__ */ TaggedError("Alarm.DeliveryError")<{
   at: Instant;
   phase: "wait" | "handler";
   cause: unknown;
 }> {}
 
+/**
+ * An in-process alarm with a record of the latest delivery failure.
+ *
+ * @category types
+ */
 export interface LocalAlarm extends Alarm {
   /** Most recent delivery failure, retained until another failure replaces it. */
   lastError(): DeliveryError | undefined;
 }
 
-/** In-process only. The slot is cleared before delivery so the handler can reschedule. */
+/**
+ * Create an in-process alarm. The slot is cleared before delivery so the handler can reschedule.
+ *
+ * @returns A local alarm. Wait or handler failures appear in `lastError()` as `DeliveryError`, not in the result of `set()`.
+ *
+ * @category construction
+ */
 export function make(
   handler: (at: Instant) => void | Promise<void>,
   options: { clock?: Clock.Clock; onError?: (cause: unknown) => void } = {},

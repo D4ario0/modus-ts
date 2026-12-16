@@ -27,13 +27,16 @@ export const companionPackages = [
   { id: 'data-structures', name: '@modus.ts/data-structures', root: join(pkgs, '@data-structures/'),
     files: ['Map', 'Set', 'Tuple', 'NamedTuple', 'Queue', 'PriorityQueue', 'Graph', 'Trie'] },
   { id: 'http', name: '@modus.ts/http', root: join(pkgs, '@http/'),
-    files: ['HttpClient', 'HttpError', 'HttpBody', 'MediaType', 'FormData', 'HttpStatus', 'Cookies', 'Url'] },
+    files: ['HttpClient', 'HttpError', 'HttpBody', 'MediaType', 'FormData', 'HttpStatus', 'Cookies', 'Url', 'HttpSessions'] },
+  { id: 'persistence', name: '@modus.ts/persistence', label: 'Persistence', root: join(pkgs, '@persistence/'),
+    files: ['KeyValueStore/KeyValueStore', 'KeyValueStore/CacheAside', 'KeyValueStore/CacheCodec', 'KeyValueStore/TypedCache',
+      'Key/Key', 'BlobStorage/BlobStorage', 'RateLimit/RateLimiter', 'PersistenceError'] },
   { id: 'encoding', name: '@modus.ts/encoding', root: join(pkgs, '@encoding/'),
     files: ['EncodingError', 'Base45', 'Csv', 'Xml', 'Toml', 'Yaml'] },
   { id: 'crypto', name: '@modus.ts/crypto', label: 'Crypto', root: join(pkgs, '@crypto/'),
     files: ['Web', 'Sync', 'SecureRandom', 'CryptoError'] },
   { id: 'net', name: '@modus.ts/net', label: 'Net', root: join(pkgs, '@net/'),
-    files: ['Ip', 'NetError'] },
+    files: ['Ip', 'IpInterface', 'Host', 'Dns', 'AddressResolver', 'NetError'] },
   { id: 'pki', name: '@modus.ts/pki', label: 'PKI', root: join(pkgs, '@pki/'),
     files: ['Pkcs12', 'X509', 'Csr', 'Cms', 'Tsp', 'Chain', 'Crl', 'Ocsp', 'Key', 'Pem', 'Der', 'Asn1'] },
   { id: 'math', name: '@modus.ts/math', label: 'Math', root: join(pkgs, '@math/'),
@@ -41,7 +44,7 @@ export const companionPackages = [
   { id: 'i18n', name: '@modus.ts/i18n', label: 'i18n', root: join(pkgs, '@i18n/'),
     files: ['Locale', 'Translations', 'Format'] },
   { id: 'node', name: '@modus.ts/node', label: 'Node', root: join(pkgs, '@platform-node/'),
-    files: ['Crypto', 'Pki', 'FileSystem', 'Logger', 'Path'] },
+    files: ['Crypto', 'Pki', 'Dns', 'FileSystem', 'Logger', 'Path'] },
   { id: 'browser', name: '@modus.ts/browser', label: 'Browser', root: join(pkgs, '@platform-browser/'),
     files: ['FileSystem', 'LocalStorage'] },
 ];
@@ -58,6 +61,15 @@ const statements: Record<string, string> = {
   'node/Logger': 'import * as Logger from "@modus.ts/node/Logger";',
   'crypto/Web': 'import { Hash, Mac, Aead, Signature } from "@modus.ts/crypto";',
   'crypto/Sync': 'import * as Sync from "@modus.ts/crypto/Sync";',
+  'http/HttpSessions': 'import * as HttpSessions from "@modus.ts/http/HttpSessions";',
+  'persistence/KeyValueStore': 'import { KeyValueStore, MemoryKeyValueStore } from "@modus.ts/persistence";',
+  'persistence/CacheAside': 'import { cacheAside, SingleFlight } from "@modus.ts/persistence";',
+  'persistence/CacheCodec': 'import { jsonCodec, schemaCodec } from "@modus.ts/persistence";',
+  'persistence/TypedCache': 'import { TypedCache } from "@modus.ts/persistence";',
+  'persistence/Key': 'import { defineKey, TupleKeyring } from "@modus.ts/persistence";',
+  'persistence/BlobStorage': 'import { BlobStorage, MemoryBlobStorage } from "@modus.ts/persistence";',
+  'persistence/RateLimiter': 'import { RateLimiter, MemoryRateLimiter } from "@modus.ts/persistence";',
+  'persistence/PersistenceError': 'import { isPersistenceError } from "@modus.ts/persistence";',
 };
 
 /** A `.mdx` file's frontmatter and body. Plain Markdown only: it is rendered like the generated pages. */
@@ -82,10 +94,13 @@ export function packageOverviews() {
 
 export function packageModules(pkg: Companion) {
   const modules = new Map<string, ModuleEntry>();
-  for (const title of pkg.files) {
-    const path = join(pkg.root, 'src', title + '.ts');
+  for (const file of pkg.files) {
+    // Entries are paths under `src/`, e.g. `Csv` or `KeyValueStore/CacheAside`. The title is the file name.
+    const title = file.split('/').at(-1)!;
+    const path = join(pkg.root, 'src', file + '.ts');
     const doc = ts.createSourceFile(path, readFileSync(path, 'utf8'), ts.ScriptTarget.Latest, true);
-    const summary = ts.getTextOfJSDocComment(ts.getJSDocCommentsAndTags(doc.statements[0]!).find(ts.isJSDoc)?.comment);
+    // The first declaration may have its own JSDoc immediately after the module comment.
+    const summary = ts.getTextOfJSDocComment(doc.statements[0]!.getChildren().find(ts.isJSDoc)?.comment);
     modules.set(path, {
       title, root: pkg.root,
       id: shared.includes(pkg.id) ? `api/${title.toLowerCase()}` : `api/${pkg.id}/${title.toLowerCase()}`,

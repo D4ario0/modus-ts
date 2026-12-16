@@ -1,6 +1,6 @@
 /**
- * Parse, format and compare IPv4 and IPv6 addresses and CIDR networks. Values are readonly plain
- * data holding the address bytes, as X.509 and socket APIs use them.
+ * Parse, format and compare IPv4 and IPv6 addresses, convert network masks and test CIDR membership.
+ * Addresses store bytes in network order.
  *
  * Parsing is strict: IPv4 needs four decimal parts without leading zeros, and IPv6 accepts one
  * `::` and an IPv4 tail, but no zone ID (`%eth0`). {@link format} writes the RFC 5952 canonical
@@ -71,12 +71,13 @@ function ipv6(text: string): number[] | undefined {
  * Parse an IPv4 or IPv6 address.
  *
  * @param text - Such as `"192.0.2.1"`, `"2001:db8::1"` or `"::ffff:192.0.2.1"`. At most 64 characters.
- * @returns The address, or a NetError with kind `InvalidAddress`.
+ * @returns The address, or a `NetError` with kind `InvalidAddress`.
  * @example
  * ```ts
  * Ip.parse("10.0.0.1").map(a => a.bytes); // Ok(Uint8Array [10, 0, 0, 1])
  * Ip.parse("010.0.0.1");                  // Error: leading zeros are ambiguous
  * ```
+ * @category parsing
  */
 export function parse(text: string): Result<Address, NetError> {
   if (typeof text !== "string" || text.length > 64) return invalid("Expected an IP address string");
@@ -88,11 +89,12 @@ export function parse(text: string): Result<Address, NetError> {
 /**
  * Read an address from its 4 or 16 network-order bytes. The bytes are copied.
  *
- * @returns The address, or a NetError with kind `InvalidAddress` for any other length.
+ * @returns The address, or a `NetError` with kind `InvalidAddress` for any other length.
  * @example
  * ```ts
  * Ip.fromBytes(Uint8Array.of(192, 0, 2, 1)).map(Ip.format); // Ok("192.0.2.1")
  * ```
+ * @category conversion
  */
 export function fromBytes(bytes: Uint8Array): Result<Address, NetError> {
   if (!(bytes instanceof Uint8Array) || (bytes.length !== 4 && bytes.length !== 16))
@@ -109,6 +111,7 @@ export function fromBytes(bytes: Uint8Array): Result<Address, NetError> {
  * ```ts
  * Ip.format(Ip.parse("2001:0db8:0:0:1:0:0:1").getOrThrow()); // "2001:db8::1:0:0:1"
  * ```
+ * @category conversion
  */
 export function format(address: Address): string {
   const { bytes } = address;
@@ -132,6 +135,7 @@ export function format(address: Address): string {
  * ```ts
  * Ip.equals(Ip.parse("::1").getOrThrow(), Ip.parse("0:0::1").getOrThrow()); // true
  * ```
+ * @category inspection
  */
 export function equals(a: Address, b: Address): boolean {
   return a.bytes.length === b.bytes.length && a.bytes.every((byte, i) => byte === b.bytes[i]);
@@ -148,12 +152,13 @@ function hostBitsZero(bytes: Uint8Array, prefix: number) {
 /**
  * Build a network from an address and prefix length.
  *
- * @returns The network, or a NetError with kind `InvalidNetwork` when the prefix is out of
+ * @returns The network, or a `NetError` with kind `InvalidNetwork` when the prefix is out of
  *   range or the address has bits set after the prefix, such as `10.0.0.1/8`.
  * @example
  * ```ts
  * Ip.network(Ip.parse("10.0.0.0").getOrThrow(), 8).map(Ip.formatNetwork); // Ok("10.0.0.0/8")
  * ```
+ * @category construction
  */
 export function network(address: Address, prefix: number): Result<Network, NetError> {
   if (!Number.isSafeInteger(prefix) || prefix < 0 || prefix > bitsOf(address))
@@ -165,13 +170,14 @@ export function network(address: Address, prefix: number): Result<Network, NetEr
 /**
  * Parse CIDR notation such as `"10.0.0.0/8"` or `"2001:db8::/32"`. Host bits must be zero.
  *
- * @returns The network, or a NetError: `InvalidAddress` for the address part, `InvalidNetwork`
+ * @returns The network, or a `NetError`: `InvalidAddress` for the address part, `InvalidNetwork`
  *   for a missing, malformed or out-of-range prefix or host bits.
  * @example
  * ```ts
  * Ip.parseNetwork("192.0.2.0/24");  // Ok
  * Ip.parseNetwork("192.0.2.1/24");  // Error InvalidNetwork: host bits set
  * ```
+ * @category parsing
  */
 export function parseNetwork(text: string): Result<Network, NetError> {
   if (typeof text !== "string") return badNetwork("Expected a CIDR string");
@@ -186,6 +192,7 @@ export function parseNetwork(text: string): Result<Network, NetError> {
  * ```ts
  * Ip.formatNetwork(Ip.parseNetwork("2001:DB8::/32").getOrThrow()); // "2001:db8::/32"
  * ```
+ * @category conversion
  */
 export function formatNetwork(value: Network): string {
   return format(value.address) + "/" + value.prefix;
@@ -195,12 +202,13 @@ export function formatNetwork(value: Network): string {
  * Read a network from an address followed by a contiguous netmask, the 8 or 32-byte form of
  * X.509 name constraints.
  *
- * @returns The network, or a NetError with kind `InvalidNetwork` for another length, a
+ * @returns The network, or a `NetError` with kind `InvalidNetwork` for another length, a
  *   non-contiguous mask or host bits outside the mask.
  * @example
  * ```ts
  * Ip.fromMaskBytes(Uint8Array.of(10, 0, 0, 0, 255, 0, 0, 0)).map(Ip.formatNetwork); // Ok("10.0.0.0/8")
  * ```
+ * @category conversion
  */
 export function fromMaskBytes(bytes: Uint8Array): Result<Network, NetError> {
   if (!(bytes instanceof Uint8Array) || (bytes.length !== 8 && bytes.length !== 32))
@@ -218,6 +226,7 @@ export function fromMaskBytes(bytes: Uint8Array): Result<Network, NetError> {
  * ```ts
  * Ip.toMaskBytes(Ip.parseNetwork("10.0.0.0/8").getOrThrow()); // [10, 0, 0, 0, 255, 0, 0, 0]
  * ```
+ * @category conversion
  */
 export function toMaskBytes(value: Network): Uint8Array {
   const { bytes } = value.address, out = new Uint8Array(bytes.length * 2);
@@ -235,6 +244,7 @@ export function toMaskBytes(value: Network): Uint8Array {
  * Ip.contains(net, Ip.parse("10.1.2.3").getOrThrow());        // true
  * Ip.contains(net, Ip.parse("::ffff:10.1.2.3").getOrThrow()); // false: another version
  * ```
+ * @category inspection
  */
 export function contains(value: Network, address: Address): boolean {
   const a = value.address.bytes, b = address.bytes;

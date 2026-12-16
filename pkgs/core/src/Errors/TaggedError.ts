@@ -1,3 +1,16 @@
+/**
+ * Define native errors with literal tags and match failures by variant.
+ * Use `Panic` for defects outside the expected failure channel.
+ *
+ * @example
+ * ```ts
+ * import { TaggedError } from "modus.ts";
+ *
+ * class Missing extends TaggedError("Missing")<{ id: number }> {}
+ * Missing.is(new Missing({ id: 7 })); // true
+ * ```
+ * @module
+ */
 import { ErrorBase, type ValidProps } from "./Error.ts";
 import type { Args } from "../internal/fields.ts";
 import { match as matchError, type Tagged, type Handlers, type Output } from "../Match/Match.ts";
@@ -32,20 +45,30 @@ class TaggedErrorBase<Tag extends string = string> extends ErrorBase {
   }
 }
 
-/** A tagged error with an unknown tag and payload. Narrow it with a concrete class guard. */
+/**
+ * A tagged error with an unknown tag and payload. Narrow it with a concrete class guard.
+ *
+ * @category types
+ */
 export type AnyTaggedError = TaggedErrorBase;
 /**
  * An instance of a tagged error with a readonly payload.
  *
  * @typeParam Tag - The literal value of both `name` and `_tag`.
  * @typeParam Props - Additional fields stored on the error.
+ *
+ * @category types
  */
 export type TaggedErrorInstance<
   Tag extends string,
   Props extends object = {},
 > = TaggedErrorBase<Tag> & Readonly<Props>;
 
-/** The generic error constructor returned by {@link TaggedError} for a given tag. */
+/**
+ * The generic error constructor returned by {@link TaggedError} for a given tag.
+ *
+ * @category types
+ */
 export interface TaggedErrorClass<Tag extends string> {
   /** Construct an error. The payload is optional when all its fields are optional. */
   new <P extends object & ValidProps<P, TaggedErrorBase> = {}>(
@@ -66,6 +89,8 @@ function makeTaggedError<Tag extends string>(tag: Tag): TaggedErrorClass<Tag> {
 /**
  * Check whether a value inherits from a Modus tagged error class.
  * A plain object with a matching `_tag` fails this check. Also available as `TaggedError.is`.
+ *
+ * @category inspection
  */
 export function isTaggedError(value: unknown): value is AnyTaggedError {
   return value instanceof TaggedErrorBase;
@@ -81,6 +106,8 @@ export function isTaggedError(value: unknown): value is AnyTaggedError {
  * Declare `message` and `cause` in the payload to populate the native Error fields.
  * Keys such as `_tag`, `name`, `match` and `toJSON` are reserved.
  * Use `TaggedError.is(value)` for any tagged error and `Missing.is(value)` for one class.
+ *
+ * @throws The returned constructor throws `TypeError` if a payload field conflicts with a reserved property.
  *
  * @example
  * ```ts
@@ -101,5 +128,7 @@ export function isTaggedError(value: unknown): value is AnyTaggedError {
  * });
  * if (!result.ok) console.log(describe(result.error)); // "Unknown item 42"
  * ```
+ *
+ * @category construction
  */
 export const TaggedError = /* @__PURE__ */ Object.assign(makeTaggedError, { is: isTaggedError });

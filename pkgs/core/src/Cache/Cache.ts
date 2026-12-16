@@ -1,9 +1,12 @@
-/** Store values in a bounded least-recently-used cache. Entries can expire after a
+/**
+ * Store values in a bounded least-recently-used cache. Entries can expire after a
  * configured TTL, and concurrent requests for the same key can share a loader.
- * Use `get`, `set`, `invalidate` and `clear` to manage cached values.
+ * A custom clock that throws causes a `Panic` when read.
  *
  * @example
  * ```ts
+ * import { Cache } from "modus.ts";
+ *
  * const cache = Cache.make<string, number>({ capacity: 100, ttl: 60_000 }).getOrThrow();
  * Cache.set(cache, "answer", 42);
  * Cache.get(cache, "answer"); // 42
@@ -15,7 +18,11 @@ import * as Num from "../Num/Num.ts";
 import { guard, guardAsync } from "../internal/guard.ts";
 import { AsyncResult, Result, TaggedError } from "../Result/Result.ts";
 
-/** Cache configuration. TTL is measured in milliseconds from insertion. */
+/**
+ * Cache configuration. TTL is measured in milliseconds from insertion.
+ *
+ * @category configuration
+ */
 export interface Options {
   readonly capacity: number;
   readonly ttl?: number;
@@ -23,6 +30,11 @@ export interface Options {
 }
 /** An opaque cache. */
 declare const brand: unique symbol;
+/**
+ * A bounded store with optional expiration and shared loads per key.
+ *
+ * @category types
+ */
 export interface Cache<K, V, E = never> {
   readonly capacity: number;
   readonly ttl?: number;
@@ -68,12 +80,23 @@ class State<K, V, E> implements Cache<K, V, E> {
   }
 }
 const state = <K, V, E>(cache: Cache<K, V, E>) => cache as State<K, V, E>;
+/**
+ * The capacity or time to live is invalid.
+ *
+ * @category errors
+ */
 export class InvalidConfig extends /* @__PURE__ */ TaggedError("Cache.InvalidConfig")<{
   field: "capacity" | "ttl";
   value: number;
 }> {}
 
-/** Validate capacity and lifetime before allocating state. */
+/**
+ * Validate capacity and lifetime before allocating state.
+ *
+ * @returns `InvalidConfig` unless capacity is a non-negative safe integer and any TTL is finite and non-negative.
+ *
+ * @category construction
+ */
 export function make<K, V, E = never>(options: Options): Result<Cache<K, V, E>, InvalidConfig> {
   const { capacity, ttl } = options;
   if (!Num.isSafeInteger(capacity) || capacity < 0)
@@ -82,11 +105,19 @@ export function make<K, V, E = never>(options: Options): Result<Cache<K, V, E>, 
     return Result.error(new InvalidConfig({ field: "ttl", value: ttl }));
   return Result.ok(new State<K, V, E>(options));
 }
-/** Read a value and mark it as most recently used. Returns undefined on a miss. */
+/**
+ * Read a value and mark it as most recently used. Returns undefined on a miss.
+ *
+ * @category inspection
+ */
 export function get<K, V, E>(cache: Cache<K, V, E>, key: K): V | undefined {
   return state(cache).lookup(key)?.value;
 }
-/** Store a value, replacing any pending load and evicting the least recently used entry. */
+/**
+ * Store a value, replacing any pending load and evicting the least recently used entry if full.
+ *
+ * @category updates
+ */
 export function set<K, V, E>(cache: Cache<K, V, E>, key: K, value: V): void {
   const c = state(cache);
   const now = !c.capacity || c.ttl === undefined ? 0 : c.now();
@@ -101,25 +132,43 @@ export function set<K, V, E>(cache: Cache<K, V, E>, key: K, value: V): void {
   c.entries.set(key, { value, expires });
   if (c.entries.size > c.capacity) c.entries.delete(c.entries.keys().next().value!);
 }
-/** Remove a key and prevent any in-flight load from storing its result. */
+/**
+ * Remove a key and prevent any in-flight load from storing its result.
+ *
+ * @category updates
+ */
 export function invalidate<K, V, E>(cache: Cache<K, V, E>, key: K): boolean {
   const c = state(cache);
   const pending = c.pending.delete(key);
   return c.entries.delete(key) || pending;
 }
-/** Remove all entries and prevent in-flight loads from repopulating the cache. */
+/**
+ * Remove all entries and prevent in-flight loads from repopulating the cache.
+ *
+ * @category updates
+ */
 export function clear<K, V, E>(cache: Cache<K, V, E>): void {
   const c = state(cache);
   c.entries.clear();
   c.pending.clear();
 }
-/** Count live entries, removing expired entries first. */
+/**
+ * Count live entries, removing expired entries first.
+ *
+ * @category inspection
+ */
 export function size<K, V, E>(cache: Cache<K, V, E>): number {
   const c = state(cache);
   if (c.ttl !== undefined) c.purgeExpired(c.now());
   return c.entries.size;
 }
-/** Return a cached value or share a same-key load. Failed results are never cached. */
+/**
+ * Return a cached value or share a same-key load. Failed results are never cached.
+ *
+ * @returns The cached value or loader outcome. A thrown or rejected loader rejects all shared waits with `Panic`.
+ *
+ * @category loading
+ */
 export function getOrLoad<K, V, E>(
   cache: Cache<K, V, E>,
   key: K,

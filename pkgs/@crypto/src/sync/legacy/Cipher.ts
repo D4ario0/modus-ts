@@ -9,8 +9,9 @@
  * ```ts
  * import { Legacy } from "@modus.ts/crypto/Sync";
  *
- * const plain = Legacy.Cipher.aesCbc(key, iv)
- *   .flatMap(cipher => cipher.decrypt(ciphertext)); // Result<Uint8Array, CryptoError>
+ * function decryptAuthenticated(key: Uint8Array, iv: Uint8Array, data: Uint8Array) {
+ *   return Legacy.Cipher.aesCbc(key, iv).flatMap(cipher => cipher.decrypt(data));
+ * }
  * ```
  * @module
  */
@@ -22,9 +23,9 @@ import { bytes, type Input } from "../Hash.ts";
 
 /** A cipher bound to one key and IV. Decrypt as often as needed, encrypt once. */
 export interface Cbc {
-  /** Single use. Bind a fresh IV before encrypting another message. */
+  /** Encrypt once. Reusing this IV returns a `CryptoError` with reason `InvalidArgument`. */
   encrypt(data: Input): Result<Uint8Array<ArrayBuffer>, CryptoError>;
-  /** Bad padding and incomplete ciphertext both return InvalidArgument. */
+  /** Decrypt padded bytes. Bad padding or incomplete blocks return a `CryptoError` with reason `InvalidArgument`. */
   decrypt(ciphertext: Uint8Array): Result<Uint8Array<ArrayBuffer>, CryptoError>;
 }
 
@@ -59,6 +60,7 @@ function bind(
  * Bind an AES key of 16, 24 or 32 bytes and a 16-byte IV.
  *
  * @returns A {@link Cbc}, or a CryptoError with kind `InvalidKey` or `InvalidArgument`.
+ * @category encryption
  */
 export function aesCbc(key: Uint8Array, iv: Uint8Array): Result<AesCbc, CryptoError> {
   const operation = "Sync.Legacy.Cipher.aesCbc";

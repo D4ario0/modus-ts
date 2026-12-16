@@ -25,7 +25,7 @@ test("arithmetic is exact", () => {
 });
 
 test("zero divisors are reported, not thrown", () => {
-  const zero = Rational.fromInt(0);
+  const zero = Rational.fromInt(0n);
   const a = r("1/2").div(zero);
   assert.equal(unwrapError(a).kind, "DivisionByZero");
   assertError(zero.inv());
@@ -52,13 +52,13 @@ test("comparison and sign", () => {
   assert.equal(r("-1/3").compare(r("-1/2")), 1);
   assert.equal(r("-1/3").sign(), -1);
   assert.equal(r("-1/3").abs().toString(), "1/3");
-  assert.ok(Rational.fromInt(0).isZero());
+  assert.ok(Rational.fromInt(0n).isZero());
 });
 
 test("conversion to decimals and numbers", () => {
-  assert.equal(r("1/3").toBigDecimal(4).toString(), "0.3333");
-  assert.equal(r("2/3").toBigDecimal(4).toString(), "0.6667");
-  assert.equal(r("-1/8").toBigDecimal(2, "halfUp").toString(), "-0.13");
+  assert.equal(r("1/3").toBigDecimal(4).getOrThrow().toString(), "0.3333");
+  assert.equal(r("2/3").toBigDecimal(4).getOrThrow().toString(), "0.6667");
+  assert.equal(r("-1/8").toBigDecimal(2, "halfUp").getOrThrow().toString(), "-0.13");
   assert.equal(r("1/4").toNumber(), 0.25);
   assert.equal(r("-1/3").toNumber(), -1 / 3);
   const big = Rational.make(10n ** 40n, 3n * 10n ** 39n).getOrThrow();
@@ -71,7 +71,11 @@ test("decimals convert to fractions and back exactly", () => {
   const price = BigDecimal.parse("19.99").getOrThrow();
   const asFraction = Rational.fromBigDecimal(price);
   assert.equal(asFraction.toString(), "1999/100");
-  assert.ok(Equal.equals(asFraction.toBigDecimal(2), price));
+  assert.ok(Equal.equals(asFraction.toBigDecimal(2).getOrThrow(), price));
   assert.equal(Rational.fromBigDecimal(BigDecimal.parse("1200").getOrThrow()).toString(), "1200");
-  assert.throws(() => Rational.fromInt(1.5), RangeError);
+  assert.equal(unwrapError(Rational.fromInt(1.5)).kind, "InvalidInput");
+  assert.equal(Rational.fromInt(7).getOrThrow().toString(), "7");
+  assert.equal(unwrapError(asFraction.toBigDecimal(-1)).kind, "InvalidInput");
+  assert.equal(unwrapError(asFraction.toBigDecimal(1.5)).kind, "InvalidInput");
+  assert.equal(unwrapError(asFraction.toBigDecimal(100_001)).kind, "InvalidInput");
 });

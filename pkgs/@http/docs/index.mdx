@@ -1,0 +1,29 @@
+---
+title: "@modus.ts/http"
+description: Typed fetch clients, body readers, URLs, cookies, media types and status errors for the native Fetch API.
+---
+
+```sh
+pnpm add @modus.ts/http modus.ts
+```
+
+Use **`@modus.ts/http`** to call HTTP services with the platform's own `fetch`, `Request`, `Response`, `URL` and `FormData`. Requests return an `AsyncResult`, so network failures and unexpected status codes appear in the type instead of a `try`/`catch`.
+
+```ts
+import { Url } from "@modus.ts/http";
+
+const items = Url.parse("https://api.example.com/v1/items");
+if (items.ok) Url.withQuery(items.value, { page: "2" });
+```
+
+| Module | Use it for |
+|---|---|
+| `HttpClient` | Requests and named routes with typed failures and opt-in status checks |
+| `HttpBody` | Reading a request or response body once, as text, JSON, bytes or a stream |
+| `HttpStatus`, `HttpError` | Status constants and tagged errors for non-2xx responses |
+| `Url` | WHATWG URL parsing, path joining and immutable query edits |
+| `Cookies` | Reading `Cookie` headers and building `Set-Cookie` values |
+| `MediaType` | MIME constants and parsing a single `Content-Type` header |
+| `FormData` | Building and validating native `FormData` |
+
+Pass a framework's `fetch` through the `fetch` option for relative URLs or request context.

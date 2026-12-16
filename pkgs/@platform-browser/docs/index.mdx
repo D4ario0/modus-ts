@@ -1,0 +1,24 @@
+---
+title: "@modus.ts/browser"
+description: Browser file access through Blobs and handles, and typed localStorage.
+---
+
+```sh
+pnpm add @modus.ts/browser modus.ts
+```
+
+Use **`@modus.ts/browser`** for browser-only capabilities. Nothing here opens a picker, requests permission or touches storage when the module loads, so it is safe in server rendering.
+
+```ts
+import { FileSystem } from "@modus.ts/browser";
+
+const text = await FileSystem.readTextFile(new Blob(["invoice"]));
+if (text.ok) console.log(text.value); // "invoice"
+```
+
+| Module | Use it for |
+|---|---|
+| `FileSystem` | Reading a `File`, `Blob` or file handle, and writing through a handle you already hold |
+| `LocalStorage` | Synchronous JSON storage with one Standard Schema per key |
+
+Failures are `FileSystemError` values whose `code` is the browser's DOMException name, or `StorageError` for storage access.

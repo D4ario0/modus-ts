@@ -1,15 +1,39 @@
+/**
+ * Hash values within a process or define custom hashes for domain objects.
+ * Equal values must share a hash, but a matching hash does not prove equality.
+ *
+ * @example
+ * ```ts
+ * import { Hash } from "modus.ts";
+ *
+ * Hash.hash({ id: 7 }) === Hash.hash({ id: 7 }); // true
+ * ```
+ * @module
+ */
 import { keys, structural } from "../internal/fields.ts";
 
-/** Protocol key for a custom numeric hash. */
+/**
+ * Protocol key for a custom numeric hash.
+ *
+ * @category protocols
+ */
 export const symbol: unique symbol = /* @__PURE__ */ Symbol.for("modus/Hash");
 
-/** Implement alongside value equality. Equal instances must produce equal hashes. */
+/**
+ * Implement alongside value equality. Equal instances must produce equal hashes.
+ *
+ * @category types
+ */
 export interface Hash {
   /** Use the supplied callback for nested values so cycles are detected. */
   [symbol](visit?: typeof hash): number;
 }
 
-/** Check for a custom hash method. */
+/**
+ * Check for a custom hash method.
+ *
+ * @category inspection
+ */
 export function isHash(value: unknown): value is Hash {
   return typeof value === "object" && value !== null && symbol in value &&
     typeof value[symbol] === "function";
@@ -28,7 +52,11 @@ function text(value: string) {
   return result | 0;
 }
 
-/** Hash own enumerable fields in any insertion order, pairing each key with its value. */
+/**
+ * Hash own enumerable fields in any insertion order, pairing each key with its value.
+ *
+ * @category hashing
+ */
 export function fields(value: object, visit = hash): number {
   let result = Array.isArray(value) ? mix(1, value.length) : 0;
   for (const key of keys(value)) {
@@ -46,6 +74,8 @@ export function fields(value: object, visit = hash): number {
  * import { Hash } from "modus.ts";
  * Hash.hash({ a: 1, b: 2 }) === Hash.hash({ b: 2, a: 1 }); // true
  * ```
+ *
+ * @category hashing
  */
 export function hash(value: unknown): number {
   const active = new WeakSet<object>();

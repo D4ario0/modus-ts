@@ -49,6 +49,12 @@ test("search, captures and replacement", () => {
   assert.deepEqual(Array.from(Str.matchAll("aba", /a/g), m => m.index), [0, 2]);
   assert.equal(Str.replace("aba", "a", "x"), "xba");
   assert.equal(Str.replaceAll("aba", "a", "x"), "xbx");
+  // A pattern without the g flag is treated as global instead of throwing.
+  const plain = /a/;
+  assert.deepEqual(Array.from(Str.matchAll("aba", plain), m => m.index), [0, 2]);
+  assert.equal(Str.replaceAll("aba", plain, "x"), "xbx");
+  assert.equal(plain.lastIndex, 0);
+  assert.equal(Str.replaceAll("aba", /A/i, "x"), "xbx");
   assert.deepEqual(Str.split("", ""), [""]);
   assert.deepEqual(Str.split("a,b", /,(-)?/), ["a", "", "b"]);
   assert.deepEqual(Str.split("a,b;", /[,;]/), ["a", "b", ""]);

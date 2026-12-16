@@ -1,18 +1,25 @@
 /**
- * Read and write DER, PEM and keys. Parse, verify and create X.509 certificates, CSRs, PKCS#12 keystores,
- * CMS signatures and RFC 3161 time-stamps.
- * Parsing and `Pkcs12.create` are synchronous. Verification, `Chain.validate`, `X509.create`, `Csr.create` and
- * `Key.generate` are asynchronous and use Web Crypto for RSA.
+ * Read, create and verify certificates, keys, signatures and time-stamps. Parsing alone does not establish trust.
  *
- * Parsing a certificate or keystore does not establish trust. Check chains, validity and revocation
- * before relying on an identity.
+ * - {@link Asn1} builds values for encoding.
+ * - {@link Der} reads and writes binary ASN.1.
+ * - {@link Pem} converts between labeled text and bytes.
+ * - {@link Key} generates, imports and exports keys.
+ * - {@link Pkcs12} reads and creates password-protected keystores.
+ * - {@link X509} parses, verifies and issues certificates.
+ * - {@link Csr} handles certificate signing requests.
+ * - {@link Chain} validates paths to your trust anchors.
+ * - {@link Crl} checks certificate revocation lists.
+ * - {@link Ocsp} builds status requests and verifies responses.
+ * - {@link Cms} signs and verifies content and bundles certificates.
+ * - {@link Tsp} requests, issues and verifies RFC 3161 time-stamps.
  *
  * @example
  * ```ts
- * import { Pkcs12, X509 } from "@modus.ts/pki";
+ * import { Asn1, Der, Pem } from "@modus.ts/pki";
  *
- * const signer = Pkcs12.identity(pfx, "password", Date.now() / 1000).getOrThrow();
- * X509.parse(signer.certificateDer).getOrThrow().subject;
+ * const document = Der.encode(Asn1.integer(42)).flatMap(bytes => Pem.encode("DATA", bytes));
+ * if (document.ok) console.log(document.value); // PEM block containing AgEq
  * ```
  * @module
  */

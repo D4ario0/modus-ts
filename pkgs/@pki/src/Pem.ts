@@ -8,9 +8,8 @@
  * ```ts
  * import { Pem } from "@modus.ts/pki";
  *
- * const der = Pem.decode(text, "CERTIFICATE");      // Result<Uint8Array, InvalidPem>
- * const chain = Pem.decodeAll(bundle);              // every block, in order
- * const pem = Pem.encode("CERTIFICATE", der.getOrThrow()).getOrThrow();
+ * const text = Pem.encode("DATA", Uint8Array.of(1, 2, 3)).getOrThrow();
+ * Pem.decode(text, "DATA"); // Ok(Uint8Array [1, 2, 3])
  * ```
  * @module
  */
@@ -18,7 +17,10 @@ import * as Str from "modus.ts/Str";
 import { Result, TaggedError } from "modus.ts/Result";
 import * as Base64 from "modus.ts/Base64";
 
-/** The text is not valid PEM, or does not hold the expected block. */
+/**
+ * The text is not valid PEM, or does not hold the expected block.
+ * @category errors
+ */
 export class InvalidPem extends TaggedError("Pem.InvalidPem")<{
   message: string;
   /** 1-based line of the problem, when it is tied to one line. */
@@ -49,9 +51,11 @@ const invalid = (message: string, line?: number) => Result.error(new InvalidPem(
  *   invalid base64. Text without any block gives an empty list.
  * @example
  * ```ts
- * const certificates = Pem.decodeAll(bundle)
- *   .map(blocks => blocks.filter(block => block.label === "CERTIFICATE"));
+ * function certificates(bundle: string) {
+ *   return Pem.decodeAll(bundle).map(blocks => blocks.filter(b => b.label === "CERTIFICATE"));
+ * }
  * ```
+ * @category conversion
  */
 export function decodeAll(text: string): Result<readonly Block[], InvalidPem> {
   if (text.length > maxInput) return invalid("PEM text too large");
@@ -98,8 +102,10 @@ export function decodeAll(text: string): Result<readonly Block[], InvalidPem> {
  *   blocks with that label. Use {@link decodeAll} for bundles.
  * @example
  * ```ts
- * Pem.decode(text, "PRIVATE KEY").flatMap(Key.readPrivate);
+ * const text = Pem.encode("DATA", Uint8Array.of(42)).getOrThrow();
+ * Pem.decode(text, "OTHER"); // Err(InvalidPem)
  * ```
+ * @category conversion
  */
 export function decode(text: string, label: string): Result<Uint8Array<ArrayBuffer>, InvalidPem> {
   return decodeAll(text).flatMap(blocks => {
@@ -118,8 +124,9 @@ export function decode(text: string, label: string): Result<Uint8Array<ArrayBuff
  * @returns The PEM text, or an InvalidPem for a label RFC 7468 does not allow.
  * @example
  * ```ts
- * Pem.encode("PUBLIC KEY", spki).getOrThrow(); // "-----BEGIN PUBLIC KEY-----\nMIIB...\n-----END PUBLIC KEY-----\n"
+ * Pem.encode("DATA", Uint8Array.of(42)); // A PEM block with body Kg==
  * ```
+ * @category conversion
  */
 export function encode(label: string, bytes: Uint8Array): Result<string, InvalidPem> {
   if (!labelPattern.test(label)) return invalid("Invalid PEM label");

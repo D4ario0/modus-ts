@@ -74,9 +74,9 @@ For RC2 files use `parse` or the default `identity` path. The optional `trustedS
 import { Logger } from "modus.ts/Log";
 import { terminal, toFile } from "@modus.ts/node/Logger";
 
-const file = toFile("app.jsonl");
+const file = toFile("app.jsonl").getOrThrow(); // InvalidWindow only for a bad batchWindow
 Logger.make({ sinks: [terminal(), file] }).info("ready");
 const result = await file.close();
 ```
 
-`toFile` appends UTF-8 lines in batches. It writes JSON lines by default and creates the file with owner-only permissions. Await `close()` to drain pending writes and check for a `FileError`.
+`toFile` appends UTF-8 lines in batches. It writes JSON lines by default and creates the file with owner-only permissions. Await `close()` to drain pending writes and check for a `FileError`. `toFile` returns a `Result` because `batchWindow` is checked.

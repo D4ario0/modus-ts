@@ -90,7 +90,7 @@ Use this shared FIFO queue for asynchronous producers and consumers. Use
 import { Queue } from "@modus.ts/data-structures";
 
 const job: [string, number] = ["resize", 640];
-const jobs = Queue.bounded<[string, number]>(2);
+const jobs = Queue.bounded<[string, number]>(2).getOrThrow(); // InvalidCapacity for -1 or 1.5
 await Queue.offer(jobs, job);
 Queue.end(jobs);
 const batch = await Queue.collect(jobs); // Ok([["resize", 640]])
@@ -98,7 +98,7 @@ const batch = await Queue.collect(jobs); // Ok([["resize", 640]])
 
 A bounded queue waits for space, so run a consumer concurrently when producing more
 than the buffer can hold. Capacity zero pairs each producer with a reader.
-`Queue.dropping` rejects overflow and `Queue.sliding` evicts the oldest item.
+`Queue.dropping` rejects overflow and `Queue.sliding` evicts the oldest item. `bounded`, `dropping` and `sliding` return a `Result` because the capacity is checked; `unbounded()` is a plain queue.
 
 `Queue.take` waits for one item and returns a promised Result. `Queue.takeUnsafe`
 returns a Result immediately or `undefined` if it would block. After the buffer and

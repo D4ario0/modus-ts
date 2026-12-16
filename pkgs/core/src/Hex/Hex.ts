@@ -1,5 +1,6 @@
 /**
- * Hexadecimal encoding. Output is lowercase; input is case-insensitive and must have even length.
+ * Encode text or bytes as hexadecimal, decode to bytes or text and generate random hex.
+ * Output is lowercase. Input is case-insensitive and must have even length.
  *
  * @example
  * ```ts
@@ -78,12 +79,12 @@ export const decodeStr = (v: string): Result<string, DecodeError> =>
  *
  * @param n - Number of random bytes (the output has `2 * n` characters). Must be a non-negative
  *   safe integer.
- * @returns Hex text or a random byte generation error.
+ * @returns Hex text or `RandomBytesError` for an invalid size, failed allocation or host randomness failure.
  * @example
  * ```ts
  * Hex.random(16).getOrThrow(); // e.g. "3f9a…" (32 hex characters)
  * ```
- * @category generating
+ * @category construction
  */
 export const random = (n: number) => randomBytes(n).flatMap(bytes =>
   Result.try(() => bytes.toHex(), cause =>

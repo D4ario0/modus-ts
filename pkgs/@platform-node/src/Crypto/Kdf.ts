@@ -6,7 +6,10 @@ import { hkdfSync, pbkdf2Sync, scryptSync } from "node:crypto";
 import { nameOf, type Algorithm } from "./Hash.ts";
 import { node, plain, type Input } from "./internal.ts";
 
-/** HKDF (RFC 5869). `length` is the output size in bytes. */
+/**
+ * Derive `length` bytes from key material using HKDF (RFC 5869).
+ * @category derivation
+ */
 export const hkdf = (
   algorithm: Algorithm, key: Input,
   options: { length: number; salt?: Input; info?: Input },
@@ -14,7 +17,10 @@ export const hkdf = (
   plain(new Uint8Array(hkdfSync(nameOf(algorithm), key, options.salt ?? "", options.info ?? "", options.length))),
   "InvalidArgument");
 
-/** PBKDF2 (RFC 8018). */
+/**
+ * Derive `length` bytes from a password and salt using PBKDF2 (RFC 8018).
+ * @category derivation
+ */
 export const pbkdf2 = (
   algorithm: Algorithm, password: Input,
   options: { salt: Input; iterations: number; length: number },
@@ -22,7 +28,10 @@ export const pbkdf2 = (
   plain(pbkdf2Sync(password, options.salt, options.iterations, options.length, nameOf(algorithm))),
   "InvalidArgument");
 
-/** scrypt (RFC 7914). Defaults: N = 2^15, r = 8, p = 1. */
+/**
+ * Derive `length` bytes with scrypt (RFC 7914). Defaults to `N = 2^15`, `r = 8`, `p = 1`.
+ * @category derivation
+ */
 export const scrypt = (
   password: Input,
   options: { salt: Input; length: number; N?: number; r?: number; p?: number },

@@ -4,8 +4,12 @@
  * @example
  * ```ts
  * import { Password } from "@modus.ts/crypto";
- * const record = (await Password.hash(password)).getOrThrow();
- * const matches = await Password.verify(candidate, record);
+ *
+ * const record = await Password.hash("example passphrase");
+ * if (record.ok) {
+ *   const match = await Password.verify("different", record.value);
+ *   if (match.ok) console.log(match.value); // false
+ * }
  * ```
  * @module
  */
@@ -27,7 +31,12 @@ function derive(operation: string, password: string, salt: Uint8Array, iteration
     : fail(operation, "InvalidArgument", "Malformed Unicode password");
 }
 
-/** Hash a UTF-8 password using a fresh 16-byte salt and 600,000 to 2,000,000 iterations. */
+/**
+ * Hash a UTF-8 password using a fresh 16-byte salt. The iteration count defaults to 600,000 and may range from 600,000 to 2,000,000.
+ *
+ * @returns A versioned record or a `CryptoError`. Malformed Unicode and out-of-range iteration counts give `InvalidArgument`.
+ * @category authentication
+ */
 export const hash = (password: string, options: { iterations?: number; provider?: Crypto } = {}) =>
   Result.gen(async function* () {
     const web = yield* provide("Password.hash", options.provider);
@@ -47,7 +56,13 @@ function decode(value: string) {
   return result.ok ? result : fail("Password.verify", "InvalidPasswordHash", "Invalid password record");
 }
 
-/** Return Ok(false) for a mismatch or Err for a malformed or unsupported record. */
+/**
+ * Check a password against a stored record.
+ *
+ * @returns `Ok(false)` for a mismatch or a `CryptoError`: `InvalidPasswordHash` for an invalid record,
+ *   `InvalidArgument` for malformed Unicode in the password.
+ * @category authentication
+ */
 export const verify = (password: string, record: string, provider?: Crypto) =>
   Result.gen(async function* () {
     const web = yield* provide("Password.verify", provider);

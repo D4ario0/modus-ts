@@ -1,13 +1,12 @@
 /**
- * Pseudo-random sampling for simulations and tests. The default generator uses
- * `Math.random`. For security-sensitive randomness use `SecureRandom`.
+ * Sample numbers, choose items and shuffle copies with the default or a seeded generator.
+ * The default uses `Math.random`. Use `Bytes.random` for cryptographically secure bytes.
  *
  * @example
  * ```ts
  * import { Random } from "modus.ts";
  * const dice = Random.withSeed("game");
- * dice.nextIntBetween(1, 6).getOrThrow();
- * Random.choice(["red", "blue"]);
+ * dice.nextIntBetween(1, 6).getOrThrow(); // an integer from 1 through 6
  * ```
  * @module
  */
@@ -15,14 +14,22 @@ import { uniformInt } from "../internal/uniformInt.ts";
 import { Result } from "../Result/Result.ts";
 import { TaggedError } from "../Errors/TaggedError.ts";
 
-/** The bounds are invalid or contain no eligible value. */
+/**
+ * The bounds are invalid or contain no eligible value.
+ *
+ * @category errors
+ */
 export class InvalidRangeError extends /* @__PURE__ */ TaggedError("Random.InvalidRangeError")<{
   min: number;
   max: number;
   message: string;
 }> {}
 
-/** Options for {@link nextIntBetween}. */
+/**
+ * Options for {@link nextIntBetween}.
+ *
+ * @category configuration
+ */
 export interface IntOptions {
   /** Exclude the rounded upper endpoint. Both endpoints are included by default. */
   readonly halfOpen?: boolean;
@@ -92,7 +99,11 @@ function generator(draw: () => number) {
   };
 }
 
-/** An independent source with the same sampling methods as the module. */
+/**
+ * An independent source with the same sampling methods as the module.
+ *
+ * @category types
+ */
 export type Random = ReturnType<typeof generator>;
 
 /**
@@ -106,7 +117,7 @@ export type Random = ReturnType<typeof generator>;
  * const b = Random.withSeed(42);
  * a.next() === b.next(); // true
  * ```
- * @category constructors
+ * @category construction
  */
 export function withSeed(seed: string | number): Random {
   const text = String(seed);

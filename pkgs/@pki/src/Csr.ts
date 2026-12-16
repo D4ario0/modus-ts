@@ -8,16 +8,13 @@
  *
  * @example
  * ```ts
- * import { Csr, Key, X509 } from "@modus.ts/pki";
+ * import { Csr } from "@modus.ts/pki";
  *
- * const key = (await Key.generate({ type: "EC", curve: "P-256" })).getOrThrow();
- * const der = (await Csr.create({
- *   subject: [{ type: "CN", value: "www.example.com" }],
- *   subjectAltName: [{ type: "dns", value: "www.example.com" }],
- * }, key)).getOrThrow();
- *
- * const request = Csr.parse(der).getOrThrow();
- * (await Csr.verify(request)).getOrThrow(); // true
+ * async function checkRequest(pem: string) {
+ *   const request = Csr.parse(pem);
+ *   if (!request.ok) return request;
+ *   return Csr.verify(request.value); // Ok(false) for a signature mismatch
+ * }
  * ```
  * @module
  */
@@ -130,9 +127,11 @@ function decode(bytes: Uint8Array) {
  * @returns The request, or a CryptoError with kind `InvalidArgument` for malformed input.
  * @example
  * ```ts
- * const request = Csr.parse(pem).getOrThrow();
- * request.subjectAltName; // [{ type: "dns", value: "www.example.com" }]
+ * function requestedNames(pem: string) {
+ *   return Csr.parse(pem).map(request => request.subjectAltName);
+ * }
  * ```
+ * @category parsing
  */
 export function parse(input: Uint8Array | string): Result<Request, CryptoError> {
   if (typeof input === "string") {
@@ -153,8 +152,12 @@ export function parse(input: Uint8Array | string): Result<Request, CryptoError> 
  *   `UnsupportedAlgorithm` for unsupported keys, SHA-1 signatures and other algorithms.
  * @example
  * ```ts
- * if (!(await Csr.verify(request)).getOrThrow()) throw new Error("Bad proof of possession");
+ * async function valid(request: Csr.Request) {
+ *   const proof = await Csr.verify(request);
+ *   return proof.ok && proof.value;
+ * }
  * ```
+ * @category verification
  */
 export function verify(request: Request, options: X509.VerifyOptions = {}): AsyncResult<boolean, CryptoError> {
   const operation = "Csr.verify";
@@ -175,9 +178,12 @@ export function verify(request: Request, options: X509.VerifyOptions = {}): Asyn
  *   an unusable key and `UnsupportedAlgorithm` for X25519.
  * @example
  * ```ts
- * const pem = (await Csr.create({ subject: [{ type: "CN", value: "device-42" }] }, key))
- *   .flatMap(der => Pem.encode("CERTIFICATE REQUEST", der)).getOrThrow();
+ * async function enroll(key: Key.PrivateKey) {
+ *   const request = await Csr.create({ subject: [{ type: "CN", value: "device-42" }] }, key);
+ *   return request.flatMap(der => Pem.encode("CERTIFICATE REQUEST", der));
+ * }
  * ```
+ * @category construction
  */
 export function create(options: CreateOptions, key: Key.PrivateKey): AsyncResult<Uint8Array<ArrayBuffer>, CryptoError> {
   const operation = "Csr.create";

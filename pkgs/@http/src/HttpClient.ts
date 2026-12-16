@@ -1,5 +1,6 @@
 /**
- * Fetch with typed failures and opt-in status checks.
+ * Fetch individual URLs or define named endpoints with shared defaults. Read and
+ * validate JSON, return text or bytes, or inspect the unread response.
  *
  * Every request returns an `AsyncResult`. Transport problems, timeouts, aborts, body-read problems and
  * JSON encoding problems are distinct tagged errors. The response body is read according to the
@@ -23,8 +24,8 @@
  * const User = z.object({ id: z.string(), name: z.string() });
  *
  * const user = await HttpClient.fetch("https://api.example.com/users/1", { output: User });
- * const html = await HttpClient.fetch("https://example.com/", { as: "text" });
- * const raw = await HttpClient.fetch("https://example.com/health", { as: "response" });
+ * if (user.ok) console.log(user.value.name);
+ * else console.error(user.error._tag);
  * ```
  *
  * @module
@@ -47,18 +48,26 @@ type JsonBody = Record<string, unknown> | readonly unknown[];
 
 type ValidationError = SchemaError | ValidatorError;
 
-/** Standard HTTP method names. Case sensitive. */
+/**
+ * Standard HTTP method names. Case sensitive.
+ * @category types
+ */
 export type Method =
   | "GET" | "POST" | "PUT" | "DELETE" | "PATCH" | "HEAD" | "OPTIONS" | "TRACE" | "QUERY";
 
 /**
  * How the response body is read. `"json"` is the default.
  *
- * @category options
+ * @category configuration
  */
 export type As = "json" | "text" | "bytes" | "response";
 
-/** Reusable callbacks. Response hooks should inspect metadata or read a clone. */
+/**
+ * Run reusable callbacks before the corresponding inline hooks. Inspect response
+ * metadata or read a clone to avoid consuming the body. If a completion hook
+ * throws or rejects, its `FetchError` replaces the result. A `Panic` propagates.
+ * @category configuration
+ */
 export interface Plugin extends TransportHooks {
   /** Called once after the selected reader and optional validation succeed. */
   onSuccess?(context: { data: unknown; response: Response }): void | Promise<void>;
@@ -69,7 +78,7 @@ export interface Plugin extends TransportHooks {
 /**
  * Request options: the native `RequestInit` plus `modus.ts` extensions.
  *
- * @category options
+ * @category configuration
  */
 export interface Options extends Omit<RequestInit, "body" | "method">, Plugin {
   /** Replace query keys. Arrays repeat, null removes, undefined leaves a key alone. */
@@ -108,10 +117,16 @@ function isJsonBody(body: Options["body"]): body is JsonBody {
  *
  * @param input - URL, string URL, or `Request`.
  * @param options - Request options. `output` is the schema for the JSON body.
- * @returns `Ok` with the validated JSON value, or `Err` with a request, status, read, JSON or schema error.
+ * @returns The validated value or a {@link JsonRequestError} for request, status, body or JSON
+ *   failures. Reported issues return `SchemaError`; a thrown or rejected validator returns `ValidatorError`.
  * @example
  * ```ts
+ * import { z } from "zod";
+ *
+ * const ItemList = z.array(z.object({ id: z.number() }));
  * const items = await HttpClient.fetch("https://api.example.com/items", { output: ItemList });
+ * if (items.ok) console.log(items.value.length);
+ * else console.error(items.error._tag);
  * ```
  * @category requests
  */
@@ -295,7 +310,11 @@ async function request(
   }
 }
 
-/** Return a typed error for non-2xx statuses without consuming the response body. */
+/**
+ * Return the response for a 2xx status or a {@link HttpStatus.ResponseError}
+ * for any other status. Neither path consumes the body.
+ * @category inspection
+ */
 export const checkStatus = (response: Response): Result<Response, HttpStatus.ResponseError> =>
   response.ok ? Result.ok(response) : Result.error(HttpStatus.fromResponse(response));
 
@@ -305,7 +324,7 @@ export const checkStatus = (response: Response): Result<Response, HttpStatus.Res
  *
  * @example
  * ```ts
- * const route: Route = { path: "/users/:id", method: "GET", output: UserSchema };
+ * const route: HttpClient.Route = { path: "/users/:id", method: "GET" };
  * ```
  * @category routes
  */
@@ -407,6 +426,10 @@ function endpoint(base: string, path: string, params: RouteOptions["params"]): U
  * @returns A typed client with one async function per route.
  * @example
  * ```ts
+ * import { z } from "zod";
+ *
+ * const NewUser = z.object({ name: z.string() });
+ * const UserSchema = NewUser.extend({ id: z.string() });
  * const api = HttpClient.make({
  *   baseURL: "https://api.example.com/v1",
  *   headers: { accept: "application/json" },

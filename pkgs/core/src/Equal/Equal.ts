@@ -1,22 +1,50 @@
+/**
+ * Compare arrays, records and data classes by value or implement custom equality.
+ * Custom equality requires a matching hash: equal values must have equal hashes.
+ *
+ * @example
+ * ```ts
+ * import { Equal } from "modus.ts";
+ *
+ * Equal.equals({ ids: [1, 2] }, { ids: [1, 2] }); // true
+ * ```
+ * @module
+ */
 import { keys, structural } from "../internal/fields.ts";
 import { isHash, type Hash } from "../Hash/Hash.ts";
 
-/** Protocol key for value equality. Equal values must also have the same hash. */
+/**
+ * Protocol key for value equality. Equal values must also have the same hash.
+ *
+ * @category protocols
+ */
 export const symbol: unique symbol = /* @__PURE__ */ Symbol.for("modus/Equal");
 
-/** Implement this protocol to compare instances of the same prototype by value. */
+/**
+ * Implement this protocol to compare instances of the same prototype by value.
+ *
+ * @category types
+ */
 export interface Equal extends Hash {
   /** Compare nested values with the supplied callback to preserve cycle detection. */
   [symbol](other: unknown, compare?: typeof equals): boolean;
 }
 
-/** Check for a custom equality method. */
+/**
+ * Check for a custom equality method.
+ *
+ * @category inspection
+ */
 export function isEqual(value: unknown): value is Equal {
   return isHash(value) && symbol in value &&
     typeof value[symbol] === "function";
 }
 
-/** Compare own enumerable fields, including symbol keys, independently of insertion order. */
+/**
+ * Compare own enumerable fields, including symbol keys, independently of insertion order.
+ *
+ * @category comparison
+ */
 export function fields(a: object, b: object, compare = equals): boolean {
   const names = keys(a);
   return names.length === keys(b).length && names.every(key =>
@@ -35,6 +63,8 @@ export function fields(a: object, b: object, compare = equals): boolean {
  * import { Equal } from "modus.ts";
  * Equal.equals({ ids: [1, 2] }, { ids: [1, 2] }); // true
  * ```
+ *
+ * @category comparison
  */
 export function equals(left: unknown, right: unknown): boolean {
   const seen = new WeakMap<object, WeakSet<object>>();

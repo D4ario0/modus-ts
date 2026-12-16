@@ -1,6 +1,6 @@
 /**
- * Native Node path operations. These are lexical operations and do not access
- * the file system. Use posix or win32 for a specific platform's syntax.
+ * Join, normalize, resolve and split paths without accessing the file system.
+ * Use `posix` or `win32` for a specific platform’s syntax.
  *
  * Every export is re-exported unchanged from `node:path`; see https://nodejs.org/api/path.html
  * for the full function reference.

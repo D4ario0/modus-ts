@@ -1,9 +1,6 @@
 /**
- * UTF-8, the character encoding between strings and bytes. Same shape as `Base64` and `Hex`:
- * `encode` turns the text into bytes, `decode` turns bytes back into text.
- *
- * Decoding is strict: invalid or truncated sequences are an error and are never replaced with
- * U+FFFD, so corrupt input cannot slip through as plausible-looking text.
+ * Encode strings as UTF-8 bytes and decode bytes back to text. Decoding returns
+ * `DecodeError` for invalid or truncated sequences instead of inserting replacement characters.
  *
  * @example
  * ```ts

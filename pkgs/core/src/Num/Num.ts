@@ -1,24 +1,11 @@
 /**
- * Number predicates, parsing, checked arithmetic and rounding for JavaScript's `number`.
+ * Parse and format numbers, check arithmetic, round values and compute statistics.
+ * Malformed numbers return `ParseError`. Checked arithmetic reports `InvalidNumberError`
+ * for invalid inputs such as a zero divisor. Unchecked sums and products follow JavaScript
+ * number arithmetic.
  *
- * Find what you need by task:
- *
- * | Task | Functions |
- * |---|---|
- * | Test a number | `isInteger`, `isFinite`, `isBetween`, `isEven`, `isMultipleOf`, `isPowerOfTwo`, … |
- * | Parse text | {@link parse}, {@link parseInteger}. Bad text is a {@link ParseError}. |
- * | Add, multiply, average | `sum`, `product` (plain), or `sumChecked`, `productChecked` (reject `NaN`, `Infinity` and overflow) |
- * | Statistics | `average`, `averageBy`, `median` |
- * | Divide safely | `divide`, `remainder`, `modulo`. Dividing by zero is an {@link InvalidNumberError}. |
- * | Round | `round`, `roundToMultiple`, `floorToMultiple`, `ceilToMultiple`, `divideRoundHalfCeil` |
- * | Format | `zeroPad` |
- *
- * Functions that can only fail from invalid input return a `Result`. Predicates, comparisons and
- * the unchecked `sum` and `product` return plain values.
- *
- * Decimal rounding and remainders use the shortest decimal spelling of each input, so
- * `0.1 + 0.2`-style surprises do not leak in. For scaled integers, see {@link parseFixed} and {@link formatFixed}.
- * For arbitrary precision, see `BigInt`, `BigDecimal` and `Rational`.
+ * Decimal rounding and remainders use the shortest decimal spelling of each input.
+ * For scaled integers, see {@link parseFixed} and {@link formatFixed}.
  *
  * @example
  * ```ts
@@ -47,7 +34,7 @@ import { TaggedError } from "../Errors/TaggedError.ts";
  * ```ts
  * Num.isNumber(NaN); // true
  * ```
- * @category predicates
+ * @category inspection
  */
 export const isNumber = (v: unknown): v is number => typeof v === "number";
 
@@ -60,7 +47,7 @@ export const isNumber = (v: unknown): v is number => typeof v === "number";
  * ```ts
  * Num.isFinite("42"); // false
  * ```
- * @category predicates
+ * @category inspection
  */
 export const isFinite = (v: unknown): boolean => Number.isFinite(v);
 
@@ -73,7 +60,7 @@ export const isFinite = (v: unknown): boolean => Number.isFinite(v);
  * ```ts
  * Num.isNaN(Number.NaN); // true
  * ```
- * @category predicates
+ * @category inspection
  */
 export const isNaN = (v: unknown): boolean => Number.isNaN(v);
 
@@ -86,7 +73,7 @@ export const isNaN = (v: unknown): boolean => Number.isNaN(v);
  * ```ts
  * Num.isInteger(3.5); // false
  * ```
- * @category predicates
+ * @category inspection
  */
 export const isInteger = (v: unknown): boolean => Number.isInteger(v);
 
@@ -99,7 +86,7 @@ export const isInteger = (v: unknown): boolean => Number.isInteger(v);
  * ```ts
  * Num.isSafeInteger(2 ** 53); // false
  * ```
- * @category predicates
+ * @category inspection
  */
 export const isSafeInteger = (v: unknown): boolean => Number.isSafeInteger(v);
 
@@ -112,7 +99,7 @@ export const isSafeInteger = (v: unknown): boolean => Number.isSafeInteger(v);
  * ```ts
  * Num.isPositive(0); // false
  * ```
- * @category predicates
+ * @category inspection
  */
 export const isPositive = (v: number): boolean => v > 0;
 
@@ -125,7 +112,7 @@ export const isPositive = (v: number): boolean => v > 0;
  * ```ts
  * Num.isNegative(-0.5); // true
  * ```
- * @category predicates
+ * @category inspection
  */
 export const isNegative = (v: number): boolean => v < 0;
 
@@ -141,7 +128,7 @@ export const isNegative = (v: number): boolean => v < 0;
  * ```ts
  * Num.isBetween(3, { min: 1, max: 3 }); // true
  * ```
- * @category predicates
+ * @category inspection
  */
 export const isBetween = (v: number, { min, max }: { min: number; max: number }): boolean =>
   v >= min && v <= max;
@@ -176,7 +163,7 @@ const invalid = (parameter: InvalidNumberError["parameter"], value: number, expe
  * ```ts
  * Num.isEven(0); // true
  * ```
- * @category predicates
+ * @category inspection
  */
 export const isEven = (v: number): boolean => isSafeInteger(v) && v % 2 === 0;
 /**
@@ -188,7 +175,7 @@ export const isEven = (v: number): boolean => isSafeInteger(v) && v % 2 === 0;
  * ```ts
  * Num.isOdd(-3); // true
  * ```
- * @category predicates
+ * @category inspection
  */
 export const isOdd = (v: number): boolean => isSafeInteger(v) && v % 2 !== 0;
 
@@ -202,7 +189,7 @@ export const isOdd = (v: number): boolean => isSafeInteger(v) && v % 2 !== 0;
  * ```ts
  * Num.isMultipleOf(0.3, 0.1); // true
  * ```
- * @category predicates
+ * @category inspection
  */
 export const isMultipleOf = (v: number, divisor: number): boolean =>
   isFinite(v) && isFinite(divisor) && divisor !== 0 && residue(v, divisor, false) === 0;
@@ -216,7 +203,7 @@ export const isMultipleOf = (v: number, divisor: number): boolean =>
  * ```ts
  * Num.isPowerOfTwo(2 ** 40); // true
  * ```
- * @category predicates
+ * @category inspection
  */
 export const isPowerOfTwo = (v: number): boolean => {
   if (!isInteger(v) || v <= 0) return false;
@@ -234,7 +221,7 @@ export const isPowerOfTwo = (v: number): boolean => {
  * ```ts
  * Num.compare(NaN, Infinity); // 1
  * ```
- * @category comparisons
+ * @category comparison
  */
 export const compare = (v: number, other: number): -1 | 0 | 1 => {
   if (isNaN(v)) return isNaN(other) ? 0 : 1;
@@ -254,7 +241,7 @@ export const compare = (v: number, other: number): -1 | 0 | 1 => {
  * ```ts
  * Num.clamp(12, { min: 0, max: 10 }).getOrThrow(); // 10
  * ```
- * @category comparisons
+ * @category comparison
  */
 export const clamp = (
   v: number, { min, max }: { min: number; max: number },

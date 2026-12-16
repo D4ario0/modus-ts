@@ -1,6 +1,14 @@
 /**
  * Shared errors for cryptographic operations. Inspect `reason._tag` to handle
  * a failure, and use `operation` to identify the call that failed.
+ *
+ * @example
+ * ```ts
+ * import { Aead, isCryptoError } from "@modus.ts/crypto";
+ *
+ * const key = await Aead.key(new Uint8Array(3));
+ * if (!key.ok && isCryptoError(key.error)) console.warn(key.error.operation); // "Aead.key"
+ * ```
  * @module
  */
 import { TaggedError } from "modus.ts/Result";
@@ -10,7 +18,10 @@ export type Reason =
   | "InvalidArgument" | "InvalidKey" | "UnsupportedAlgorithm" | "ProviderUnavailable"
   | "IntegrityFailed" | "InvalidCertificate" | "DecryptionFailed" | "UnwrapFailed" | "InvalidPasswordHash" | "ProviderError";
 
-/** A failed operation, including its original exception when available. */
+/**
+ * A failed operation, including its original exception when available.
+ * @category errors
+ */
 export class CryptoError extends /* @__PURE__ */ TaggedError("Crypto.CryptoError")<{
   operation: string;
   message: string;
@@ -39,5 +50,8 @@ export class CryptoError extends /* @__PURE__ */ TaggedError("Crypto.CryptoError
   }
 }
 
-/** Check for a Modus crypto error. */
+/**
+ * Check for a Modus crypto error.
+ * @category inspection
+ */
 export const isCryptoError = (v: unknown): v is CryptoError => v instanceof CryptoError;

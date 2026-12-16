@@ -1,13 +1,10 @@
 /**
- * Immutable updates and set algebra. Nothing here changes the set you pass in: every update
- * returns a new set, or the same set when nothing changed.
+ * Test membership, update sets and compute unions, intersections and differences
+ * without mutating the input.
  *
- * There are two ways to use the module, and they share one implementation:
- *
- * | You have | Use | Results are |
- * |---|---|---|
- * | A native `Set` | The functions: `Set.union(a, b)` | `ReadonlySet` (`add`, `remove` and `toggle` keep the input's kind) |
- * | Data you want to chain over | {@link make} or {@link from}, then methods: `tags.add("new")` | {@link ImmutableSet} |
+ * Use the functions on a native `Set`, or chain methods on an {@link ImmutableSet}
+ * built with {@link make} or {@link from}. {@link add}, {@link remove} and
+ * {@link toggle} preserve the input's kind.
  *
  * Membership uses native `Set` equality (SameValueZero): objects match by identity, not by
  * contents, and `NaN` matches itself. Members iterate in insertion order, and algebra keeps the
@@ -58,7 +55,7 @@ type Input<A> = Pick<ReadonlySet<A>, "size" | "has" | "values" | typeof Symbol.i
  *
  * names.toArray(); // ["ADA", "LIN", "GRACE"]
  * ```
- * @category model
+ * @category types
  */
 export class ImmutableSet<A> implements Iterable<A> {
   readonly #data: ReadonlySet<A>;
@@ -198,7 +195,7 @@ export class ImmutableSet<A> implements Iterable<A> {
  * ```ts
  * Set.empty<string>().add("a").toArray(); // ["a"]
  * ```
- * @category constructors
+ * @category construction
  */
 export const empty = <A = never>(): ImmutableSet<A> => ImmutableSet.from<A>([]);
 
@@ -209,7 +206,7 @@ export const empty = <A = never>(): ImmutableSet<A> => ImmutableSet.from<A>([]);
  * ```ts
  * Set.make("docs", "api", "docs").toArray(); // ["docs", "api"]
  * ```
- * @category constructors
+ * @category construction
  */
 export function make<A = never>(...items: A[]): ImmutableSet<A>;
 export function make<T extends unknown[]>(...items: T): ImmutableSet<T[number]>;
@@ -226,16 +223,19 @@ export function make(...items: unknown[]): ImmutableSet<unknown> {
  * const tags = Set.from(["b", "a", "b"]);
  * tags.toArray(); // ["b", "a"]
  * ```
- * @category constructors
+ * @category construction
  */
 export const fromIterable = <A>(items: Iterable<A>): ImmutableSet<A> => ImmutableSet.from(items);
 
-/** Alias for {@link fromIterable}. */
+/**
+ * Alias for {@link fromIterable}.
+ * @category construction
+ */
 export const from = fromIterable;
 
 /**
  * Iterate members in insertion order.
- * @category access
+ * @category inspection
  */
 export const values = <A>(v: Input<A>) => v.values();
 
@@ -247,13 +247,13 @@ export const toArray = <A>(v: Input<A>): A[] => Array.from(v);
 
 /**
  * Number of members.
- * @category access
+ * @category inspection
  */
 export const size = <A>(v: Input<A>): number => v.size;
 
 /**
  * Whether the set has no members.
- * @category access
+ * @category inspection
  */
 export const isEmpty = <A>(v: Input<A>): boolean => v.size === 0;
 
@@ -267,7 +267,7 @@ export const isEmpty = <A>(v: Input<A>): boolean => v.size === 0;
  * Set.has(points, point);    // true
  * Set.has(points, { x: 1 }); // false: a different object
  * ```
- * @category access
+ * @category inspection
  */
 export const has = <A>(v: Input<A>, value: A): boolean => v.has(value);
 
@@ -442,7 +442,7 @@ export const equals = (v: Input<unknown>, other: Input<unknown>): boolean =>
  * ```ts
  * Set.make("Ada", "ada", "Lin").map(name => name.toLowerCase()).toArray(); // ["ada", "lin"]
  * ```
- * @category transforms
+ * @category transformation
  */
 export function map<A, B>(v: Input<A>, fn: (value: A) => B): ReadonlySet<B> {
   return guard("Set.map", () => {
@@ -461,7 +461,7 @@ export function map<A, B>(v: Input<A>, fn: (value: A) => B): ReadonlySet<B> {
  * const can: Record<string, string[]> = { editor: ["read", "write"], viewer: ["read"] };
  * roles.flatMap(role => can[role]).toArray(); // ["read", "write"]
  * ```
- * @category transforms
+ * @category transformation
  */
 export function flatMap<A, B>(v: Input<A>, fn: (value: A) => Iterable<B>): ReadonlySet<B> {
   return guard("Set.flatMap", () => {
@@ -479,7 +479,7 @@ export function flatMap<A, B>(v: Input<A>, fn: (value: A) => Iterable<B>): Reado
  * ```ts
  * Set.make(1, 2, 3, 4).filter(n => n % 2 === 0).toArray(); // [2, 4]
  * ```
- * @category transforms
+ * @category transformation
  */
 export function filter<A, B extends A>(v: Input<A>, fn: (value: A) => value is B): ReadonlySet<B>;
 export function filter<A>(v: Input<A>, fn: (value: A) => boolean): ReadonlySet<A>;
@@ -502,7 +502,7 @@ export function filter<A>(v: Input<A>, fn: (value: A) => boolean): ReadonlySet<A
  *
  * Set.make("1", "x", "01", "2").filterMap(Num.parseInteger).toArray(); // [1, 2]
  * ```
- * @category transforms
+ * @category transformation
  */
 export const filterMap = <A, B, E>(v: Input<A>, fn: (value: A) => Result<B, E>): ReadonlySet<B> =>
   new Set(Iter.filterMap(v, (value) => fn(value)));
@@ -514,7 +514,7 @@ export const filterMap = <A, B, E>(v: Input<A>, fn: (value: A) => Result<B, E>):
  * ```ts
  * Set.make(1, 2, 3).reduce(0, (sum, n) => sum + n); // 6
  * ```
- * @category transforms
+ * @category transformation
  */
 export function reduce<A, B>(v: Input<A>, initial: B, fn: (acc: B, value: A) => B): B {
   return guard("Set.reduce", () => {

@@ -1,5 +1,5 @@
 /**
- * Canonicalize language tags and look up the closest available locale.
+ * Canonicalize language tags, list fallback candidates and match preferred languages to available locales.
  * @example
  * ```ts
  * import { Locale } from "@modus.ts/i18n";
@@ -8,12 +8,23 @@
  * @module
  */
 
-/** Canonicalize a language tag and expose its language, script, region and extensions. Invalid tags give undefined. */
+/**
+ * Canonicalize a language tag and expose its language, script, region and extensions.
+ * @returns An `Intl.Locale`, or `undefined` for an invalid tag.
+ * @category parsing
+ */
 export function parse(input: string): Intl.Locale | undefined {
   try { return new Intl.Locale(input); } catch { return undefined; }
 }
 
-/** Try the full tag, then drop extensions and less specific subtags in order. */
+/**
+ * Try the full tag, then drop extensions and less specific subtags in order.
+ * @example
+ * ```ts
+ * Locale.fallbackChain(new Intl.Locale("zh-Hant-TW")); // ["zh-Hant-TW", "zh-Hant", "zh"]
+ * ```
+ * @category matching
+ */
 export function fallbackChain(locale: Intl.Locale): string[] {
   const tags = [locale.toString()];
   let base = locale.baseName;
@@ -25,7 +36,11 @@ export function fallbackChain(locale: Intl.Locale): string[] {
   return tags;
 }
 
-/** Search in preference order. Return the original available spelling, or undefined on a miss. Invalid tags are skipped. */
+/**
+ * Search in preference order, trying each tag and its {@link fallbackChain}. Skip invalid tags.
+ * @returns The original spelling of the first available match, or `undefined` if none matches.
+ * @category matching
+ */
 export function match<const T extends string>(
   preferred: string | readonly string[], available: readonly T[],
 ): T | undefined {

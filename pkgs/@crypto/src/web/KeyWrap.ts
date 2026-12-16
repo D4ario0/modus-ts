@@ -3,11 +3,16 @@
  * key can stay non-extractable. Both sides must agree on the key format.
  * @example
  * ```ts
+ * import { Result } from "modus.ts";
  * import { Aead, KeyWrap } from "@modus.ts/crypto";
- * const wrapping = (await KeyWrap.generateKey()).getOrThrow();
- * const key = (await Aead.generateKey({ extractable: true })).getOrThrow();
- * const bytes = (await KeyWrap.wrap(key, wrapping)).getOrThrow();
- * const restored = await KeyWrap.unwrap(bytes, wrapping, { algorithm: "AES-GCM", usages: ["decrypt"] });
+ *
+ * const result = await Result.gen(async function* () {
+ *   const wrapping = yield* KeyWrap.generateKey();
+ *   const key = yield* Aead.generateKey({ extractable: true });
+ *   const bytes = yield* KeyWrap.wrap(key, wrapping);
+ *   return KeyWrap.unwrap(bytes, wrapping, { algorithm: "AES-GCM", usages: ["decrypt"] });
+ * });
+ * if (!result.ok) console.warn(result.error.reason._tag);
  * ```
  * @module
  */
@@ -18,7 +23,12 @@ import type { ImportOptions, Format } from "./KeyFormat.ts";
 /** Formats accepted by Web Crypto wrapping operations. */
 export type WrapFormat = Exclude<Format, "pem">;
 
-/** Generate a symmetric AES-KW key, defaulting to 256 bits. */
+/**
+ * Generate a symmetric AES-KW key, defaulting to 256 bits.
+ *
+ * @returns A key or a `CryptoError` if the provider is unavailable or rejects the parameters.
+ * @category keys
+ */
 export const generateKey = (options: KeyOptions & { length?: AesSize } = {}) =>
   Result.gen(async function* () {
     const web = yield* provide("KeyWrap.generateKey", options.provider);
@@ -27,7 +37,12 @@ export const generateKey = (options: KeyOptions & { length?: AesSize } = {}) =>
       params, options.extractable ?? false, ["wrapKey", "unwrapKey"]) as Promise<CryptoKey>);
   });
 
-/** Generate an RSA-OAEP key pair for wrapping with the public key and unwrapping with the private key. */
+/**
+ * Generate an RSA-OAEP key pair for wrapping with the public key and unwrapping with the private key.
+ *
+ * @returns A key pair or a `CryptoError` if the provider is unavailable or rejects the parameters.
+ * @category keys
+ */
 export const generateKeyPair = (options: KeyOptions = {}) =>
   provide("KeyWrap.generateKeyPair", options.provider).map(web => native("KeyWrap.generateKeyPair", () =>
     web.subtle.generateKey(rsa("RSA-OAEP"), options.extractable ?? false, ["wrapKey", "unwrapKey"]) as Promise<CryptoKeyPair>));
@@ -42,7 +57,12 @@ function scheme(operation: string, key: CryptoKey) {
   });
 }
 
-/** Wrap an extractable key. The default raw format suits symmetric keys. */
+/**
+ * Wrap an extractable key. The default raw format suits symmetric keys.
+ *
+ * @returns Wrapped bytes or a `CryptoError` for incompatible keys, a non-extractable input or an unsupported format.
+ * @category key wrapping
+ */
 export const wrap = (key: CryptoKey, wrappingKey: CryptoKey, format: WrapFormat = "raw", provider?: Crypto) =>
   Result.gen(async function* () {
     const web = yield* provide("KeyWrap.wrap", provider);
@@ -50,7 +70,12 @@ export const wrap = (key: CryptoKey, wrappingKey: CryptoKey, format: WrapFormat 
     return native("KeyWrap.wrap", () => web.subtle.wrapKey(format, key, wrappingKey, name)).map(bytes => new Uint8Array(bytes));
   });
 
-/** Unwrap directly into a CryptoKey with the specified algorithm and usages. */
+/**
+ * Unwrap directly into a CryptoKey with the specified algorithm and usages.
+ *
+ * @returns The restored key or a `CryptoError` if the bytes cannot be unwrapped or imported with these settings.
+ * @category key wrapping
+ */
 export const unwrap = (bytes: Uint8Array, wrappingKey: CryptoKey, options: ImportOptions & { format?: WrapFormat }) =>
   Result.gen(async function* () {
     const web = yield* provide("KeyWrap.unwrap", options.provider);

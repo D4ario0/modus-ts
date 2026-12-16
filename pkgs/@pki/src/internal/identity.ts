@@ -48,9 +48,11 @@ function identifier(key: Key.PublicKey) {
  *   `InvalidArgument` for a non-finite time.
  * @example
  * ```ts
- * const bags = Pkcs12.parse(pfx, password).getOrThrow();
- * const signer = Pkcs12.selectIdentity(bags, Date.now() / 1000).getOrThrow();
+ * function select(pfx: Uint8Array, password: string) {
+ *   return Pkcs12.parse(pfx, password).flatMap(bags => Pkcs12.selectIdentity(bags, Date.now() / 1000));
+ * }
  * ```
+ * @category inspection
  */
 export function selectIdentity(contents: Contents, now: number): Result<Identity, CryptoError> {
   if (!Number.isFinite(now)) return invalidTime();

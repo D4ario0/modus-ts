@@ -14,11 +14,10 @@
  *
  * @example
  * ```ts
- * import { Key, X509 } from "@modus.ts/pki";
+ * import { Key } from "@modus.ts/pki";
  *
- * const key = Key.readPrivate(pem, { password: "secret" }).getOrThrow();
- * const cert = X509.parse(certificatePem).getOrThrow();
- * cert.publicKey !== undefined && Key.matches(key.publicKey, cert.publicKey); // a pair
+ * const pair = await Key.generate({ type: "EC", curve: "P-256" });
+ * const spki = pair.flatMap(key => Key.toSpki(key.publicKey)); // DER public key
  * ```
  * @module
  */
@@ -348,9 +347,11 @@ function pemKey(operation: string, text: string, labels: string[]) {
  *   EC point off its curve, and `UnsupportedAlgorithm` for other key types or explicit curves.
  * @example
  * ```ts
- * const key = Key.readPublic(pem).getOrThrow();
- * key.type; // "EC"
+ * function algorithm(pem: string) {
+ *   return Key.readPublic(pem).map(key => key.type);
+ * }
  * ```
+ * @category conversion
  */
 export function readPublic(input: Uint8Array | string): Result<PublicKey, CryptoError> {
   const operation = "Key.readPublic";
@@ -378,8 +379,11 @@ export function readPublic(input: Uint8Array | string): Result<PublicKey, Crypto
  *   `UnsupportedAlgorithm` for other key types or encryption schemes.
  * @example
  * ```ts
- * const { publicKey, secret } = Key.readPrivate(pem, { password }).getOrThrow();
+ * function unlock(pem: string, password: string) {
+ *   return Key.readPrivate(pem, { password });
+ * }
  * ```
+ * @category conversion
  */
 export function readPrivate(input: Uint8Array | string, options: ReadOptions = {}): Result<PrivateKey, CryptoError> {
   return readPrivateWith(input, options, portable);
@@ -392,14 +396,19 @@ export interface ReadAsyncOptions extends ReadOptions {
 }
 
 /**
- * {@link readPrivate} with PBKDF2 on Web Crypto, which is native and much faster than the
- * TypeScript derivation, especially on Workers. Unencrypted keys and the PKCS#12 SHA-1 schemes
+ * Read a private key as in {@link readPrivate}, using Web Crypto for PBKDF2. Unencrypted keys and the PKCS#12 SHA-1 schemes
  * behave as in `readPrivate`. The 2,000,000-iteration limit still applies.
  *
+ * @returns The result of {@link readPrivate}, or a `CryptoError` with reason `ProviderUnavailable` without Web Crypto.
  * @example
  * ```ts
- * const key = (await Key.readPrivateAsync(pem, { password })).getOrThrow();
+ * async function unlock(pem: string, password: string) {
+ *   const result = await Key.readPrivateAsync(pem, { password });
+ *   if (!result.ok) console.warn(result.error.reason._tag);
+ *   return result;
+ * }
  * ```
+ * @category conversion
  */
 export function readPrivateAsync(input: Uint8Array | string, options: ReadAsyncOptions = {}): Promise<Result<PrivateKey, CryptoError>> {
   return withWebPbkdf2("Key.readPrivate", options.provider, provider => readPrivateWith(input, options, provider));
@@ -465,8 +474,11 @@ function spkiValue(operation: string, key: PublicKey): Result<Uint8Array<ArrayBu
  * @returns The DER bytes, or a CryptoError with kind `InvalidKey`.
  * @example
  * ```ts
- * const pem = Key.toSpki(cert.publicKey).flatMap(der => Pem.encode("PUBLIC KEY", der));
+ * function publicPem(key: Key.PublicKey) {
+ *   return Key.toSpki(key).flatMap(der => Pem.encode("PUBLIC KEY", der));
+ * }
  * ```
+ * @category conversion
  */
 export function toSpki(key: PublicKey): Result<Uint8Array<ArrayBuffer>, CryptoError> {
   const operation = "Key.toSpki";
@@ -524,9 +536,10 @@ function writePkcs8(operation: string, key: PrivateKey) {
  * @returns The DER bytes, or a CryptoError with kind `InvalidKey`.
  * @example
  * ```ts
- * const der = Key.toPkcs8(key).getOrThrow();
- * await crypto.subtle.importKey("pkcs8", der, { name: "Ed25519" }, false, ["sign"]);
+ * const pair = await Key.generate({ type: "EC", curve: "P-256" });
+ * const der = pair.flatMap(Key.toPkcs8); // Unencrypted private key
  * ```
+ * @category conversion
  */
 export function toPkcs8(key: PrivateKey): Result<Uint8Array<ArrayBuffer>, CryptoError> {
   return writePkcs8("Key.toPkcs8", key);
@@ -543,9 +556,11 @@ export function toPkcs8(key: PrivateKey): Result<Uint8Array<ArrayBuffer>, Crypto
  *   for an out-of-range iteration count and `ProviderUnavailable` without secure randomness.
  * @example
  * ```ts
- * const pem = Key.encryptPkcs8(key, password)
- *   .flatMap(der => Pem.encode("ENCRYPTED PRIVATE KEY", der));
+ * function protect(key: Key.PrivateKey, password: string) {
+ *   return Key.encryptPkcs8(key, password).flatMap(der => Pem.encode("ENCRYPTED PRIVATE KEY", der));
+ * }
  * ```
+ * @category encryption
  */
 export function encryptPkcs8(key: PrivateKey, password: string, options: EncryptOptions = {}): Result<Uint8Array<ArrayBuffer>, CryptoError> {
   return encryptWith(key, password, options, portable);
@@ -558,12 +573,16 @@ export interface EncryptAsyncOptions extends EncryptOptions {
 }
 
 /**
- * {@link encryptPkcs8} with PBKDF2 on Web Crypto. The output format is the same.
+ * Encrypt a key as in {@link encryptPkcs8}, using Web Crypto for PBKDF2.
  *
+ * @returns The result of {@link encryptPkcs8}, or a `CryptoError` with reason `ProviderUnavailable` without Web Crypto.
  * @example
  * ```ts
- * const der = (await Key.encryptPkcs8Async(key, password)).getOrThrow();
+ * function protect(key: Key.PrivateKey, password: string) {
+ *   return Key.encryptPkcs8Async(key, password, { iterations: 600_000 });
+ * }
  * ```
+ * @category encryption
  */
 export function encryptPkcs8Async(key: PrivateKey, password: string, options: EncryptAsyncOptions = {}): Promise<Result<Uint8Array<ArrayBuffer>, CryptoError>> {
   return withWebPbkdf2("Key.encryptPkcs8", options.provider, provider => encryptWith(key, password, options, provider));
@@ -592,9 +611,11 @@ function encryptWith(key: PrivateKey, password: string, options: EncryptOptions,
  * @returns `true` when both describe the same key.
  * @example
  * ```ts
- * const cert = X509.parse(pem).getOrThrow();
- * cert.publicKey !== undefined && Key.matches(cert.publicKey, key.publicKey); // true for a pair
+ * function matches(pem: string, key: Key.PrivateKey) {
+ *   return Key.readPublic(pem).map(pub => Key.matches(pub, key.publicKey));
+ * }
  * ```
+ * @category inspection
  */
 export function matches(a: PublicKey, b: PublicKey): boolean {
   if ((a.type === "RSA" || a.type === "RSA-PSS") && (b.type === "RSA" || b.type === "RSA-PSS"))
@@ -622,8 +643,10 @@ export type GenerateOptions =
  *   `ProviderUnavailable` without secure randomness or Web Crypto.
  * @example
  * ```ts
- * const key = (await Key.generate({ type: "EC", curve: "P-256" })).getOrThrow();
+ * const pair = await Key.generate({ type: "EC", curve: "P-256" });
+ * if (pair.ok) console.log(pair.value.publicKey.type); // "EC"
  * ```
+ * @category construction
  */
 export function generate(options: GenerateOptions): AsyncResult<PrivateKey, CryptoError> {
   const operation = "Key.generate";

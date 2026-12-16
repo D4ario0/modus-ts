@@ -17,9 +17,13 @@ Ip.contains(Ip.parseNetwork("2001:db8::/32").getOrThrow(), address); // true
 | Module | Use it for |
 |---|---|
 | `Ip` | Strict address and CIDR parsing, RFC 5952 formatting, byte and netmask conversion, containment |
-| `NetError` | The error every parser returns, with kind `InvalidAddress` or `InvalidNetwork` |
+| `IpInterface` | An address with its prefix (`192.0.2.5/24`) and the network it belongs to |
+| `Host` | Domain name validation, `host:port` parsing and formatting with bracketed IPv6 |
+| `Dns` | The `Dns` port (lookup, record queries, reverse), record types and `DnsError`. Adapter: `@modus.ts/node` `Dns.system` |
+| `AddressResolver` | Resolve `host:port` to socket addresses through a `Dns` port |
+| `NetError` | The error every parser returns, with kind `InvalidAddress`, `InvalidNetwork`, `InvalidHost` or `InvalidPort` |
 
-There is no DNS, address resolution or socket support. Use `@modus.ts/http` for requests.
+`Dns` is an interface only. `@modus.ts/node` provides the `node:dns` adapter. There is no socket support. Use `@modus.ts/http` for requests.
 
 ## Tests
 

@@ -2,12 +2,12 @@
  * Shallow operations on plain data records: reading keys, building objects, copying with
  * changes, and transforming values or keys.
  *
- * Every operation returns a new object and never mutates its input. Enumeration covers own
+ * Updates return new objects without mutating the source. Enumeration covers own
  * enumerable string and symbol keys. Numeric keys appear as strings, as in JavaScript. Copies are
  * ordinary objects with data properties, including when a key is named `"__proto__"`.
  *
  * Reading an own property that is missing returns `undefined`, and {@link has} tells a missing
- * key apart from one whose value is `undefined`.
+ * key apart from one whose value is `undefined`. A callback that throws produces a `Panic`.
  *
  * @example
  * ```ts
@@ -56,7 +56,7 @@ const missing = (key: PropertyKey) =>
  * Obj.isObject([]); // true
  * Obj.isObject(null); // false
  * ```
- * @category predicates
+ * @category inspection
  */
 export const isObject = (v: unknown): v is object => typeof v === "object" && v !== null;
 
@@ -72,7 +72,7 @@ export const isObject = (v: unknown): v is object => typeof v === "object" && v 
  * Obj.isPlainObject(Object.create(null)); // true
  * Obj.isPlainObject(new Date()); // false
  * ```
- * @category predicates
+ * @category inspection
  */
 export const isPlainObject = (v: unknown): v is Record<PropertyKey, unknown> => {
   if (!isObject(v)) return false;
@@ -92,7 +92,7 @@ export const isPlainObject = (v: unknown): v is Record<PropertyKey, unknown> => 
  * Obj.has({ a: undefined }, "a"); // true
  * Obj.has({}, "toString"); // false
  * ```
- * @category access
+ * @category inspection
  */
 export function has<T extends object, K extends PropertyKey>(
   v: T, key: K & SingleKey<K>,
@@ -118,7 +118,7 @@ const ownKeys = <T extends object>(v: T): Key<T>[] =>
  * Obj.isEmpty({}); // true
  * Obj.isEmpty({ a: undefined }); // false
  * ```
- * @category predicates
+ * @category inspection
  */
 export const isEmpty = (v: object): boolean => !Reflect.ownKeys(v).some(key => enumerable(v, key));
 
@@ -131,7 +131,7 @@ export const isEmpty = (v: object): boolean => !Reflect.ownKeys(v).some(key => e
  * ```ts
  * Obj.isNonEmpty({ a: 1 }); // true
  * ```
- * @category predicates
+ * @category inspection
  */
 export const isNonEmpty = (v: object): boolean => !isEmpty(v);
 
@@ -147,7 +147,7 @@ export const isNonEmpty = (v: object): boolean => !isEmpty(v);
  * Obj.get({ name: "Ada" }, "nickname") ?? "guest"; // "guest"
  * Obj.get({}, "toString"); // undefined
  * ```
- * @category access
+ * @category inspection
  */
 export function get<T extends object, K extends keyof T>(v: T, key: K): T[K] | undefined;
 export function get(v: object, key: PropertyKey): unknown;
@@ -164,7 +164,7 @@ export function get(v: object, key: PropertyKey): unknown {
  * ```ts
  * [{ id: 1 }, { id: 2 }].map(Obj.prop("id")); // [1, 2]
  * ```
- * @category access
+ * @category inspection
  */
 export const prop = <K extends PropertyKey>(key: K) =>
   <T extends Record<K, unknown>>(v: T): T[K] | undefined => get(v, key);
@@ -179,7 +179,7 @@ export const prop = <K extends PropertyKey>(key: K) =>
  * ```ts
  * Obj.keys({ b: 1, a: 2 }); // ["b", "a"]
  * ```
- * @category access
+ * @category inspection
  */
 export const keys = <T extends object>(v: T): Key<T>[] => ownKeys(v);
 
@@ -192,7 +192,7 @@ export const keys = <T extends object>(v: T): Key<T>[] => ownKeys(v);
  * ```ts
  * Obj.values({ a: 1, b: 2 }); // [1, 2]
  * ```
- * @category access
+ * @category inspection
  */
 export const values = <T extends object>(v: T): T[keyof T][] =>
   ownKeys(v).map(key => v[key as keyof T]);
@@ -207,7 +207,7 @@ export const values = <T extends object>(v: T): T[keyof T][] =>
  * ```ts
  * for (const [k, v] of Obj.entries({ a: 1 })) console.log(k, v);
  * ```
- * @category access
+ * @category inspection
  */
 export const entries = <T extends object>(v: T): Entry<T>[] =>
   ownKeys(v).map(key => [key, v[key as keyof T]] as Entry<T>);
@@ -337,7 +337,7 @@ export const merge = <T extends object, U extends object>(v: T, other: U): Merge
  * ```ts
  * Obj.set({ a: 1 }, "b", 2); // { a: 1, b: 2 }
  * ```
- * @category update
+ * @category updates
  */
 export const set = <T extends object, K extends PropertyKey, V>(
   v: T, key: K, value: V,
@@ -354,7 +354,7 @@ export const set = <T extends object, K extends PropertyKey, V>(
  * ```ts
  * Obj.remove({ a: 1, b: 2 }, "a"); // { b: 2 }
  * ```
- * @category update
+ * @category updates
  */
 export const remove = <T extends object, K extends keyof T>(v: T, key: K) => omit(v, [key]);
 
@@ -371,7 +371,7 @@ export const remove = <T extends object, K extends keyof T>(v: T, key: K) => omi
  * Obj.update({ count: 1 }, "count", n => n + 1); // Ok({ count: 2 })
  * Obj.update({} as { count?: number }, "count", n => n); // Err(MissingKeyError)
  * ```
- * @category update
+ * @category updates
  */
 export const update = <T extends object, K extends keyof T, V>(
   v: T, key: K, transform: (value: T[K]) => V,
@@ -406,7 +406,7 @@ const collect = <T extends object, R extends object>(
  * ```ts
  * Obj.mapValues({ a: 2, b: 3 }, n => n * 2); // { a: 4, b: 6 }
  * ```
- * @category transform
+ * @category transformation
  */
 export const mapValues = <T extends object, R>(v: T, transform: Mapper<T, R>) =>
   collect<T, { [K in keyof T]: R }>(v, "Obj.mapValues", (value, key) => [key, transform(value, key)]);
@@ -422,7 +422,7 @@ export const mapValues = <T extends object, R>(v: T, transform: Mapper<T, R>) =>
  * Obj.mapKeys({ first_name: "Ada" }, k => k.replace(/_(\w)/g, (_, c) => c.toUpperCase()));
  * // { firstName: "Ada" }
  * ```
- * @category transform
+ * @category transformation
  */
 export const mapKeys = <T extends object, K extends PropertyKey>(
   v: T, transform: (key: Key<T>, value: T[keyof T]) => K,
@@ -438,7 +438,7 @@ export const mapKeys = <T extends object, K extends PropertyKey>(
  * ```ts
  * Obj.filter({ a: 1, b: 2, c: 3 }, n => n > 1); // { b: 2, c: 3 }
  * ```
- * @category transform
+ * @category transformation
  */
 export const filter = <T extends object>(v: T, predicate: Mapper<T, boolean>) =>
   collect<T, Partial<T>>(v, "Obj.filter", (value, key) => predicate(value, key) ? [key, value] : undefined);
@@ -454,7 +454,7 @@ export const filter = <T extends object>(v: T, predicate: Mapper<T, boolean>) =>
  * Obj.filterMap({ a: "1", b: "x", c: "3" }, s => /^\d+$/.test(s) ? Number(s) : undefined);
  * // { a: 1, c: 3 }
  * ```
- * @category transform
+ * @category transformation
  */
 export const filterMap = <T extends object, R>(v: T, transform: Mapper<T, R | undefined>) =>
   collect<T, Partial<Record<keyof T, R>>>(v, "Obj.filterMap", (value, key) => {
@@ -478,7 +478,7 @@ type Compact<T> = {
  * ```ts
  * Obj.compact({ a: 0, b: null, c: "", d: undefined }); // { a: 0, c: "" }
  * ```
- * @category transform
+ * @category transformation
  */
 export const compact = <T extends object>(v: T) =>
   collect<T, Compact<T>>(v, "Obj.compact", (value, key) => value == null ? undefined : [key, value]);

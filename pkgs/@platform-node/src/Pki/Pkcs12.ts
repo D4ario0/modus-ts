@@ -27,6 +27,7 @@ function hasCiphers(...names: string[]) {
  * Uses the `@modus.ts/pki` reader with native PBKDF2 and CBC decryption. This preserves
  * bag attributes and works on runtimes without Node 26.10's `parsePKCS12`.
  * RC2 and unavailable 3DES use the portable implementation.
+ * @category parsing
  */
 export const parse = /* @__PURE__ */ (() => reader({
   aes: aesCbc.decrypt,
@@ -43,5 +44,6 @@ export { selectIdentity, type Identity } from "@modus.ts/pki/internal/pkcs12";
  * By default inspect all bags. For trusted single-key files with known derivation
  * costs, opt into Node's first-key parser when available. Never retry failures.
  * Certificate trust and revocation checks are the caller's responsibility.
+ * @category selection
  */
 export const identity = /* @__PURE__ */ (() => makeIdentity(parse, (crypto as { parsePKCS12?: NativeParser }).parsePKCS12))();

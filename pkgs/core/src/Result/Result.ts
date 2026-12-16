@@ -1,3 +1,17 @@
+/**
+ * Represent success and expected failure as values, combine results and recover from errors.
+ * Use `AsyncResult` for asynchronous work. In a `Result.gen` generator, `yield*` unwraps
+ * a success or stops at the first failure.
+ *
+ * @example
+ * ```ts
+ * import { Result } from "modus.ts";
+ *
+ * const number = Result.try(() => BigInt("42"));
+ * if (number.ok) console.log(number.value); // 42n
+ * ```
+ * @module
+ */
 export { assertUnreachable } from "../internal/helpers.ts";
 
 import {
@@ -12,7 +26,11 @@ import {
 export { NonExhaustiveError } from "../internal/matcher.ts";
 export { AsyncResult } from "../internal/result.ts";
 
-/** Types for narrowing outcomes and extracting values and errors from operations. */
+/**
+ * Types for narrowing outcomes and extracting values and errors from operations.
+ *
+ * @category types
+ */
 export namespace Result {
   /** A failed result whose `error` is an `E`. Construct it with `Result.error(error)`. */
   export type Error<E> = ResultBase<never, E, false>;
@@ -97,6 +115,8 @@ type Error<Err> = [Err] extends [never] ? never : Result.Error<Err>;
  * if (result.ok) console.log(result.value); // 3
  * else console.error(result.error);
  * ```
+ *
+ * @category types
  */
 export type Result<Value, Err> = Ok<Value> | Error<Err>;
 
@@ -116,6 +136,8 @@ export type Result<Value, Err> = Ok<Value> | Error<Err>;
  * });
  * console.log(total.getOrThrow()); // 36
  * ```
+ *
+ * @category construction
  */
 export const Result: typeof ResultFactory = ResultFactory;
 export * from "../Errors/TaggedError.ts";

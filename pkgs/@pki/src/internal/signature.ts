@@ -68,11 +68,13 @@ const stores = new WeakMap<SignatureCache, Map<string, true>>();
  * Create a bounded signature cache to reuse across requests, such as one per Worker isolate.
  * The least recently used entry is dropped when full.
  *
+ * @throws RangeError if `maxEntries` is not an integer from 1 to 1,000,000.
  * @example
  * ```ts
  * const cache = X509.signatureCache({ maxEntries: 4096 });
- * await Chain.validate(leaf, { trustAnchors, intermediates, cache });
+ * cache.size; // 0
  * ```
+ * @category configuration
  */
 export function signatureCache(options: CacheOptions = {}): SignatureCache {
   const maxEntries = options.maxEntries ?? 1024;

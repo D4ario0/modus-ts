@@ -1,7 +1,7 @@
 /**
  * Read X.509 certificates in DER or PEM, verify their signatures, and create new ones.
  *
- * {@link parse} extracts metadata and every standard extension. It does not verify anything.
+ * {@link parse} reads metadata and supported extensions without verifying the signature.
  * {@link verify} checks one signature against an issuer's key. Neither establishes trust: that
  * needs a chain to a trust anchor, validity checks and revocation. {@link create} signs a
  * self-signed or CA-issued certificate.
@@ -10,11 +10,11 @@
  * ```ts
  * import { X509 } from "@modus.ts/pki";
  *
- * const cert = X509.parse(pem).getOrThrow();
- * cert.subject;                                         // "CN=example.com,O=Example Inc,C=US"
- * cert.subjectAltName;                                  // [{ type: "dns", value: "example.com" }]
- * const issuer = X509.parse(issuerPem).getOrThrow();
- * (await X509.verify(cert, issuer)).getOrThrow();       // true when the issuer signed it
+ * async function checkSignature(pem: string, issuer: X509.Certificate) {
+ *   const cert = X509.parse(pem);
+ *   if (!cert.ok) return cert;
+ *   return X509.verify(cert.value, issuer); // Ok(false) for a mismatch
+ * }
  * ```
  * @module
  */
@@ -43,7 +43,10 @@ export type KeyUsage = typeof usages[number];
 /** Revocation reasons a CRL distribution point covers. */
 export type RevocationReason = typeof reasons[number];
 
-/** Common ExtendedKeyUsage purposes, as OIDs to compare with {@link Certificate.extendedKeyUsage}. */
+/**
+ * Common ExtendedKeyUsage purposes, as OIDs to compare with {@link Certificate.extendedKeyUsage}.
+ * @category configuration
+ */
 export const Purpose = Object.freeze({
   serverAuth: "1.3.6.1.5.5.7.3.1",
   clientAuth: "1.3.6.1.5.5.7.3.2",
@@ -288,10 +291,11 @@ function decode(bytes: Uint8Array) {
  *   PEM, DER, certificate structure, public key or a known extension is invalid.
  * @example
  * ```ts
- * const cert = X509.parse(der).getOrThrow();
- * cert.basicConstraints?.ca;                                  // true for a CA
- * cert.extendedKeyUsage?.includes(X509.Purpose.serverAuth);   // TLS server certificate
+ * function isCA(der: Uint8Array) {
+ *   return X509.parse(der).map(cert => cert.basicConstraints?.ca === true);
+ * }
  * ```
+ * @category parsing
  */
 export function parse(input: Uint8Array | string): Result<Certificate, CryptoError> {
   if (typeof input === "string") {
@@ -331,8 +335,12 @@ export { signatureCache, type SignatureCache, type CacheOptions } from "./intern
  *   when the issuer key cannot make this kind of signature.
  * @example
  * ```ts
- * const valid = (await X509.verify(leaf, intermediate)).getOrThrow();
+ * async function signedBy(leaf: X509.Certificate, issuer: X509.Certificate) {
+ *   const valid = await X509.verify(leaf, issuer);
+ *   return valid.ok && valid.value;
+ * }
  * ```
+ * @category verification
  */
 export function verify(certificate: Certificate, issuer: Certificate | Key.PublicKey, options: VerifyOptions = {}) {
   return verifySigned("X509.verify", certificate, issuer, options);
@@ -396,14 +404,16 @@ const seconds = (value: unknown): value is number =>
  *   issuer is not allowed to issue, and `UnsupportedAlgorithm` for X25519 signers.
  * @example
  * ```ts
- * const key = (await Key.generate({ type: "EC", curve: "P-256" })).getOrThrow();
- * const now = Math.floor(Date.now() / 1000);
- * const root = (await X509.create({
- *   subject: [{ type: "CN", value: "Example Root" }],
- *   notBefore: now, notAfter: now + 10 * 365 * 86400,
- *   basicConstraints: { ca: true }, keyUsage: ["keyCertSign", "cRLSign"],
- * }, { key })).getOrThrow();
+ * async function issueRoot(key: Key.PrivateKey) {
+ *   const now = Math.floor(Date.now() / 1000);
+ *   return X509.create({
+ *     subject: [{ type: "CN", value: "Example Root" }],
+ *     notBefore: now, notAfter: now + 365 * 86400,
+ *     basicConstraints: { ca: true }, keyUsage: ["keyCertSign", "cRLSign"],
+ *   }, { key });
+ * }
  * ```
+ * @category construction
  */
 export function create(options: CreateOptions, issuer: Issuer): AsyncResult<Uint8Array<ArrayBuffer>, CryptoError> {
   const operation = "X509.create";

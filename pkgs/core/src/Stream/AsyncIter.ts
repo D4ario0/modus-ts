@@ -1,39 +1,16 @@
 /**
- * Helpers for async iterables, which have no native helpers yet.
+ * Transform, combine and collect synchronous or asynchronous sources, including readable streams.
+ * Generators pull on demand. Ending iteration early closes upstream iterators. Callback exceptions
+ * and rejections become `Panic`; errors from the source propagate unchanged.
  *
- * Async generators have the following behavior.
- * - it is **pull-based**: nothing is read until the consumer asks (natural backpressure);
- * - **cleanup is automatic**: breaking out of a consuming loop, or an error, calls `return()`
- *   upstream, so files, sockets and readers are released;
- * - sources may be sync or async iterables, including `ReadableStream`.
- *
- * A callback that throws or rejects is a defect and becomes
- * a `Panic` (original error as `cause`), which ends the iteration and closes the sources. An error
- * thrown by a *source* is not a callback and propagates unchanged.
- *
- * Result-aware functions follow the fallible-stream convention: **a stream ends after its first
- * `Err`**. For streams whose errors are per item, drain with {@link partitionResult}.
- *
- * Which function?
- *
- * | You want to | Use |
- * |---|---|
- * | Change, filter or observe items | `map`, `filter`, `filterMap`, `tap` |
- * | Cut the stream short or skip ahead | `take`, `drop` |
- * | Batch, flatten or de-duplicate | `chunk`, `flatMap`, `uniqueBy` |
- * | Combine streams | `concat` (in order), `merge` (as items arrive), `zipWith` (pairwise) |
- * | Read everything | `collect`, `reduce`, or `scan` to see each step |
- * | Work with `Result` items | `ok`, `mapOk`, `mapError`, `andThen`, then `collectResult` or `partitionResult` |
+ * Fallible streams end at the first `Err`. Use {@link partitionResult} to collect per-item failures.
  *
  * @example
  * ```ts
- * import { AsyncIter, TextStream } from "modus.ts";
+ * import { AsyncIter } from "modus.ts";
  *
- * const res = await fetch(url);
- * const firstTen = await AsyncIter.collectResult(
- *   AsyncIter.take(TextStream.lines(TextStream.decode(res.body!)), 10),
- * );
- * // Result<string[], DecodeError>; the response body is cancelled after ten lines
+ * const doubled = AsyncIter.map([1, 2, 3], async n => n * 2);
+ * await AsyncIter.collect(doubled); // [2, 4, 6]
  * ```
  *
  * @module
@@ -47,7 +24,7 @@ import { AsyncResult, Result } from "../Result/Result.ts";
 /**
  * Anything `for await` accepts: an async iterable (including `ReadableStream`) or a sync iterable.
  *
- * @category model
+ * @category types
  */
 export type Source<T> = AsyncIterable<T> | Iterable<T>;
 
@@ -105,7 +82,7 @@ export async function* filter<T>(
  * ```ts
  * await AsyncIter.collect(AsyncIter.filterMap(["2", "bad", "3"], Num.parseInteger)); // [2, 3]
  * ```
- * @category transformations
+ * @category transformation
  */
 export async function* filterMap<T, U, E>(
   v: Source<T>,
@@ -234,7 +211,11 @@ export function chunk<T>(v: Source<T>, n: number) {
   return checked.ok ? Result.ok(batches(v, checked.value)) : checked;
 }
 
-/** Same plain-value batching API as Iter.chunkValues. */
+/**
+ * Batch plain values. Alias of {@link chunk}.
+ *
+ * @category combinators
+ */
 export const chunkValues = chunk;
 
 async function* batches<T>(v: Source<T>, n: number): AsyncGenerator<T[], void, undefined> {
@@ -303,7 +284,7 @@ export async function* merge<T>(...sources: Source<T>[]): AsyncGenerator<T, void
  * ```ts
  * const items = await AsyncIter.collect(AsyncIter.take(stream, 100));
  * ```
- * @category consuming
+ * @category consumption
  */
 export const collect = async <T>(v: Source<T>): Promise<T[]> => {
   const out: T[] = [];
@@ -321,7 +302,7 @@ export const collect = async <T>(v: Source<T>): Promise<T[]> => {
  * ```ts
  * await AsyncIter.reduce([1, 2, 3], 0, (sum, n) => sum + n); // 6
  * ```
- * @category consuming
+ * @category consumption
  */
 export const reduce = async <T, A>(
   v: Source<T>,
@@ -343,7 +324,7 @@ export const reduce = async <T, A>(
  * ```ts
  * await AsyncIter.collectResult(AsyncIter.ok([1, 2])); // Ok([1, 2])
  * ```
- * @category constructors
+ * @category construction
  */
 export async function* ok<T>(v: Source<T>): AsyncGenerator<Result<T, never>, void, undefined> {
   for await (const x of v) yield Result.ok(x) as Result<T, never>;
@@ -358,7 +339,7 @@ export async function* ok<T>(v: Source<T>): AsyncGenerator<Result<T, never>, voi
  * ```ts
  * const lines = await AsyncIter.collectResult(TextStream.lines(TextStream.decode(chunks)));
  * ```
- * @category consuming
+ * @category consumption
  */
 export function collectResult<T, E>(v: Source<Result<T, E>>): AsyncResult<T[], E> {
   return new AsyncResult((resolve, reject) => collectUntilError(v).then(resolve, reject));
@@ -383,7 +364,7 @@ const collectUntilError = async <T, E>(v: Source<Result<T, E>>): Promise<Result<
  * const [values, errors] = await AsyncIter.partitionResult(parsedRows);
  * // every row is read; failures are collected instead of stopping the stream
  * ```
- * @category consuming
+ * @category consumption
  */
 export const partitionResult = async <T, E>(v: Source<Result<T, E>>): Promise<[T[], E[]]> => {
   const oks: T[] = [];
@@ -470,6 +451,7 @@ export async function* andThen<T, U, E, E2>(
  * ```ts
  * await AsyncIter.collect(AsyncIter.uniqueBy([{ id: 1 }, { id: 2 }, { id: 1 }], x => x.id)); // [{ id: 1 }, { id: 2 }]
  * ```
+ * @category combinators
  */
 export async function* uniqueBy<T, K>(
   v: Source<T>, key: (item: T, index: number) => K | Promise<K>,
@@ -491,6 +473,7 @@ export async function* uniqueBy<T, K>(
  * ```ts
  * await AsyncIter.collect(AsyncIter.zipWith([1, 2, 3], ["a", "b"], (n, s) => s + n)); // ["a1", "b2"]
  * ```
+ * @category combinators
  */
 export async function* zipWith<T, U, R>(
   v: Source<T>, other: Source<U>, f: (a: T, b: U, index: number) => R | Promise<R>,

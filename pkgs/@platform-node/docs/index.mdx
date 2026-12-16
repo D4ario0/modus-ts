@@ -1,0 +1,27 @@
+---
+title: "@modus.ts/node"
+description: Node-only file system, paths, native crypto, native X.509 and PKCS#12, and log sinks.
+---
+
+```sh
+pnpm add @modus.ts/node modus.ts @modus.ts/crypto @modus.ts/pki
+```
+
+Use **`@modus.ts/node`** for capabilities that need Node built-ins. For code that must also run in browsers or Workers, import `modus.ts`, `@modus.ts/crypto` or `@modus.ts/pki` directly. Workers support only part of `node:crypto`, so check the operations you need.
+
+```ts
+import { FileSystem } from "@modus.ts/node";
+
+const text = await FileSystem.readTextFile("notes.txt");
+if (!text.ok && text.error._tag === "FileSystem.Error" && text.error.code === "ENOENT") {
+  await FileSystem.writeFile("notes.txt", "first note\n", { exclusive: true });
+}
+```
+
+| Module | Use it for |
+|---|---|
+| `FileSystem` | Reading, writing and listing files with typed I/O errors |
+| `Path` | Lexical path operations re-exported from `node:path` |
+| `Crypto` | Digests, HMAC, key derivation, AES, ChaCha20-Poly1305 and RSA on `node:crypto` |
+| `Pki` | Native X.509 inspection and PKCS#12 import |
+| `Logger` | Terminal and batched file sinks for `modus.ts` logging |

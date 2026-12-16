@@ -1,6 +1,13 @@
 /**
- * Left-to-right function composition. Steps run synchronously and receive the previous
- * return value as-is, including promises and Results.
+ * Pass a value through synchronous steps with {@link pipe} or compose a reusable function with {@link flow}.
+ * Each step receives the previous result as-is, including promises and Results.
+ *
+ * @example
+ * ```ts
+ * import { pipe } from "modus.ts";
+ *
+ * pipe(" Ada ", text => text.trim(), text => text.length); // 3
+ * ```
  * @module
  */
 import { guard } from "../internal/guard.ts";
@@ -18,6 +25,10 @@ function applySteps(value: unknown, steps: Step<unknown, unknown>[]) {
  * ```ts
  * pipe("  Ada ", s => s.trim(), s => s.length); // 3
  * ```
+ *
+ * @throws `Panic` if a step throws synchronously.
+ *
+ * @category composition
  */
 export function pipe<A>(value: A): A;
 export function pipe<A, B>(value: A, ab: Step<A, B>): B;
@@ -42,6 +53,10 @@ export function pipe(value: unknown, ...steps: Step<unknown, unknown>[]): unknow
  * const label = flow((name: string) => name.trim(), name => name.toUpperCase());
  * label(" Ada "); // "ADA"
  * ```
+ *
+ * @throws The returned function throws `Panic` if a step throws synchronously.
+ *
+ * @category composition
  */
 export function flow<Args extends unknown[], A>(first: (...args: Args) => A): (...args: Args) => A;
 export function flow<Args extends unknown[], A, B>(first: (...args: Args) => A, ab: Step<A, B>): (...args: Args) => B;
