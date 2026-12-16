@@ -1,0 +1,34 @@
+{
+  "name": "@modus.ts/node",
+  "version": "0.2.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./Crypto": "./src/Crypto.ts",
+    "./FileSystem": "./src/FileSystem.ts",
+    "./Logger": "./src/Logger.ts",
+    "./Path": "./src/Path.ts"
+  },
+  "scripts": {
+    "test": "node --test test/",
+    "typecheck": "tsc -p ."
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "modus.ts": "workspace:*",
+    "typescript": "^7.0.2",
+    "@modus.ts/crypto": "workspace:*",
+    "@modus.ts/encoding": "workspace:*",
+    "@modus.ts/log": "workspace:*"
+  },
+  "peerDependencies": {
+    "modus.ts": "workspace:^",
+    "@modus.ts/crypto": "workspace:^",
+    "@modus.ts/encoding": "workspace:^",
+    "@modus.ts/log": "workspace:^"
+  },
+  "peerDependenciesMeta": {
+    "@modus.ts/log": { "optional": true }
+  },
+  "files": ["src"]
+}

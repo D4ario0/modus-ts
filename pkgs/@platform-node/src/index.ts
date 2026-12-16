@@ -1,0 +1,13 @@
+/**
+ * Node-specific capabilities. Import only from a Node-compatible application.
+ * @example
+ * ```ts
+ * import { FileSystem, Path, Crypto } from "@modus.ts/node";
+ * const file = await FileSystem.readFile(Path.join("data", "invoice.xml"));
+ * const fingerprint = file.map(bytes => Crypto.Hash.digest("SHA-256", bytes)).map(d => d.map(b => b.toHex()));
+ * ```
+ * @module
+ */
+export * as Crypto from "./Crypto.ts";
+export * as FileSystem from "./FileSystem.ts";
+export * as Path from "./Path.ts";
