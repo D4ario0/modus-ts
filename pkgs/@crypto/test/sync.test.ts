@@ -146,7 +146,9 @@ test("legacy AES-CBC matches node, pads, and reports bad ciphertext as a value",
   const iv = new Uint8Array(16).fill(5);
   const cbc = Sync.Legacy.Cipher.aesCbc(key, iv).getOrThrow();
   for (const message of ["", "a", "sixteen bytes!!!", "café ☕ and more than one block of text"]) {
-    const encrypted = cbc.encrypt(message).getOrThrow();
+    const cipher = Sync.Legacy.Cipher.aesCbc(key, iv).getOrThrow();
+    const encrypted = cipher.encrypt(message).getOrThrow();
+    assert.equal(cipher.encrypt(message).errorOrNull()?.reason._tag, "InvalidArgument");
     const reference = createCipheriv("aes-128-cbc", key, iv);
     assert.equal(encrypted.toHex(), Buffer.concat([reference.update(message), reference.final()]).toString("hex"));
     assert.equal(new TextDecoder().decode(cbc.decrypt(encrypted).getOrThrow()), message);

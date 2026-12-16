@@ -17,8 +17,12 @@
  * ```
  * @module
  */
+export * as Der from "./sync/Der.ts";
 export * as Hash from "./sync/Hash.ts";
 export * as Mac from "./sync/Mac.ts";
 export * as Kdf from "./sync/Kdf.ts";
 export * as Aead from "./sync/Aead.ts";
 export * as Legacy from "./sync/Legacy.ts";
+export * as X509 from "./sync/X509.ts";
+export * as Rsa from "./sync/Rsa.ts";
+export * as Pkcs12 from "./sync/Pkcs12.ts";

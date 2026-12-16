@@ -8,7 +8,7 @@ import { TaggedError } from "modus.ts/Result";
 /** Stable failure categories independent of the provider's exception messages. */
 export type Reason =
   | "InvalidArgument" | "InvalidKey" | "UnsupportedAlgorithm" | "ProviderUnavailable"
-  | "DecryptionFailed" | "UnwrapFailed" | "InvalidPasswordHash" | "ProviderError";
+  | "IntegrityFailed" | "InvalidCertificate" | "DecryptionFailed" | "UnwrapFailed" | "InvalidPasswordHash" | "ProviderError";
 
 /** A failed operation, including its original exception when available. */
 export class CryptoError extends TaggedError("Crypto.CryptoError")<{

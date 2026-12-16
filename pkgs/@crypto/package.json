@@ -6,10 +6,12 @@
     ".": "./src/index.ts",
     "./Web": "./src/Web.ts",
     "./Sync": "./src/Sync.ts",
+    "./Legacy": "./src/sync/Legacy.ts",
     "./SecureRandom": "./src/SecureRandom.ts",
     "./CryptoError": "./src/CryptoError.ts",
     "./WebCrypto": "./src/web/WebCrypto.ts",
-    "./internal": "./src/internal.ts"
+    "./internal": "./src/internal.ts",
+    "./internal/pkcs12": "./src/sync/internal/pkcs12.ts"
   },
   "scripts": {
     "test": "node --test test/",
@@ -29,6 +31,7 @@
     "@noble/hashes": "^2.5.0"
   },
   "files": [
-    "src"
+    "src",
+    "THIRD_PARTY.md"
   ]
 }
