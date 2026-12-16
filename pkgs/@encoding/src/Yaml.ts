@@ -77,7 +77,7 @@ type Line = {
   readonly separator: number
 }
 
-const hasOwn = Object.prototype.hasOwnProperty
+const hasOwn = /* @__PURE__ */ (() => Object.prototype.hasOwnProperty)();
 
 // Avoid inherited setters (including `__proto__`); new keys can use faster plain assignment.
 const setProperty = (record: YamlRecord, key: string, value: unknown): void => {
@@ -271,7 +271,7 @@ const isDocumentStart = (line: Line): boolean => isDocumentMarker(line) && line.
 
 const directiveIndicatorError = "Plain scalars cannot start with '%'"
 
-const coreTags = new Set(["!!str", "!!int", "!!float", "!!bool", "!!null", "!!seq", "!!map"])
+const coreTags = /* @__PURE__ */ new Set(["!!str", "!!int", "!!float", "!!bool", "!!null", "!!seq", "!!map"])
 
 // The tag token at the start of `text`, which must be a core tag.
 const readTag = (text: string, fail: (message: string) => never): string => {
@@ -395,7 +395,7 @@ const explicitKeyError = "YAML explicit keys (`?`) are not supported"
 // Bound combined block/flow nesting before excessive recursion.
 const maxDepth = 1000
 
-const depthError = `YAML collections exceed the maximum nesting depth of ${maxDepth}`
+const depthError = /* @__PURE__ */ (() => `YAML collections exceed the maximum nesting depth of ${maxDepth}`)()
 
 const keyPropertyError = "Mapping keys cannot carry an anchor, tag or alias"
 

@@ -6,7 +6,7 @@
  * for the full function reference.
  * @example
  * ```ts
- * import { Path } from "@modus.ts/platform-node";
+ * import { Path } from "@modus.ts/node";
  * Path.posix.join("reports", "2026", "invoice.xml"); // "reports/2026/invoice.xml"
  * ```
  * @module

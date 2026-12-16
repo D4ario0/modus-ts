@@ -13,7 +13,7 @@ Install the core next to them: `pnpm add modus @modus.ts/node` (`modus` is a pee
 ## @modus.ts/node
 
 Exports `FileSystem`, `Path` (`node:path` unchanged), `Crypto`, `Console`,
-`FileSystemError`. Narrow subpaths: `@modus.ts/node/FileSystem`, `/Path`, `/Crypto`. Install `@modus.ts/log` for the optional `@modus.ts/node/Logger` sinks.
+`FileSystemError`. Narrow subpaths: `@modus.ts/node/FileSystem`, `/Path`, `/Crypto`. `@modus.ts/node/Logger` adds terminal and file sinks for `modus.ts/Log`.
 
 Every file operation returns `Promise<Result<…, FileSystemError>>`. Paths are strings or `file:` URLs.
 `error.code` holds the Node code (`"ENOENT"`, `"EACCES"`, `"EEXIST"`…), so branch on it.

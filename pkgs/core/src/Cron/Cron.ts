@@ -15,7 +15,7 @@ export interface Options {
   readonly and?: boolean;
 }
 
-export class CronParseError extends TaggedError("Cron.ParseError")<{
+export class CronParseError extends /* @__PURE__ */ TaggedError("Cron.ParseError")<{
   input: string;
   message: string;
 }> {}
@@ -249,7 +249,7 @@ function search(c: Cron, at: Temporal.Instant, dir: 1 | -1): Temporal.Instant | 
   }
 }
 
-export class CronSearchError extends TaggedError("Cron.SearchError")<{
+export class CronSearchError extends /* @__PURE__ */ TaggedError("Cron.SearchError")<{
   message: string;
   cause?: unknown;
 }> {}

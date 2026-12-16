@@ -22,20 +22,19 @@
  * ```
  * @module
  */
-import * as Utf8 from "modus.ts/Utf8";
 import * as Num from "modus.ts/Num";
 import { equals, toBigInt } from "modus.ts/Bytes";
-import { Result } from "modus.ts/Result";
+import { Result, type AsyncResult } from "modus.ts/Result";
 import { CryptoError } from "@modus.ts/crypto/CryptoError";
-import { fail } from "@modus.ts/crypto/internal";
+import { fail, native, provide } from "@modus.ts/crypto/internal";
 import * as Asn1 from "./Asn1.ts";
 import * as Der from "./Der.ts";
 import * as Pem from "./Pem.ts";
 import { malformed, positive, sequence } from "./internal/asn1.ts";
 import { Oid } from "./internal/oid.ts";
-import { derivations, portable } from "./internal/pbe.ts";
+import { derivations, pbes2Encrypt, portable, withWebPbkdf2, type Provider } from "./internal/pbe.ts";
 import { hashOids, pssParameters, type Hash, type PssParameters } from "./internal/pss.ts";
-import { aesCbc, KeyAgreement, pbkdf2, randomBytes, sha256, Signature, uncompressedPoint } from "./internal/primitives.ts";
+import { KeyAgreement, Signature, uncompressedPoint } from "./internal/primitives.ts";
 
 /** NIST curves for EC keys. */
 export type Curve = "P-256" | "P-384" | "P-521";
@@ -59,6 +58,7 @@ export type PublicKey =
 
 /** A private key with its public key. Zero `secret` when done with it. */
 export interface PrivateKey {
+  /** The matching public key, derived and checked when read. */
   readonly publicKey: PublicKey;
   /**
    * The private material in the form each provider takes: a PKCS#1 RSAPrivateKey DER for RSA
@@ -247,8 +247,8 @@ function withAlgorithm(algorithm: Algorithm, key: { modulus: Uint8Array; exponen
     : { type: "RSA-PSS", ...key };
 }
 
-/** Read a SubjectPublicKeyInfo element. @internal */
-export function spki(root: Der.Element, operation: string): Result<PublicKey, Failure> {
+/** Read a SubjectPublicKeyInfo element. */
+function spki(root: Der.Element, operation: string): Result<PublicKey, Failure> {
   return Result.gen(function* () {
     const [identifier, bits] = yield* sequence(root, 2);
     const algorithm = yield* algorithmOf(identifier, operation);
@@ -309,12 +309,12 @@ function pkcs8(root: Der.Element, operation: string): Result<PrivateKey, Failure
   });
 }
 
-function encryptedPkcs8(root: Der.Element, password: string | undefined, operation: string) {
+function encryptedPkcs8(root: Der.Element, password: string | undefined, operation: string, provider: Provider) {
   return Result.gen(function* () {
     const [identifier, data] = yield* sequence(root, 2);
     const ciphertext = yield* Der.octets(data);
     if (password === undefined) return fail(operation, "InvalidArgument", "Encrypted key needs a password");
-    const plain = yield* derivations(portable, password, operation).decrypt(identifier, ciphertext);
+    const plain = yield* derivations(provider, password, operation).decrypt(identifier, ciphertext);
     try {
       // A wrong password usually fails the padding check. When it does not, the plaintext is noise.
       const key = Der.parse(plain).flatMap(inner => pkcs8(inner, operation));
@@ -382,13 +382,37 @@ export function readPublic(input: Uint8Array | string): Result<PublicKey, Crypto
  * ```
  */
 export function readPrivate(input: Uint8Array | string, options: ReadOptions = {}): Result<PrivateKey, CryptoError> {
+  return readPrivateWith(input, options, portable);
+}
+
+/** Options for {@link readPrivateAsync}. */
+export interface ReadAsyncOptions extends ReadOptions {
+  /** Web Crypto provider for PBKDF2. Defaults to `globalThis.crypto`. */
+  readonly provider?: Crypto;
+}
+
+/**
+ * {@link readPrivate} with PBKDF2 on Web Crypto, which is native and much faster than the
+ * TypeScript derivation, especially on Workers. Unencrypted keys and the PKCS#12 SHA-1 schemes
+ * behave as in `readPrivate`. The 2,000,000-iteration limit still applies.
+ *
+ * @example
+ * ```ts
+ * const key = (await Key.readPrivateAsync(pem, { password })).getOrThrow();
+ * ```
+ */
+export function readPrivateAsync(input: Uint8Array | string, options: ReadAsyncOptions = {}): Promise<Result<PrivateKey, CryptoError>> {
+  return withWebPbkdf2("Key.readPrivate", options.provider, provider => readPrivateWith(input, options, provider));
+}
+
+function readPrivateWith(input: Uint8Array | string, options: ReadOptions, provider: Provider): Result<PrivateKey, CryptoError> {
   const operation = "Key.readPrivate";
   return settle(operation, Result.gen(function* () {
     let bytes = input as Uint8Array;
     if (typeof input === "string") bytes = (yield* pemKey(operation, input, privateLabels)).bytes;
     const root = yield* Der.parse(bytes);
     const [first, second, ...rest] = yield* sequence(root, 2, 9);
-    if (first.tag === 0x30 && !rest.length) return encryptedPkcs8(root, options.password, operation);
+    if (first.tag === 0x30 && !rest.length) return encryptedPkcs8(root, options.password, operation, provider);
     if (rest.length === 7) {
       const key = yield* rsaPrivate(root, operation);
       return Result.ok<PrivateKey>({ publicKey: { type: "RSA", modulus: key.modulus, exponent: key.exponent }, secret: key.secret });
@@ -524,30 +548,39 @@ export function toPkcs8(key: PrivateKey): Result<Uint8Array<ArrayBuffer>, Crypto
  * ```
  */
 export function encryptPkcs8(key: PrivateKey, password: string, options: EncryptOptions = {}): Result<Uint8Array<ArrayBuffer>, CryptoError> {
+  return encryptWith(key, password, options, portable);
+}
+
+/** Options for {@link encryptPkcs8Async}. */
+export interface EncryptAsyncOptions extends EncryptOptions {
+  /** Web Crypto provider for PBKDF2. Defaults to `globalThis.crypto`. */
+  readonly provider?: Crypto;
+}
+
+/**
+ * {@link encryptPkcs8} with PBKDF2 on Web Crypto. The output format is the same.
+ *
+ * @example
+ * ```ts
+ * const der = (await Key.encryptPkcs8Async(key, password)).getOrThrow();
+ * ```
+ */
+export function encryptPkcs8Async(key: PrivateKey, password: string, options: EncryptAsyncOptions = {}): Promise<Result<Uint8Array<ArrayBuffer>, CryptoError>> {
+  return withWebPbkdf2("Key.encryptPkcs8", options.provider, provider => encryptWith(key, password, options, provider));
+}
+
+function encryptWith(key: PrivateKey, password: string, options: EncryptOptions, provider: Provider): Result<Uint8Array<ArrayBuffer>, CryptoError> {
   const operation = "Key.encryptPkcs8";
   const iterations = options.iterations ?? 600_000;
   if (typeof password !== "string") return fail(operation, "InvalidArgument", "Expected a password string");
   if (!Num.isSafeInteger(iterations) || !Num.isBetween(iterations, { min: 1000, max: 2_000_000 }))
     return fail(operation, "InvalidArgument", "Iterations must be between 1,000 and 2,000,000");
   return Result.gen(function* () {
-    const random = (size: number) => randomBytes(size).mapError(cause =>
-      cause instanceof CryptoError ? cause : new CryptoError({ operation, cause, message: `${operation}: ${cause.message}` }));
-    const salt = yield* random(16);
-    const iv = yield* random(16);
     const plain = yield* writePkcs8(operation, key);
-    const pass = Utf8.encode(password);
-    const derived = pbkdf2(sha256, pass, { salt, iterations, length: 32 });
-    pass.fill(0);
-    const encrypted = derived.flatMap(secret => aesCbc(secret, iv).flatMap(cipher => cipher.encrypt(plain)));
+    const encrypted = pbes2Encrypt(operation, password, plain, iterations, provider);
     plain.fill(0);
-    if (derived.ok) derived.value.fill(0);
-    const ciphertext = yield* encrypted;
-    return encode(operation, Asn1.sequence(
-      Asn1.sequence(Asn1.oid(Oid.pbes2), Asn1.sequence(
-        Asn1.sequence(Asn1.oid(Oid.pbkdf2), Asn1.sequence(
-          Asn1.octetString(salt), Asn1.integer(iterations), Asn1.sequence(Asn1.oid(Oid.hmacSha256), Asn1.null()))),
-        Asn1.sequence(Asn1.oid(Oid.aes256Cbc), Asn1.octetString(iv)))),
-      Asn1.octetString(ciphertext)));
+    const { algorithm, ciphertext } = yield* encrypted;
+    return encode(operation, Asn1.sequence(algorithm, Asn1.octetString(ciphertext)));
   });
 }
 
@@ -557,6 +590,11 @@ export function encryptPkcs8(key: PrivateKey, password: string, options: Encrypt
  * constant time: it is meant for public values.
  *
  * @returns `true` when both describe the same key.
+ * @example
+ * ```ts
+ * const cert = X509.parse(pem).getOrThrow();
+ * cert.publicKey !== undefined && Key.matches(cert.publicKey, key.publicKey); // true for a pair
+ * ```
  */
 export function matches(a: PublicKey, b: PublicKey): boolean {
   if ((a.type === "RSA" || a.type === "RSA-PSS") && (b.type === "RSA" || b.type === "RSA-PSS"))
@@ -565,4 +603,58 @@ export function matches(a: PublicKey, b: PublicKey): boolean {
   if (a.type === "Ed25519" && b.type === "Ed25519" || a.type === "X25519" && b.type === "X25519")
     return equals(a.key, b.key);
   return false;
+}
+
+/** Which key {@link generate} makes. */
+export type GenerateOptions =
+  /** RSA with exponent 65537. `bits` is 2048, 3072 (default) or 4096. */
+  | { readonly type: "RSA"; readonly bits?: 2048 | 3072 | 4096; readonly provider?: Crypto }
+  | { readonly type: "EC"; readonly curve: Curve }
+  | { readonly type: "Ed25519" }
+  | { readonly type: "X25519" };
+
+/**
+ * Generate a key pair from secure randomness. EC, Ed25519 and X25519 keys are made in pure
+ * TypeScript. RSA keys come from Web Crypto, which is why the result is asynchronous. To make
+ * an RSA-PSS key, generate an RSA key and set `publicKey.type` to `"RSA-PSS"`.
+ *
+ * @returns The private key. Fails with `InvalidArgument` for unknown options and
+ *   `ProviderUnavailable` without secure randomness or Web Crypto.
+ * @example
+ * ```ts
+ * const key = (await Key.generate({ type: "EC", curve: "P-256" })).getOrThrow();
+ * ```
+ */
+export function generate(options: GenerateOptions): AsyncResult<PrivateKey, CryptoError> {
+  const operation = "Key.generate";
+  return Result.gen(async function* () {
+    switch (options?.type) {
+      case "RSA": {
+        const bits = options.bits ?? 3072;
+        if (![2048, 3072, 4096].includes(bits)) return fail(operation, "InvalidArgument", "RSA keys are 2048, 3072 or 4096 bits");
+        const web = yield* provide(operation, options.provider);
+        const pair = yield* native(operation, () => web.subtle.generateKey({
+          name: "RSASSA-PKCS1-v1_5", modulusLength: bits, publicExponent: new Uint8Array([1, 0, 1]), hash: "SHA-256",
+        }, true, ["sign", "verify"]));
+        const der = new Uint8Array(yield* native(operation, () => web.subtle.exportKey("pkcs8", pair.privateKey)));
+        try {
+          return settle(operation, Der.parse(der).flatMap(root => pkcs8(root, operation)));
+        } finally {
+          der.fill(0);
+        }
+      }
+      case "EC":
+      case "Ed25519":
+      case "X25519": {
+        if (options.type === "EC" && !Object.hasOwn(signers, options.curve))
+          return fail(operation, "InvalidArgument", "Unknown curve");
+        const pair = yield* options.type === "X25519" ? KeyAgreement.generateKey("X25519")
+          : Signature.generateKey(options.type === "EC" ? signers[options.curve] : "Ed25519");
+        const algorithm: Algorithm = options.type === "EC" ? { type: "EC", curve: options.curve } : { type: options.type };
+        return curvePrivate(operation, algorithm, pair.privateKey, pair.publicKey);
+      }
+      default:
+        return fail(operation, "InvalidArgument", "Unknown key type");
+    }
+  });
 }

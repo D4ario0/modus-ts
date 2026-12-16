@@ -34,78 +34,189 @@ export type Value =
   | { readonly type: "implicit"; readonly tag: number; readonly value: Value }
   | { readonly type: "raw"; readonly bytes: Uint8Array };
 
-/** BOOLEAN, encoded as `ff` or `00`. */
+/**
+ * BOOLEAN, encoded as `ff` or `00`.
+ * @example
+ * ```ts
+ * Der.encode(Asn1.boolean(true)); // Ok(01 01 ff)
+ * ```
+ */
 export const boolean = (value: boolean): Value => ({ type: "boolean", value });
 
 /**
  * INTEGER. A `number` must be a safe integer. A `Uint8Array` is an unsigned big-endian magnitude,
  * such as an RSA modulus: leading zeros are dropped and a sign byte is added when needed.
+ * @example
+ * ```ts
+ * Der.encode(Asn1.integer(128)); // Ok(02 02 00 80)
+ * ```
  */
 export const integer = (value: bigint | number | Uint8Array): Value => ({ type: "integer", value });
 
-/** ENUMERATED, encoded like an INTEGER. */
+/**
+ * ENUMERATED, encoded like an INTEGER.
+ * @example
+ * ```ts
+ * Der.encode(Asn1.enumerated(1)); // Ok(0a 01 01), such as CRLReason keyCompromise
+ * ```
+ */
 export const enumerated = (value: bigint | number): Value => ({ type: "enumerated", value });
 
 /**
  * BIT STRING. DER requires the `unusedBits` trailing bits of the last byte to be zero.
  *
  * @param unusedBits - 0 to 7, and 0 for an empty string. Keys and signatures always use 0.
+ * @example
+ * ```ts
+ * Der.encode(Asn1.bitString(Uint8Array.of(0x80), 7)); // Ok(03 02 07 80)
+ * ```
  */
 export const bitString = (bytes: Uint8Array, unusedBits = 0): Value => ({ type: "bitString", bytes, unusedBits });
 
-/** OCTET STRING. */
+/**
+ * OCTET STRING.
+ * @example
+ * ```ts
+ * Der.encode(Asn1.octetString(Uint8Array.of(0xca, 0xfe))); // Ok(04 02 ca fe)
+ * ```
+ */
 export const octetString = (bytes: Uint8Array): Value => ({ type: "octetString", bytes });
 
 const nullValue = (): Value => ({ type: "null" });
-/** NULL, as in the parameters of many AlgorithmIdentifiers. */
+/**
+ * NULL, as in the parameters of many AlgorithmIdentifiers.
+ * @example
+ * ```ts
+ * Der.encode(Asn1.null()); // Ok(05 00)
+ * ```
+ */
 export { nullValue as null };
 
-/** OBJECT IDENTIFIER in dotted decimal, such as `"2.5.4.3"`. */
+/**
+ * OBJECT IDENTIFIER in dotted decimal, such as `"2.5.4.3"`.
+ * @example
+ * ```ts
+ * Der.encode(Asn1.oid("2.5.4.3")); // Ok(06 03 55 04 03)
+ * ```
+ */
 export const oid = (value: string): Value => ({ type: "oid", value });
 
-/** UTF8String. The text must be well formed, without lone surrogates. */
+/**
+ * UTF8String. The text must be well formed, without lone surrogates.
+ * @example
+ * ```ts
+ * Der.encode(Asn1.utf8String("é")); // Ok(0c 02 c3 a9)
+ * ```
+ */
 export const utf8String = (value: string): Value => ({ type: "string", kind: "utf8", value });
-/** PrintableString: letters, digits, space and `'()+,-./:=?`. */
+/**
+ * PrintableString: letters, digits, space and `'()+,-./:=?`.
+ * @example
+ * ```ts
+ * Der.encode(Asn1.printableString("US")); // Ok(13 02 55 53)
+ * ```
+ */
 export const printableString = (value: string): Value => ({ type: "string", kind: "printable", value });
-/** IA5String: ASCII, as used for email addresses, DNS names and URIs. */
+/**
+ * IA5String: ASCII, as used for email addresses, DNS names and URIs.
+ * @example
+ * ```ts
+ * Der.encode(Asn1.ia5String("a@example.com"));
+ * ```
+ */
 export const ia5String = (value: string): Value => ({ type: "string", kind: "ia5", value });
-/** NumericString: digits and space. */
+/**
+ * NumericString: digits and space.
+ * @example
+ * ```ts
+ * Der.encode(Asn1.numericString("0123"));
+ * ```
+ */
 export const numericString = (value: string): Value => ({ type: "string", kind: "numeric", value });
-/** BMPString: UTF-16BE, limited to the Basic Multilingual Plane. */
+/**
+ * BMPString: UTF-16BE, limited to the Basic Multilingual Plane.
+ * @example
+ * ```ts
+ * Der.encode(Asn1.bmpString("Key")); // Ok(1e 06 00 4b 00 65 00 79), as PKCS#12 friendly names use
+ * ```
+ */
 export const bmpString = (value: string): Value => ({ type: "string", kind: "bmp", value });
 
-/** UTCTime for whole seconds in 1950 to 2049. Pass a Date or Unix seconds. */
+/**
+ * UTCTime for whole seconds in 1950 to 2049. Pass a Date or Unix seconds.
+ * @example
+ * ```ts
+ * Der.encode(Asn1.utcTime(0)); // UTCTime 700101000000Z
+ * ```
+ */
 export const utcTime = (value: Date | number): Value => ({ type: "time", kind: "utc", value });
-/** GeneralizedTime for whole seconds in years 0 to 9999, without fractions. Pass a Date or Unix seconds. */
+/**
+ * GeneralizedTime for whole seconds in years 0 to 9999, without fractions. Pass a Date or Unix seconds.
+ * @example
+ * ```ts
+ * Der.encode(Asn1.generalizedTime(new Date("2050-01-01T00:00:00Z"))); // 20500101000000Z
+ * ```
+ */
 export const generalizedTime = (value: Date | number): Value => ({ type: "time", kind: "generalized", value });
 
 /**
  * A certificate or CRL time as RFC 5280 requires: UTCTime through 2049 and GeneralizedTime from 2050.
  *
  * @param value - A Date or Unix seconds.
+ * @example
+ * ```ts
+ * Asn1.time(Date.UTC(2049, 0, 1) / 1000).type; // "time" with kind "utc"; 2050 and later use "generalized"
+ * ```
  */
 export function time(value: Date | number): Value {
   const ms = typeof value === "number" ? value * 1000 : value.getTime();
   return new Date(ms).getUTCFullYear() < 2050 ? utcTime(value) : generalizedTime(value);
 }
 
-/** SEQUENCE or SEQUENCE OF, in the given order. */
+/**
+ * SEQUENCE or SEQUENCE OF, in the given order.
+ * @example
+ * ```ts
+ * Der.encode(Asn1.sequence(Asn1.integer(1), Asn1.null())); // Ok(30 05 02 01 01 05 00)
+ * ```
+ */
 export const sequence = (...items: Value[]): Value => ({ type: "sequence", items });
 
-/** SET or SET OF. `Der.encode` sorts the encoded items, as DER requires. */
+/**
+ * SET or SET OF. `Der.encode` sorts the encoded items, as DER requires.
+ * @example
+ * ```ts
+ * Der.encode(Asn1.set(Asn1.integer(2), Asn1.integer(1))); // Ok(31 06 02 01 01 02 01 02): sorted
+ * ```
+ */
 export const set = (...items: Value[]): Value => ({ type: "set", items });
 
-/** Wrap a value in a context-specific EXPLICIT tag, such as `[0]` for a certificate version. */
+/**
+ * Wrap a value in a context-specific EXPLICIT tag, such as `[0]` for a certificate version.
+ * @example
+ * ```ts
+ * Der.encode(Asn1.explicit(0, Asn1.integer(2))); // Ok(a0 03 02 01 02), a v3 certificate version
+ * ```
+ */
 export const explicit = (tag: number, value: Value): Value => ({ type: "explicit", tag, value });
 
 /**
  * Replace a value's tag with a context-specific IMPLICIT tag, keeping its primitive or
  * constructed form. For example, `implicit(2, ia5String("example.com"))` is a dNSName.
+ * @example
+ * ```ts
+ * Der.encode(Asn1.implicit(2, Asn1.ia5String("example.com"))); // Ok(82 0b ...), a dNSName
+ * ```
  */
 export const implicit = (tag: number, value: Value): Value => ({ type: "implicit", tag, value });
 
 /**
  * One element that is already DER encoded, such as `element.raw` from `Der.parse`. `Der.encode`
  * checks it and copies it unchanged, so signed data such as a TBSCertificate keeps its exact bytes.
+ * @example
+ * ```ts
+ * const name = X509.parse(pem).getOrThrow().subjectDer;
+ * Der.encode(Asn1.sequence(Asn1.raw(name))); // embeds the name unchanged
+ * ```
  */
 export const raw = (bytes: Uint8Array): Value => ({ type: "raw", bytes });

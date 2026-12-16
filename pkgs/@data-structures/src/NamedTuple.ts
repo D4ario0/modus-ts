@@ -14,7 +14,7 @@
  * ```
  * @module
  */
-const labels = Symbol("NamedTuple.fields");
+const labels = /* @__PURE__ */ Symbol("NamedTuple.fields");
 
 type Names = readonly string[];
 type Positions<N extends Names> = { readonly [I in keyof N]: unknown };

@@ -30,10 +30,10 @@ export interface Backend<E> {
   acquire(count: number, signal?: AbortSignal): Promise<Result<Lease<E>, E | Interrupted>>;
 }
 
-export class InvalidCapacity extends TaggedError("Semaphore.InvalidCapacity")<{
+export class InvalidCapacity extends /* @__PURE__ */ TaggedError("Semaphore.InvalidCapacity")<{
   capacity: number;
 }> {}
-export class InvalidWeight extends TaggedError("Semaphore.InvalidWeight")<{
+export class InvalidWeight extends /* @__PURE__ */ TaggedError("Semaphore.InvalidWeight")<{
   count: number;
   capacity: number;
 }> {}

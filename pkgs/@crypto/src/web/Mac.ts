@@ -9,10 +9,10 @@
  * import { Mac } from "@modus.ts/crypto";
  *
  * const signed = await Result.gen(async function* () {
- *   const key = yield* Result.await(Mac.generateKey());
+ *   const key = yield* Mac.generateKey();
  *   const payload = "quantity=42";
- *   const tag = yield* Result.await(Mac.sign(payload, key));
- *   const verified = yield* Result.await(Mac.verify(payload, tag, key));
+ *   const tag = yield* Mac.sign(payload, key);
+ *   const verified = yield* Mac.verify(payload, tag, key);
  *   return Result.ok({ tag: Base64.encodeUrl(tag), verified });
  * });
  *

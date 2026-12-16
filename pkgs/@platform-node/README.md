@@ -1,6 +1,6 @@
 # @modus.ts/node
 
-Node capabilities for Modus: `Crypto` and `Pki` on `node:crypto`, `FileSystem` and `Path`. An optional `Logger` entry (`@modus.ts/node/Logger`) adds terminal and file sinks for `@modus.ts/log`.
+Node capabilities for Modus: `Crypto` and `Pki` on `node:crypto`, `FileSystem` and `Path`. An optional `Logger` entry (`@modus.ts/node/Logger`) adds terminal and file sinks for `modus.ts/Log`.
 
 > **Cloudflare Workers compatibility**
 > Workers' [Node.js compatibility layer](https://developers.cloudflare.com/workers/runtime-apis/nodejs/crypto/) can expose `node:crypto` before it supports every Node API or algorithm. Check support for the operation you need. For portable synchronous code, import `@modus.ts/crypto/Sync` directly.
@@ -68,14 +68,14 @@ For RC2 files use `parse` or the default `identity` path. The optional `trustedS
 
 ## Logging
 
-`@modus.ts/node/Logger` adds terminal and file sinks for `@modus.ts/log`. Install `@modus.ts/log` alongside this package.
+`@modus.ts/node/Logger` adds terminal and file sinks for `modus.ts/Log`.
 
 ```ts
-import { Logger } from "@modus.ts/log";
+import { Logger } from "modus.ts/Log";
 import { terminal, toFile } from "@modus.ts/node/Logger";
 
 const file = toFile("app.jsonl");
-Logger.create({ sinks: [terminal(), file] }).info("ready");
+Logger.make({ sinks: [terminal(), file] }).info("ready");
 const result = await file.close();
 ```
 

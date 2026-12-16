@@ -51,9 +51,9 @@ interface Node<T> {
   readonly right?: Node<T>;
   readonly rank: number;
 }
-const heap = Symbol("PriorityQueue.heap");
-const comparator = Symbol("PriorityQueue.comparator");
-const next = Symbol("PriorityQueue.next");
+const heap = /* @__PURE__ */ Symbol("PriorityQueue.heap");
+const comparator = /* @__PURE__ */ Symbol("PriorityQueue.comparator");
+const next = /* @__PURE__ */ Symbol("PriorityQueue.next");
 /**
  * An immutable priority queue. Create one with {@link make}, {@link from} or {@link empty}.
  *
@@ -114,7 +114,7 @@ export class PriorityQueue<T> implements Iterable<T> {
     return toArray(this);
   }
 }
-const create = PriorityQueue[heap];
+const create = /* @__PURE__ */ (() => PriorityQueue[heap])();
 
 // Only copy the right spine. Keeping the lower-rank child on the right
 // bounds that spine logarithmically even when priorities arrive in order.

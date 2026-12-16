@@ -11,7 +11,7 @@ export type Reason =
   | "IntegrityFailed" | "InvalidCertificate" | "DecryptionFailed" | "UnwrapFailed" | "InvalidPasswordHash" | "ProviderError";
 
 /** A failed operation, including its original exception when available. */
-export class CryptoError extends TaggedError("Crypto.CryptoError")<{
+export class CryptoError extends /* @__PURE__ */ TaggedError("Crypto.CryptoError")<{
   operation: string;
   message: string;
   /** The category, when this library detected the failure itself. Provider failures are classified from `cause`. */

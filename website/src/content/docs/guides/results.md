@@ -1,46 +1,43 @@
 ---
-title: Generator composition
-description: Write several fallible steps in order with Result.gen and yield*, and let TypeScript collect the errors.
+title: Composing steps
+description: Write several fallible steps in order with Result.gen and yield*, including async steps that return AsyncResult.
 ---
 
-In [Result basics](/guides/result-basics/) we chained two steps with `andThen`. That works for short chains, but each extra step adds a callback and another level of nesting. `Result.gen` lets you write the same steps as straight-line code:
+[Errors as values](/guides/errors-as-values/) chained steps with `map` and `flatMap`. That works for short chains, but each step adds a callback, and a step that needs two earlier values forces nesting. `Result.gen` writes the same steps as straight-line code:
 
-- `yield*` on an `Ok` gives you the value inside it.
-- `yield*` on an `Err` stops the generator, and that error becomes the result.
+- `yield*` on a success gives you the value inside it.
+- `yield*` on a failure stops the generator, and that failure becomes the result.
+- The return value becomes the success. Returning a Result passes it through as is.
 - TypeScript infers the error type as the union of every error you yielded.
 
-For the full list of constructors and methods, see the [Result reference](/api/result/).
+For the full list of factories and methods, see the [Result reference](/api/result/).
 
 ## Synchronous steps
 
-This function reads the quantity from a cart link such as `https://shop.example/cart?sku=TEE-01&qty=2`:
+This is `readQuantity` from the previous page, using the same `parseLink`, `BadLink` and `TooFew`:
 
 ```ts
 import { Num, Result } from "modus.ts";
-import { Url } from "@modus.ts/http";
 
 const readQuantity = (link: string) =>
   Result.gen(function* () {
-    const url = yield* Url.parse(link);
-    const qty = Url.UrlParams.get(url.searchParams, "qty") ?? "1";
-    const quantity = yield* Num.parseInteger(qty);
-    return Result.ok(quantity);
+    const url = yield* parseLink(link);
+    const quantity = yield* Num.parseInteger(url.searchParams.get("qty") ?? "1");
+    if (quantity < 1) {
+      yield* new TooFew({ quantity, message: "Order at least one item" });
+    }
+    return quantity;
   });
-
-const quantity = readQuantity("https://shop.example/cart?sku=TEE-01&qty=2");
-// Result<number, Url.ParseError | Num.ParseError>
-
-quantity.match({
-  ok: count => console.log(count), // 2
-  err: error => console.error(error._tag, error.message),
-});
+// (link: string) => Result<number, BadLink | Num.ParseError | TooFew>
 ```
 
-Mix fallible and plain steps freely. `Url.UrlParams.get` returns a string or `undefined`, so it needs no `yield*`. If `Url.parse` fails, nothing after it runs.
+Plain and fallible steps mix freely. `searchParams.get` cannot fail, so it needs no `yield*`. If `parseLink` fails, nothing after it runs.
 
-Always return a Result from the generator, usually `Result.ok(value)` or `Result.err(error)`. Returning a bare value is a bug and raises a `Panic`.
+A `TaggedError` instance can be yielded directly, which reads like a guard clause. `yield* new TooFew(...)` does the same as `yield* Result.error(new TooFew(...))`.
 
-### Validate external data
+`Result.gen` runs immediately and returns a finished Result. Calling `readQuantity` twice parses the link twice; reading one returned Result twice does not.
+
+## Validate external data
 
 [Json.parse](/api/json/#parse) returns `unknown`, because JSON can hold anything. Pass it to [Schema.parse](/api/schema/#parse) to check its shape with any Standard Schema library, such as Zod:
 
@@ -50,66 +47,47 @@ import { z } from "zod";
 
 const Config = z.object({ port: z.number().int().min(1).max(65535) });
 
-const config = Result.gen(function* () {
-  const raw = yield* Json.parse('{"port":8080}');
-  const settings = yield* Schema.parse(Config, raw);
-  return Result.ok(settings);
-});
-
-// Ok({ port: 8080 })
-```
-
-## Yield your own errors
-
-Sometimes a value is well formed but breaks a business rule. Say a team plan allows at most 50 seats. A `TaggedError` can be yielded directly, which reads like a guard clause:
-
-```ts
-import { Num, Result, TaggedError } from "modus.ts";
-
-class SeatLimit extends TaggedError("SeatLimit")<{
-  seats: number;
-  message: string;
-}> {}
-
-const readSeats = (text: string) =>
+const readConfig = (text: string) =>
   Result.gen(function* () {
-    const seats = yield* Num.parseInteger(text);
-    if (seats > 50) {
-      yield* new SeatLimit({ seats, message: "Team plans include up to 50 seats" });
-    }
-    return Result.ok(seats);
+    const raw = yield* Json.parse(text);
+    return yield* Schema.parse(Config, raw);
   });
 
-readSeats("two"); // Err(Num.ParseError)
-readSeats("80");  // Err(SeatLimit)
-readSeats("12");  // Ok(12)
+readConfig('{"port":8080}'); // success, { port: 8080 }
+// Result<{ port: number }, Json.JsonError | Schema.SchemaError | Schema.AsyncSchemaError | Schema.ValidatorError>
 ```
-
-`yield* error` does the same as `yield* Result.err(error)`. Callers can tell the two failures apart by `error._tag`, and a `SeatLimit` carries the rejected number for the error message.
 
 ## Asynchronous steps
 
-For steps that return `Promise<Result<T, E>>`, use an async generator. Wrap each promise in `Result.await`, then `await` the whole workflow:
+Use an `async function*` when a step returns an `AsyncResult`. `Result.gen` then returns an `AsyncResult`, which you `await` like a promise. `Result.try` with an async callback produces an `AsyncResult`, and a rejection becomes a failure:
 
 ```ts
-import { Base64, Mac, Result } from "modus.ts";
+import { Result, TaggedError } from "modus.ts";
 
-const signed = await Result.gen(async function* () {
-  const key = yield* Result.await(Mac.generateKey());
-  const payload = "order=1042&total=59.90";
-  const tag = yield* Result.await(Mac.sign(payload, key));
-  const verified = yield* Result.await(Mac.verify(payload, tag, key));
-  return Result.ok({ tag: Base64.encodeUrl(tag), verified });
-});
+class FetchFailed extends TaggedError("FetchFailed")<{ cause: unknown; message: string }> {}
 
-// Ok({ tag: "…", verified: true })
+const loadConfig = (url: string) =>
+  Result.gen(async function* () {
+    const response = yield* Result.try(
+      () => fetch(url),
+      cause => new FetchFailed({ cause, message: `Cannot reach ${url}` }),
+    );
+    const text = yield* Result.try(
+      () => response.text(),
+      cause => new FetchFailed({ cause, message: "Cannot read the body" }),
+    );
+    return yield* readConfig(text);
+  });
+
+const config = await loadConfig("https://example.com/config.json");
+if (!config.ok) console.error(config.error._tag);
 ```
 
-Write `yield* Result.await(step())`, not `yield* await step()`. `Result.await` makes the promise yieldable and keeps its error type.
+`yield*` works on both `Result` and `AsyncResult` inside an async generator, so synchronous steps like `readConfig` need no changes. You can also `await` ordinary promises in the body.
 
 ## Cleanup
 
-When an error stops the generator early, `Result.gen` still closes it properly, so `finally` blocks run:
+When a failure stops the generator early, `Result.gen` closes it, so `finally` blocks run:
 
 ```ts
 import { Num, Result } from "modus.ts";
@@ -117,35 +95,32 @@ import { Num, Result } from "modus.ts";
 let closed = false;
 const result = Result.gen(function* () {
   try {
-    const count = yield* Num.parseInteger("invalid");
-    return Result.ok(count);
+    return yield* Num.parseInteger("invalid");
   } finally {
     closed = true;
   }
 });
 
-console.log(result.isErr(), closed); // true true
+console.log(result.ok, closed); // false true
 ```
 
-Resources declared with `using` or `await using` are disposed the same way. If the generator body or the cleanup code throws, the workflow raises a `Panic`. Keep expected failures in the Result.
+`Result.gen` does not catch exceptions. If the body throws, the exception propagates. Wrap throwing calls with `Result.try`, or use `Result.genCatching` to turn any exception from the body into a failure.
 
 ## Collapse an error union
 
-Keep separate error types while callers handle them differently. When a caller only needs to know that the import failed, wrap the whole union in one error with `mapError`, and keep the original as `cause` for logs:
+Keep separate error types while callers handle them differently. When a caller only needs to know that the import failed, wrap the union in one error with `mapError` and keep the original as `cause` for logs:
 
 ```ts
-import { Num, Result, TaggedError } from "modus.ts";
-import { Url } from "@modus.ts/http";
+import { Num, TaggedError } from "modus.ts";
 
 class ImportFailed extends TaggedError("ImportFailed")<{
-  cause: Url.ParseError | Num.ParseError;
+  cause: BadLink | Num.ParseError | TooFew;
   message: string;
 }> {}
 
 const imported = readQuantity("https://shop.example/cart?qty=two")
   .mapError(cause => new ImportFailed({ cause, message: "Cannot import this cart" }));
-
-// Err(ImportFailed), with the Num.ParseError as its cause
+// failure, ImportFailed with the Num.ParseError as its cause
 ```
 
 :::tip[Name your steps]

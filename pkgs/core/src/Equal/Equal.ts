@@ -2,7 +2,7 @@ import { keys, structural } from "../internal/fields.ts";
 import { isHash, type Hash } from "../Hash/Hash.ts";
 
 /** Protocol key for value equality. Equal values must also have the same hash. */
-export const symbol: unique symbol = Symbol.for("modus/Equal");
+export const symbol: unique symbol = /* @__PURE__ */ Symbol.for("modus/Equal");
 
 /** Implement this protocol to compare instances of the same prototype by value. */
 export interface Equal extends Hash {

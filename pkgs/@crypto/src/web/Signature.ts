@@ -20,7 +20,7 @@ import { fail, input, native, provide, rsa, type KeyOptions } from "../internal.
  * ECDSA uses P-256 and SHA-256. RSA-PSS uses SHA-256 with a 32-byte salt.
  * RSASSA-PKCS1-v1_5 uses the hash bound to the key: SHA-256 when generated here.
  */
-export const Algorithm = Object.freeze({
+export const Algorithm = /* @__PURE__ */ Object.freeze({
   Ed25519: "Ed25519", ECDSA: "ECDSA", RsaPss: "RSA-PSS", RsaPkcs1: "RSASSA-PKCS1-v1_5",
 } as const);
 export type Algorithm = typeof Algorithm[keyof typeof Algorithm];

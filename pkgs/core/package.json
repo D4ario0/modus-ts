@@ -45,14 +45,18 @@
     "./Stream/Iter": "./src/Stream/Iter.ts",
     "./Stream/AsyncIter": "./src/Stream/AsyncIter.ts",
     "./Stream/TextStream": "./src/Stream/TextStream.ts",
-    "./Schema": "./src/Schema/Schema.ts"
+    "./Schema": "./src/Schema/Schema.ts",
+    "./Log": "./src/Log/Log.ts",
+    "./Log/Logger": "./src/Log/Logger.ts",
+    "./Log/LogLevel": "./src/Log/LogLevel.ts",
+    "./Log/LogRecord": "./src/Log/LogRecord.ts",
+    "./Log/Filter": "./src/Log/Filter.ts",
+    "./Log/Formatter": "./src/Log/Formatter.ts",
+    "./Log/Sink": "./src/Log/Sink.ts"
   },
   "scripts": {
     "test": "vp test run",
     "typecheck": "tsc -p ."
-  },
-  "dependencies": {
-    "temporal-polyfill": "^1.0.9"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",

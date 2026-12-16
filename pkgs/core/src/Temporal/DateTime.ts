@@ -33,23 +33,23 @@ function parser<T, E extends Error>(
 }
 
 /** Parse a calendar date, such as `2024-02-29`. */
-export const parseDate = /* @__PURE__ */ parser(Errors.DateError, Temporal.PlainDate.from);
+export const parseDate = /* @__PURE__ */ (() => parser(Errors.DateError, Temporal.PlainDate.from))();
 
 /** Parse a wall-clock time, such as `14:30`. */
-export const parseTime = /* @__PURE__ */ parser(Errors.TimeError, Temporal.PlainTime.from);
+export const parseTime = /* @__PURE__ */ (() => parser(Errors.TimeError, Temporal.PlainTime.from))();
 
 /** Parse a local date and time without assigning a time zone. */
-export const parseDateTime = /* @__PURE__ */ parser(Errors.DateTimeError, Temporal.PlainDateTime.from);
+export const parseDateTime = /* @__PURE__ */ (() => parser(Errors.DateTimeError, Temporal.PlainDateTime.from))();
 
 /** Parse a date and time with a bracketed zone, such as `2024-02-29T14:30[America/Guayaquil]`. */
-export const parseZonedDateTime = /* @__PURE__ */ parser(Errors.ZonedDateTimeError, Temporal.ZonedDateTime.from);
+export const parseZonedDateTime = /* @__PURE__ */ (() => parser(Errors.ZonedDateTimeError, Temporal.ZonedDateTime.from))();
 
 /** Parse an exact instant with a UTC designator or numeric offset. */
-export const parseInstant = /* @__PURE__ */ parser(Errors.InstantError, Temporal.Instant.from);
+export const parseInstant = /* @__PURE__ */ (() => parser(Errors.InstantError, Temporal.Instant.from))();
 
 /**
  * Parse an ISO duration or a signed sequence of elapsed units, such as
  * `5 minutes`, `-1h30m` or `1.5 seconds`. Units run from weeks to nanoseconds.
  * A human-readable day is 24 hours. Use `P1D` for a calendar day.
  */
-export const parseDuration = /* @__PURE__ */ parser(Errors.DurationError, parseDurationText);
+export const parseDuration = /* @__PURE__ */ (() => parser(Errors.DurationError, parseDurationText))();

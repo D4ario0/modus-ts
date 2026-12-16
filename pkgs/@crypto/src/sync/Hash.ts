@@ -73,14 +73,14 @@ export function hasher(raw: CHash): Hasher {
   });
 }
 
-export const sha256: Hasher = hasher(nobleSha256);
-export const sha384: Hasher = hasher(nobleSha384);
-export const sha512: Hasher = hasher(nobleSha512);
-export const sha3_256: Hasher = hasher(nobleSha3_256);
-export const sha3_512: Hasher = hasher(nobleSha3_512);
+export const sha256: Hasher = /* @__PURE__ */ hasher(nobleSha256);
+export const sha384: Hasher = /* @__PURE__ */ hasher(nobleSha384);
+export const sha512: Hasher = /* @__PURE__ */ hasher(nobleSha512);
+export const sha3_256: Hasher = /* @__PURE__ */ hasher(nobleSha3_256);
+export const sha3_512: Hasher = /* @__PURE__ */ hasher(nobleSha3_512);
 /** BLAKE2b with its default 64-byte output. */
-export const blake2b: Hasher = hasher(nobleBlake2b);
+export const blake2b: Hasher = /* @__PURE__ */ hasher(nobleBlake2b);
 /** BLAKE2s with its default 32-byte output. */
-export const blake2s: Hasher = hasher(nobleBlake2s);
+export const blake2s: Hasher = /* @__PURE__ */ hasher(nobleBlake2s);
 /** BLAKE3 with its default 32-byte output. */
-export const blake3: Hasher = hasher(nobleBlake3);
+export const blake3: Hasher = /* @__PURE__ */ hasher(nobleBlake3);

@@ -7,11 +7,11 @@ import { Temporal } from "../Temporal/Temporal.ts";
 
 export type Delay = number | Temporal.Duration;
 
-export class InvalidDuration extends TaggedError("Clock.InvalidDuration")<{
+export class InvalidDuration extends /* @__PURE__ */ TaggedError("Clock.InvalidDuration")<{
   message: string;
 }> {}
 
-export class Interrupted extends TaggedError("Clock.Interrupted")<{}> {}
+export class Interrupted extends /* @__PURE__ */ TaggedError("Clock.Interrupted")<{}> {}
 
 export interface Clock {
   now(): Temporal.Instant;
@@ -80,7 +80,7 @@ export const now = () => Temporal.Instant.fromEpochMilliseconds(Date.now());
 export const monotonic = () => performance.now();
 
 /** Long waits are split to respect the host's signed 32-bit timer limit. */
-export const sleep = sleeper((ns, wake) => {
+export const sleep = /* @__PURE__ */ sleeper((ns, wake) => {
   let remaining = Number((ns + perMillisecond - 1n) / perMillisecond);
   let timer: ReturnType<typeof setTimeout>;
   function arm() {
@@ -92,7 +92,7 @@ export const sleep = sleeper((ns, wake) => {
   return () => clearTimeout(timer);
 });
 
-export const system: Clock = Object.freeze({ now, monotonic, sleep });
+export const system: Clock = /* @__PURE__ */ Object.freeze({ now, monotonic, sleep });
 
 /** An isolated clock starting at the Unix epoch by default, with no real timers. */
 export function manual(start = Temporal.Instant.fromEpochMilliseconds(0)): Manual {

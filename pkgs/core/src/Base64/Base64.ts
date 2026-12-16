@@ -29,7 +29,7 @@ import * as Utf8 from "../Utf8/Utf8.ts";
  *
  * @category errors
  */
-export class DecodeError extends TaggedError("Base64.DecodeError")<{
+export class DecodeError extends /* @__PURE__ */ TaggedError("Base64.DecodeError")<{
   cause: unknown;
   message: string;
 }> {}

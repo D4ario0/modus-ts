@@ -3,7 +3,7 @@ title: Modus and Effect
 description: How Modus compares with Effect, what each one is good at, and how to use both in one codebase.
 ---
 
-[Effect](https://effect.website/) is the closest well-known relative of Modus. Both put expected failures in the type signature, both use generators so code reads top to bottom, and both separate failures you planned for from bugs. The difference is scope. Effect is a runtime for whole applications. Modus is a standard library that returns plain values.
+[Effect](https://effect.website/) is the closest well-known relative of Modus, and Modus borrows from it on purpose: expected failures belong in the return type, and generators let a chain of fallible steps read top to bottom. What Modus leaves out is just as deliberate. It has no runtime, no fibers, no layers and no large combinator vocabulary, because code that a new teammate can read without training matters more to us than the extra power. A `Result` is a plain value. It works with `async`/`await`, with any framework and with code that has never heard of Modus.
 
 This page compares the two so you can pick the right tool, or use both together.
 
@@ -34,18 +34,18 @@ const readOrder = (body: string) =>
   Result.gen(function* () {
     const data = yield* Json.parse(body);
     const order = yield* Schema.parse(Order, data);
-    return Result.ok(order);
+    return order;
   });
-// Result<Order, Json.JsonError | SchemaError | AsyncSchemaError>
+// Result<Order, Json.JsonError | Schema.SchemaError | Schema.AsyncSchemaError | Schema.ValidatorError>
 
 const order = readOrder(body);
 ```
 
 The code looks almost the same, but it behaves differently:
 
-- **Effect describes the work, and Modus does it.** `readOrder` in Effect returns a description of a program. Nothing happens until a runtime runs it, here with `Effect.runPromise`. In Modus, `Result.gen` runs right away and returns the outcome.
-- **Effect tracks requirements, and Modus uses parameters.** An Effect has a third type parameter for the services it needs, such as a database or a clock, which you provide through layers. Modus has no equivalent. A function that needs a database takes one as an argument.
-- **Effect brings its own async model, and Modus uses yours.** Effect runs work on fibers that you can interrupt, race and supervise. An async Modus function returns `Promise<Result<T, E>>`, and you `await` it like any other promise.
+- Effect describes the work, and Modus does it. `readOrder` in Effect returns a description of a program. Nothing happens until a runtime runs it, here with `Effect.runPromise`. In Modus, `Result.gen` runs right away and returns the outcome.
+- Effect tracks requirements, and Modus uses parameters. An Effect has a third type parameter for the services it needs, such as a database or a clock, which you provide through layers. Modus has no equivalent. A function that needs a database takes one as an argument.
+- Effect brings its own async model, and Modus uses yours. Effect runs work on fibers that you can interrupt, race and supervise. An async Modus function returns an `AsyncResult<T, E>`, which you `await` like any other promise to get a `Result`.
 
 ## Side by side
 
@@ -53,15 +53,15 @@ The code looks almost the same, but it behaves differently:
 | --- | --- | --- |
 | Main type | `Effect<A, E, R>`: a lazy program | `Result<T, E>`: a finished outcome |
 | When code runs | When a runtime runs it | When you call the function |
-| Async | Fibers, interruption, structured concurrency | Promises, `AbortSignal` and [Queue](/api/queue/) for FIFO delivery with backpressure |
+| Async | Fibers, interruption, structured concurrency | Promises, `AbortSignal`, `Semaphore` and `Deferred` |
 | Dependencies | Context and layers in the type | Function parameters |
-| Expected errors | Typed `E` channel, `Data.TaggedError` | Typed `E`, `TaggedError` from [better-result](https://github.com/dmmulroy/better-result) |
-| Bugs | Defects, reported with the cause | `Panic`, which keeps the original cause |
+| Expected errors | Typed `E` channel, `Data.TaggedError` | Typed `E`, Modus's own `TaggedError` |
+| Bugs | Defects, reported with the cause | Thrown, not returned. A callback that throws inside some Modus helpers is rethrown as a `Panic` that keeps the original cause |
 | Resources | `Scope`, `acquireRelease` | `try`/`finally`, `using`, `await using` |
-| Retries and scheduling | `Schedule`, built in | [Schedule](/api/schedule/) retries Result operations with fixed or exponential delays and optional jitter |
+| Retries and scheduling | `Schedule`, built in | `Schedule` retries Result operations with fixed or exponential delays and optional jitter |
 | Validation | Effect Schema | Any [Standard Schema](https://standardschema.dev/): Zod, Valibot, ArkType, or Effect Schema through `Schema.standardSchemaV1` |
-| Streams | `Stream`, with backpressure and concurrency | Async iterables of Results ([AsyncIter](/api/asynciter/)) |
-| Observability | Tracing, metrics and logging built in | A [Logger](/api/logger/). Tracing is left to you |
+| Streams | `Stream`, with backpressure and concurrency | Async iterables of Results (`AsyncIter`) |
+| Observability | Tracing, metrics and logging built in | `Log` in core. Tracing is left to you |
 | Adopting it | Works best when much of the app uses it | Works one function at a time |
 
 ## When to choose Effect
@@ -74,7 +74,9 @@ That consistency costs something: your team learns a new way to write TypeScript
 
 Choose Modus when you want typed failures for everyday work, such as parsing a CSV, reading a date or calling an API, without changing how the rest of the application is written. Results are ordinary values. A function returning one works with `async`/`await`, with any framework, and with code that has never heard of Modus. You can adopt it in one route and stop there.
 
-Modus also includes format modules that Effect's core package does not, such as CSV, XML and TOML, and every module reports failures the same way.
+Modus also ships format modules in `@modus.ts/encoding`, such as CSV, XML, YAML and TOML, and every module reports failures the same way.
+
+The trade-off is that Modus gives you less. There is no built-in interruption across a tree of tasks, no dependency injection and no tracing. If you find yourself rebuilding those by hand, that is the signal to look at Effect.
 
 ## Use both
 
@@ -82,10 +84,11 @@ The two work together. Modus functions are synchronous or return promises, so yo
 
 ```ts
 import { Effect } from "effect";
-import { Csv, type Result } from "modus.ts";
+import type { Result } from "modus.ts";
+import { Csv } from "@modus.ts/encoding";
 
 const fromResult = <T, E>(result: Result<T, E>): Effect.Effect<T, E> =>
-  result.isOk() ? Effect.succeed(result.value) : Effect.fail(result.error);
+  result.ok ? Effect.succeed(result.value) : Effect.fail(result.error);
 
 const program = Effect.gen(function* () {
   const rows = yield* fromResult(Csv.parse(upload, { headers: true }));

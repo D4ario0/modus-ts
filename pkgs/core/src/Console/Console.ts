@@ -113,7 +113,7 @@ export function make<C extends Console>(target: C) {
   };
 }
 
-const defaults = make(globalThis.console);
+const defaults = /* @__PURE__ */ (() => make(globalThis.console))();
 
 /**
  * Pass the current global console to a callback and return whatever the callback returns.
@@ -126,7 +126,7 @@ const defaults = make(globalThis.console);
  * ```
  * @category output
  */
-export const consoleWith = defaults.consoleWith;
+export const consoleWith = /* @__PURE__ */ (() => defaults.consoleWith)();
 
 /**
  * Print `"Assertion failed"` (plus any extra arguments) to stderr when the condition is false.
@@ -140,7 +140,7 @@ export const consoleWith = defaults.consoleWith;
  * ```
  * @category output
  */
-export const assert = defaults.assert;
+export const assert = /* @__PURE__ */ (() => defaults.assert)();
 
 /**
  * Clear the console when the runtime supports it. In environments without a terminal, this is a no-op.
@@ -151,7 +151,7 @@ export const assert = defaults.assert;
  * ```
  * @category output
  */
-export const clear = defaults.clear;
+export const clear = /* @__PURE__ */ (() => defaults.clear)();
 
 /**
  * Increment a named counter and print its value, as `"<label>: <n>"`. The label defaults to `"default"`.
@@ -164,7 +164,7 @@ export const clear = defaults.clear;
  * ```
  * @category counters
  */
-export const count = defaults.count;
+export const count = /* @__PURE__ */ (() => defaults.count)();
 
 /**
  * Reset a named counter to zero. Later {@link count} calls start again at 1.
@@ -176,7 +176,7 @@ export const count = defaults.count;
  * ```
  * @category counters
  */
-export const countReset = defaults.countReset;
+export const countReset = /* @__PURE__ */ (() => defaults.countReset)();
 
 /**
  * Write a debug-level message. Runtimes may hide it unless debug output is enabled.
@@ -188,7 +188,7 @@ export const countReset = defaults.countReset;
  * ```
  * @category output
  */
-export const debug = defaults.debug;
+export const debug = /* @__PURE__ */ (() => defaults.debug)();
 
 /**
  * Print an object with inspection settings, like `util.inspect`.
@@ -201,7 +201,7 @@ export const debug = defaults.debug;
  * ```
  * @category output
  */
-export const dir = defaults.dir;
+export const dir = /* @__PURE__ */ (() => defaults.dir)();
 
 /**
  * Print an XML or DOM tree where the runtime supports it. Otherwise falls back to ordinary output.
@@ -213,7 +213,7 @@ export const dir = defaults.dir;
  * ```
  * @category output
  */
-export const dirxml = defaults.dirxml;
+export const dirxml = /* @__PURE__ */ (() => defaults.dirxml)();
 
 /**
  * Write an error-level message, normally to stderr.
@@ -225,7 +225,7 @@ export const dirxml = defaults.dirxml;
  * ```
  * @category output
  */
-export const error = defaults.error;
+export const error = /* @__PURE__ */ (() => defaults.error)();
 
 /**
  * Begin an expanded group; following output is indented until {@link groupEnd}. Prefer
@@ -240,7 +240,7 @@ export const error = defaults.error;
  * ```
  * @category groups
  */
-export const group = defaults.group;
+export const group = /* @__PURE__ */ (() => defaults.group)();
 
 /**
  * Begin a collapsed group (collapsed in environments with a disclosure UI). Pair with {@link groupEnd}.
@@ -254,7 +254,7 @@ export const group = defaults.group;
  * ```
  * @category groups
  */
-export const groupCollapsed = defaults.groupCollapsed;
+export const groupCollapsed = /* @__PURE__ */ (() => defaults.groupCollapsed)();
 
 /**
  * End the innermost group opened by {@link group} or {@link groupCollapsed}.
@@ -265,7 +265,7 @@ export const groupCollapsed = defaults.groupCollapsed;
  * ```
  * @category groups
  */
-export const groupEnd = defaults.groupEnd;
+export const groupEnd = /* @__PURE__ */ (() => defaults.groupEnd)();
 
 /**
  * Write an info-level message, normally to stdout.
@@ -277,7 +277,7 @@ export const groupEnd = defaults.groupEnd;
  * ```
  * @category output
  */
-export const info = defaults.info;
+export const info = /* @__PURE__ */ (() => defaults.info)();
 
 /**
  * Write values to stdout, separated by spaces and formatted like `util.format`.
@@ -289,7 +289,7 @@ export const info = defaults.info;
  * ```
  * @category output
  */
-export const log = defaults.log;
+export const log = /* @__PURE__ */ (() => defaults.log)();
 
 /**
  * Display an array or object as a table. Pass column names to show only those columns.
@@ -302,7 +302,7 @@ export const log = defaults.log;
  * ```
  * @category output
  */
-export const table = defaults.table;
+export const table = /* @__PURE__ */ (() => defaults.table)();
 
 /**
  * Start a labeled timer. Pair with {@link timeEnd}, or use {@link withTime} to time a callback.
@@ -314,7 +314,7 @@ export const table = defaults.table;
  * ```
  * @category timers
  */
-export const time = defaults.time;
+export const time = /* @__PURE__ */ (() => defaults.time)();
 
 /**
  * Print the elapsed time for a labeled timer and stop it.
@@ -326,7 +326,7 @@ export const time = defaults.time;
  * ```
  * @category timers
  */
-export const timeEnd = defaults.timeEnd;
+export const timeEnd = /* @__PURE__ */ (() => defaults.timeEnd)();
 
 /**
  * Print the elapsed time for a labeled timer without stopping it.
@@ -339,7 +339,7 @@ export const timeEnd = defaults.timeEnd;
  * ```
  * @category timers
  */
-export const timeLog = defaults.timeLog;
+export const timeLog = /* @__PURE__ */ (() => defaults.timeLog)();
 
 /**
  * Print a stack trace labeled with the given message.
@@ -351,7 +351,7 @@ export const timeLog = defaults.timeLog;
  * ```
  * @category output
  */
-export const trace = defaults.trace;
+export const trace = /* @__PURE__ */ (() => defaults.trace)();
 
 /**
  * Write a warning-level message, normally to stderr.
@@ -363,7 +363,7 @@ export const trace = defaults.trace;
  * ```
  * @category output
  */
-export const warn = defaults.warn;
+export const warn = /* @__PURE__ */ (() => defaults.warn)();
 
 /**
  * Run work inside a group. The group closes on return, throw, resolution or rejection.

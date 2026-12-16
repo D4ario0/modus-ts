@@ -65,7 +65,7 @@ export interface Accessors<D extends Definitions> {
 export type Catalog<D extends Definitions> =
   Accessors<D> & { readonly [L in LocalesOf<D>]: Bound<D, L> };
 
-const categories = new Set(["zero", "one", "two", "few", "many", "other"]);
+const categories = /* @__PURE__ */ new Set(["zero", "one", "two", "few", "many", "other"]);
 const placeholder = /\{([^{}]+)\}/g;
 
 function fieldsOf(key: string, locale: string, message: Message): Set<string> {

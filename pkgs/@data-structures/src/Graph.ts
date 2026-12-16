@@ -41,7 +41,7 @@ import * as Num from "modus.ts/Num";
 import { Result, TaggedError } from "modus.ts/Result";
 import * as PriorityQueue from "./PriorityQueue.ts";
 
-const adjacency = Symbol("Graph.adjacency");
+const adjacency = /* @__PURE__ */ Symbol("Graph.adjacency");
 /**
  * An immutable graph. Create one with {@link make}, {@link from} or {@link empty}.
  *
@@ -131,12 +131,12 @@ export class Graph<V> implements Iterable<V> {
  * | `"Undirected"` | {@link topologicalSort} | The graph is undirected, so it has no dependency order |
  * @category errors
  */
-export class GraphError extends TaggedError("Graph.GraphError")<{
+export class GraphError extends /* @__PURE__ */ TaggedError("Graph.GraphError")<{
   code: "InvalidWeight" | "MissingVertex" | "Unreachable" | "Cycle" | "Undirected" | "DistanceOverflow";
   message: string;
 }> {}
 
-const create = Graph[adjacency];
+const create = /* @__PURE__ */ (() => Graph[adjacency])();
 /**
  * Create a graph with the given vertices and no edges. Pass `false` as the second argument for an
  * undirected graph. Repeated vertices are kept once.
@@ -353,7 +353,8 @@ export function dfs<V>(graph: Graph<V>, start: V): V[] {
  *   .addEdge("a", "b", 1).flatMap(g => g.addEdge("b", "c", 1)).flatMap(g => g.addEdge("a", "c", 5))
  *   .getOrThrow();
  * g.shortestPath("a", "c").getOrThrow();    // { path: ["a", "b", "c"], distance: 2 }
- * g.shortestPath("c", "a").match({ ok: () => "found", err: e => e.code }); // "Unreachable": edges point one way
+ * const path = g.shortestPath("c", "a");
+ * if (!path.ok) console.log(path.error.code); // "Unreachable": edges point one way
  * ```
  * @category paths
  */
@@ -409,7 +410,8 @@ export function shortestPath<V>(
  *   .getOrThrow();
  * steps.topologicalSort().getOrThrow(); // ["migrate", "seed", "serve"]
  * const looped = steps.addEdge("serve", "migrate").getOrThrow();
- * looped.topologicalSort().match({ ok: () => "sorted", err: e => e.code }); // "Cycle"
+ * const order = looped.topologicalSort();
+ * if (!order.ok) console.log(order.error.code); // "Cycle"
  * ```
  * @category ordering
  */

@@ -51,7 +51,7 @@ export class CookiesErrorReason extends Error {
  * ```
  * @category errors
  */
-export class CookiesError extends TaggedError("CookiesError")<{
+export class CookiesError extends /* @__PURE__ */ TaggedError("CookiesError")<{
   readonly reason: CookiesErrorReason;
   message: string;
 }> {
@@ -66,7 +66,7 @@ export class CookiesError extends TaggedError("CookiesError")<{
  *
  * @category errors
  */
-export class ReadError extends TaggedError("HttpBody.ReadError")<{
+export class ReadError extends /* @__PURE__ */ TaggedError("HttpBody.ReadError")<{
   cause: unknown;
   message: string;
 }> {}
@@ -77,7 +77,7 @@ export class ReadError extends TaggedError("HttpBody.ReadError")<{
  *
  * @category errors
  */
-export class FetchError extends TaggedError("HttpClient.FetchError")<{
+export class FetchError extends /* @__PURE__ */ TaggedError("HttpClient.FetchError")<{
   cause: unknown;
   message: string;
 }> {}
@@ -87,7 +87,7 @@ export class FetchError extends TaggedError("HttpClient.FetchError")<{
  *
  * @category errors
  */
-export class TimeoutError extends TaggedError("HttpClient.TimeoutError")<{
+export class TimeoutError extends /* @__PURE__ */ TaggedError("HttpClient.TimeoutError")<{
   cause: unknown;
   message: string;
 }> {}
@@ -98,7 +98,7 @@ export class TimeoutError extends TaggedError("HttpClient.TimeoutError")<{
  *
  * @category errors
  */
-export class AbortError extends TaggedError("HttpClient.AbortError")<{
+export class AbortError extends /* @__PURE__ */ TaggedError("HttpClient.AbortError")<{
   cause: unknown;
   message: string;
 }> {}
@@ -108,7 +108,7 @@ export class AbortError extends TaggedError("HttpClient.AbortError")<{
  *
  * @category errors
  */
-export class BadRequestError extends TaggedError("HttpStatus.BadRequestError")<{
+export class BadRequestError extends /* @__PURE__ */ TaggedError("HttpStatus.BadRequestError")<{
   /** The unread response. */
   response: Response;
   message: string;
@@ -122,7 +122,7 @@ export class BadRequestError extends TaggedError("HttpStatus.BadRequestError")<{
  *
  * @category errors
  */
-export class UnauthorizedError extends TaggedError("HttpStatus.UnauthorizedError")<{
+export class UnauthorizedError extends /* @__PURE__ */ TaggedError("HttpStatus.UnauthorizedError")<{
   /** The unread response. */
   response: Response;
   message: string;
@@ -136,7 +136,7 @@ export class UnauthorizedError extends TaggedError("HttpStatus.UnauthorizedError
  *
  * @category errors
  */
-export class ForbiddenError extends TaggedError("HttpStatus.ForbiddenError")<{
+export class ForbiddenError extends /* @__PURE__ */ TaggedError("HttpStatus.ForbiddenError")<{
   /** The unread response. */
   response: Response;
   message: string;
@@ -150,7 +150,7 @@ export class ForbiddenError extends TaggedError("HttpStatus.ForbiddenError")<{
  *
  * @category errors
  */
-export class NotFoundError extends TaggedError("HttpStatus.NotFoundError")<{
+export class NotFoundError extends /* @__PURE__ */ TaggedError("HttpStatus.NotFoundError")<{
   /** The unread response. */
   response: Response;
   message: string;
@@ -164,7 +164,7 @@ export class NotFoundError extends TaggedError("HttpStatus.NotFoundError")<{
  *
  * @category errors
  */
-export class ConflictError extends TaggedError("HttpStatus.ConflictError")<{
+export class ConflictError extends /* @__PURE__ */ TaggedError("HttpStatus.ConflictError")<{
   /** The unread response. */
   response: Response;
   message: string;
@@ -178,7 +178,7 @@ export class ConflictError extends TaggedError("HttpStatus.ConflictError")<{
  *
  * @category errors
  */
-export class UnprocessableContentError extends TaggedError("HttpStatus.UnprocessableContentError")<{
+export class UnprocessableContentError extends /* @__PURE__ */ TaggedError("HttpStatus.UnprocessableContentError")<{
   /** The unread response. */
   response: Response;
   message: string;
@@ -192,7 +192,7 @@ export class UnprocessableContentError extends TaggedError("HttpStatus.Unprocess
  *
  * @category errors
  */
-export class TooManyRequestsError extends TaggedError("HttpStatus.TooManyRequestsError")<{
+export class TooManyRequestsError extends /* @__PURE__ */ TaggedError("HttpStatus.TooManyRequestsError")<{
   /** The unread response. */
   response: Response;
   message: string;
@@ -206,7 +206,7 @@ export class TooManyRequestsError extends TaggedError("HttpStatus.TooManyRequest
  *
  * @category errors
  */
-export class BadGatewayError extends TaggedError("HttpStatus.BadGatewayError")<{
+export class BadGatewayError extends /* @__PURE__ */ TaggedError("HttpStatus.BadGatewayError")<{
   /** The unread response. */
   response: Response;
   message: string;
@@ -220,7 +220,7 @@ export class BadGatewayError extends TaggedError("HttpStatus.BadGatewayError")<{
  *
  * @category errors
  */
-export class ServiceUnavailableError extends TaggedError("HttpStatus.ServiceUnavailableError")<{
+export class ServiceUnavailableError extends /* @__PURE__ */ TaggedError("HttpStatus.ServiceUnavailableError")<{
   /** The unread response. */
   response: Response;
   message: string;
@@ -234,7 +234,7 @@ export class ServiceUnavailableError extends TaggedError("HttpStatus.ServiceUnav
  *
  * @category errors
  */
-export class GatewayTimeoutError extends TaggedError("HttpStatus.GatewayTimeoutError")<{
+export class GatewayTimeoutError extends /* @__PURE__ */ TaggedError("HttpStatus.GatewayTimeoutError")<{
   /** The unread response. */
   response: Response;
   message: string;
@@ -249,7 +249,7 @@ export class GatewayTimeoutError extends TaggedError("HttpStatus.GatewayTimeoutE
  *
  * @category errors
  */
-export class StatusError extends TaggedError("HttpClient.StatusError")<{
+export class StatusError extends /* @__PURE__ */ TaggedError("HttpClient.StatusError")<{
   /** The unread response. Read it with `HttpBody` helpers if needed. */
   response: Response;
   message: string;
@@ -273,7 +273,7 @@ export type ResponseError =
  *
  * @category errors
  */
-export class UrlParseError extends TaggedError("Url.ParseError")<{
+export class UrlParseError extends /* @__PURE__ */ TaggedError("Url.ParseError")<{
   cause: unknown;
   message: string;
 }> {}
@@ -293,7 +293,7 @@ export type RequestError = InvalidPolicy | FetchError | TimeoutError | AbortErro
 export type JsonRequestError = RequestError | ResponseError | ReadError;
 
 /** A missing or malformed Content-Type header. */
-export class MediaTypeParseError extends TaggedError("MediaType.ParseError")<{
+export class MediaTypeParseError extends /* @__PURE__ */ TaggedError("MediaType.ParseError")<{
   message: string;
 }> {}
 

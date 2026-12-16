@@ -68,7 +68,7 @@ class State<K, V, E> implements Cache<K, V, E> {
   }
 }
 const state = <K, V, E>(cache: Cache<K, V, E>) => cache as State<K, V, E>;
-export class InvalidConfig extends TaggedError("Cache.InvalidConfig")<{
+export class InvalidConfig extends /* @__PURE__ */ TaggedError("Cache.InvalidConfig")<{
   field: "capacity" | "ttl";
   value: number;
 }> {}

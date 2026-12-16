@@ -1,7 +1,7 @@
 import { Result } from "../Result/Result.ts";
 
-const months = "jan feb mar apr may jun jul aug sep oct nov dec".split(" ");
-const weekdays = "sun mon tue wed thu fri sat".split(" ");
+const months = /* @__PURE__ */ "jan feb mar apr may jun jul aug sep oct nov dec".split(" ");
+const weekdays = /* @__PURE__ */ "sun mon tue wed thu fri sat".split(" ");
 const bounds = [
   [0, 59],
   [0, 59],

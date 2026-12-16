@@ -10,13 +10,14 @@ Status: ✅ done · 🚧 in progress · ⬜ not started
 | # | Step | Status |
 |---|---|---|
 | 1 | Foundation: DER writer and PEM | ✅ |
-| 2 | Keys beyond RSA | 🚧 **← we are here** |
-| 3 | Complete X.509 and signature verification | ⬜ |
-| 4 | Chain validation | ⬜ |
-| 5 | Revocation: CRL and OCSP | ⬜ |
-| 6 | Creating CSRs, certificates and PKCS#12 | ⬜ |
-| 7 | CMS / PKCS#7 SignedData | ⬜ |
-| 8 | RFC 3161 timestamps | ⬜ |
+| 2 | Keys beyond RSA | ✅ |
+| 3 | Complete X.509 and signature verification | ✅ |
+| 4 | Chain validation | ✅ |
+| 5 | Revocation: CRL and OCSP | ✅ |
+| 6 | Creating CSRs, certificates and PKCS#12 | ✅ |
+| 7 | CMS / PKCS#7 SignedData | ✅ |
+| 8 | RFC 3161 timestamps | ✅ |
+| 9 | Workers performance | ✅ |
 
 Recommended order: 1–4 first, which makes the package complete for reading and verifying. Then 7
 (CMS) for document signing, then 5 (revocation). Steps 6 and 8 come last.
@@ -32,67 +33,96 @@ Nothing that creates or re-signs data can be built without encoding.
 - [x] `X509.parse` reads PEM through `Pem`.
 - [x] Fixed `Base64.decode` in `modus.ts` to require padding, as documented.
 
-## 2. Keys beyond RSA 🚧
+## 2. Keys beyond RSA ✅
 
 - [x] `@modus.ts/crypto`: `Sync.Signature` (Ed25519, ECDSA P-256/384/521) and `Sync.KeyAgreement`
   (X25519, ECDH) on `@noble/curves`, interoperable with Node, OpenSSL and Web Crypto.
-- [ ] `Key` module replacing `RsaKey`: read and write SPKI, PKCS#8, encrypted PKCS#8 (PBES2),
-  PKCS#1 and SEC1 for RSA, RSA-PSS, EC P-256/384/521 and Ed25519.
-- [ ] Validate EC points on import, decompress compressed points, derive a missing SEC1 public key.
-- [ ] `Key.matches` for every key type, to pair a private key with its certificate.
-- [ ] `Pkcs12.identity` selects EC and Ed25519 signers, not only RSA.
+- [x] `Key`: read and write SPKI, PKCS#8 and encrypted PKCS#8 (PBES2) for RSA, RSA-PSS,
+  EC P-256/384/521, Ed25519 and X25519. Also read PKCS#1 and SEC1.
+- [x] Validate EC points on import, decompress compressed points, derive a missing SEC1 public key.
+- [x] `Key.matches` for every key type, to pair a private key with its certificate.
+- [x] `Pkcs12.identity` selects EC and Ed25519 signers, not only RSA.
 
-## 3. Complete X.509 ⬜
+## 3. Complete X.509 ✅
 
 Reference: PKI.js `Certificate`, `Extension`, `ExtensionValueFactory` and its extension types.
 
-- [ ] Extensions: BasicConstraints, ExtKeyUsage, SubjectAltName (`GeneralName`),
+- [x] Extensions: BasicConstraints, ExtKeyUsage, SubjectAltName (`GeneralName`),
   Authority/Subject KeyIdentifier, CRLDistributionPoints, AuthorityInfoAccess,
   CertificatePolicies, NameConstraints, QCStatements.
-- [ ] Raw extension list with critical flags. Reject unknown critical extensions.
-- [ ] EC and Ed25519 subject keys, not only RSA.
-- [ ] `X509.verify(certificate, issuer)`: async through Web Crypto (needed for RSA); ECDSA DER
+- [x] Raw extension list with critical flags. Report unhandled critical extensions and reject those certificates during identity selection.
+- [x] EC and Ed25519 subject keys, not only RSA.
+- [x] `X509.verify(certificate, issuer)`: async through Web Crypto (needed for RSA); ECDSA DER
   signatures and RSA-PSS parameters.
 
-## 4. Chain validation ⬜
+## 4. Chain validation ✅
 
 Reference: PKI.js `CertificateChainValidationEngine`, forge `verifyCertificateChain`.
 
-- [ ] Path building from a trust store and intermediates.
-- [ ] RFC 5280 basic path validation: validity, name chaining, BasicConstraints and pathLen,
+- [x] Path building from a trust store and intermediates.
+- [x] RFC 5280 basic path validation: validity, name chaining, BasicConstraints and pathLen,
   `keyCertSign`, NameConstraints, signatures.
-- [ ] Policy processing deferred: complex and rarely needed.
-- [ ] Conformance: the NIST PKITS suite (PKI.js `*.pkits.spec.ts`).
+- Policy processing remains out of scope.
+- [x] Conformance: 85 NIST PKITS cases for supported algorithms and basic path validation (see README).
 
-## 5. Revocation ⬜
+## 5. Revocation ✅
 
 Reference: PKI.js `CertificateRevocationList`, `OCSPRequest`, `OCSPResponse`, `BasicOCSPResponse`.
 
-- [ ] CRL parsing, signature check and revocation lookup.
-- [ ] OCSP: build requests, parse and verify responses. Fetching stays with the caller (`@modus.ts/http`).
+- [x] CRL parsing, signature check and revocation lookup.
+- [x] OCSP: build requests, parse and verify responses. Fetching stays with the caller (`@modus.ts/http`).
+- [x] Optional hard-fail and soft-fail chain checks, OpenSSL interoperability and 38 PKITS revocation checks.
+- Scope: direct CRLs. Indirect, delta and reason-partitioned CRLs are not supported.
 
-## 6. Creating things ⬜
+## 6. Creating things ✅
 
 Reference: PKI.js `CertificationRequest`, forge `x509.js` and `pkcs12.js`.
 
-- [ ] CSR (PKCS#10): create and parse.
-- [ ] Certificate builder: self-signed and small internal CAs.
-- [ ] PKCS#12 export.
-- [ ] Generate test fixtures in TypeScript instead of `test/fixtures/signer.sh`.
+- [x] `Key.generate` for RSA (Web Crypto), EC, Ed25519 and X25519.
+- [x] CSR (PKCS#10): `Csr.create`, `Csr.parse` with requested extensions and other attributes, `Csr.verify`.
+- [x] Certificate builder: `X509.create` for self-signed roots and small internal CAs, with RSA PKCS#1 v1.5,
+  RSA-PSS, ECDSA and Ed25519 signers, automatic key identifiers, random serials and issuer checks.
+- [x] PKCS#12 export: `Pkcs12.create` with PBES2 AES-256-CBC and an HMAC-SHA256 MAC, read by OpenSSL and Node.
+- [x] `test/fixtures/signer.ts` makes the signer keys and certificates in TypeScript and lets OpenSSL pack the PFX files.
+- Not offered: legacy 3DES/RC2 PKCS#12 output, CRL and OCSP response signing.
 
-## 7. CMS / PKCS#7 ⬜
+## 7. CMS / PKCS#7 ✅
 
 Reference: PKI.js `SignedData`, `SignerInfo`; forge `pkcs7.js`.
 
-- [ ] `SignedData` verify and sign: detached `.p7s`, `.p7b` certificate bundles, CAdES basics.
+- [x] `Cms.parse`, `Cms.verify` and `Cms.sign`: attached and detached (`.p7s`) SignedData, DER and streamed BER,
+  RSA, RSA-PSS, ECDSA and Ed25519 signers, multiple signers, signatures with and without signed attributes.
+- [x] CAdES-BES basics: contentType, messageDigest, signingTime and ESS signingCertificateV2 written and checked
+  (`cades: true` requires the ESS attribute). OpenSSL `cms -verify -cades` accepts our output.
+- [x] `.p7b` certificate bundles: `Cms.bundle` and `Cms.parse`, interoperable with `openssl crl2pkcs7` and `pkcs7`.
+- [x] `X509.Certificate.der` holds the complete certificate.
 - [ ] `EnvelopedData` (encryption to a certificate) later, if needed.
+- Not interpreted: counter-signatures, unsigned attributes beyond keeping their DER, attribute certificates.
 
-## 8. Timestamps ⬜
+## 8. Timestamps ✅
 
 Reference: PKI.js `TimeStampReq`, `TimeStampResp`, `TSTInfo`.
 
-- [ ] RFC 3161 requests and responses, `TSTInfo` verification. Needed for long-term signatures
-  (CAdES-T, XAdES-T, PAdES).
+- [x] `Tsp.request`/`parseRequest`, `parseResponse`/`parseToken`, `verify` and `verifyResponse`: imprint, nonce,
+  policy, certReq, ESS signing certificate, critical timeStamping EKU and validity at the stated time, fractional
+  genTime and accuracy. Interoperable with `openssl ts` in both directions.
+- [x] `Tsp.respond`: a small TSA answering requests with granted responses.
+- [x] CAdES-T: `Tsp.attach` adds a signature time-stamp token to a CMS signer, `Tsp.signatureTimestamps` reads them,
+  and `Chain.validate(..., { now: stamp.time })` validates the signer at the proven time.
+- Not done: XAdES and PAdES containers, archive time-stamps (CAdES-A), automatic revocation evidence collection.
+
+## 9. Workers performance ✅
+
+- [x] Asynchronous Web Crypto PBKDF2: `Key.readPrivateAsync`, `Key.encryptPkcs8Async`, `Pkcs12.parseAsync`,
+  `Pkcs12.identityAsync` and `Pkcs12.createAsync`. The synchronous paths and iteration limits are unchanged.
+  The RFC 7292 MAC KDF has no Web Crypto equivalent and stays in TypeScript.
+- [x] `ecdsa: "web"` verification for certificates, CRLs, OCSP, CMS and time-stamps, tested against the
+  TypeScript path for high-S, malformed and out-of-range signatures on P-256, P-384 and P-521.
+- [x] `Chain.trustStore`: immutable, indexed trust anchors reused across requests. Intermediates stay local.
+- [x] `X509.signatureCache`: a bounded LRU of valid signatures shared by every verifier. Freshness,
+  `nextUpdate`, `maxAge` and nonces are rechecked on each call; nonce-bound OCSP responses are never cached.
+- [x] `bench/workers/run.mjs`: local `workerd` cold and warm CPU, median and p95. Results are in the README.
+- Not done: measurements on deployed Workers, which need a Cloudflare account. Local numbers exclude network time.
 
 ## Not taking
 

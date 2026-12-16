@@ -130,7 +130,7 @@ export interface NoCaseOptions {
 
 // Split before capitals in "myKey" and before the final capital in "HTTPServer".
 const boundaries = [/([\p{Ll}\p{N}]\p{M}*)(\p{Lu})/gu, /(\p{Lu})(\p{Lu}\p{Ll})/gu];
-const numericBoundaries = [...boundaries, /(\p{L}\p{M}*)(\p{N})/gu, /(\p{N})(\p{L})/gu];
+const numericBoundaries = /* @__PURE__ */ (() => [...boundaries, /(\p{L}\p{M}*)(\p{N})/gu, /(\p{N})(\p{L})/gu])();
 
 const substitute = (v: string, patterns: Patterns, replacement: string) => {
   if (patterns instanceof RegExp) return v.replace(patterns, replacement);

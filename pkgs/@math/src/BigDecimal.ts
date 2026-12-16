@@ -177,9 +177,9 @@ export function make(coefficient: bigint, scale = 0): BigDecimal {
 }
 
 /** The value `0`. */
-export const zero: BigDecimal = new BigDecimal({ coefficient: 0n, scale: 0 });
+export const zero: BigDecimal = /* @__PURE__ */ new BigDecimal({ coefficient: 0n, scale: 0 });
 /** The value `1`. */
-export const one: BigDecimal = make(1n);
+export const one: BigDecimal = /* @__PURE__ */ make(1n);
 
 /** An exact decimal from a `bigint` or a safe integer. */
 export function fromInt(value: bigint | number): BigDecimal {

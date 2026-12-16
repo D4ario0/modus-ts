@@ -2,6 +2,7 @@
   "name": "@modus.ts/data-structures",
   "version": "0.2.0",
   "type": "module",
+  "sideEffects": false,
   "exports": {
     ".": "./src/index.ts",
     "./Map": "./src/Map.ts",

@@ -25,17 +25,17 @@ import { Result, TaggedError } from "modus.ts/Result";
 import { guard } from "./internal/guard.ts";
 
 /** Normal end of input. */
-export class Done extends TaggedError("Queue.Done")<{}> {}
+export class Done extends /* @__PURE__ */ TaggedError("Queue.Done")<{}> {}
 /** The queue was interrupted or shut down. */
-export class Interrupted extends TaggedError("Queue.Interrupted")<{}> {}
+export class Interrupted extends /* @__PURE__ */ TaggedError("Queue.Interrupted")<{}> {}
 
 type Strategy = "suspend" | "dropping" | "sliding";
 interface Options {
   readonly capacity?: number;
   readonly strategy?: Strategy;
 }
-const write = Symbol("enqueue");
-const read = Symbol("dequeue");
+const write = /* @__PURE__ */ Symbol("enqueue");
+const read = /* @__PURE__ */ Symbol("dequeue");
 /** Producer view of a queue. */
 export interface Enqueue<A, E = never> extends Required<Options> {
   readonly [write]: (value: A, error: E) => void;

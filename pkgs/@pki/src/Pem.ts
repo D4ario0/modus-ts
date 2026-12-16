@@ -98,7 +98,7 @@ export function decodeAll(text: string): Result<readonly Block[], InvalidPem> {
  *   blocks with that label. Use {@link decodeAll} for bundles.
  * @example
  * ```ts
- * Pem.decode(text, "PRIVATE KEY").flatMap(RsaKey.fromPkcs8);
+ * Pem.decode(text, "PRIVATE KEY").flatMap(Key.readPrivate);
  * ```
  */
 export function decode(text: string, label: string): Result<Uint8Array<ArrayBuffer>, InvalidPem> {

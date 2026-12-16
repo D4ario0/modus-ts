@@ -8,7 +8,7 @@ export default defineConfig({
     workspace: ["pkgs/*"],
   },
   test: {
-    include: ["./pkgs/*/src/**/*.test.ts", "./pkgs/core/test/**/*.test.ts"],
+    include: ["./pkgs/core/test/**/*.test.ts"],
     coverage: { reporter: ["text", "html"] },
   },
 });

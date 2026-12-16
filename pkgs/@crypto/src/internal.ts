@@ -10,7 +10,7 @@ export type { KeyOptions } from "./web/WebCrypto.ts";
  * Supported SHA-2 algorithms for hashing and HMAC, as constants: `Algorithm.SHA256` is `"SHA-256"`.
  * The string literals are accepted everywhere the constants are.
  */
-export const Algorithm = Object.freeze({
+export const Algorithm = /* @__PURE__ */ Object.freeze({
   SHA256: "SHA-256",
   SHA384: "SHA-384",
   SHA512: "SHA-512",

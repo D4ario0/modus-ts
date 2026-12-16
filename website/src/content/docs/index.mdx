@@ -1,6 +1,6 @@
 ---
 title: Your TypeScript’s modus operandi
-description: Explore Modus’s TypeScript modules for data conversion, precise arithmetic, dates, streams and typed errors.
+description: The progressive standard library for TypeScript. Modules for data formats, numbers, dates, streams, HTTP and crypto that share one error convention.
 template: splash
 hero:
   title: Modus
@@ -20,7 +20,7 @@ Keep the router, validator and runtime you already use. Modus fills the gaps bet
 <ol class="steps">
   <li><strong>Validate at the door.</strong> Your framework checks the request before your code runs, as usual.</li>
   <li><strong>Parse and check.</strong> <code>Csv.parse</code> reads the upload and <code>Schema.parse</code> runs any Standard Schema, returning a <code>Result</code> instead of throwing.</li>
-  <li><strong>Answer once.</strong> <code>match</code> is the one place that decides the response, with the error's tag in the body.</li>
+  <li><strong>Answer once.</strong> <code>fold</code> is the one place that decides the response, with the error's tag in the body.</li>
 </ol>
 
 <a class="more" href="/api/schema/">Bring any Standard Schema →</a>
@@ -32,7 +32,8 @@ Keep the router, validator and runtime you already use. Modus fills the gaps bet
 import { Hono } from "hono";
 import { zValidator } from "@hono/zod-validator";
 import * as z from "zod";
-import { Csv, Result, Schema } from "modus.ts";
+import { Result, Schema } from "modus.ts";
+import { Csv } from "@modus.ts/encoding";
 
 const Order = z.object({
   id: z.string(),
@@ -62,10 +63,10 @@ app.post(
       return Result.ok(csv);
     });
 
-    return report.match({
-      ok: (csv) => c.text(csv, 200, { "Content-Type": "text/csv" }),
-      err: (error) => c.json({ error: error._tag, message: error.message }, 400),
-    });
+    return report.fold(
+      (csv) => c.text(csv, 200, { "Content-Type": "text/csv" }),
+      (error) => c.json({ error: error._tag, message: error.message }, 400),
+    );
   },
 );
 ```

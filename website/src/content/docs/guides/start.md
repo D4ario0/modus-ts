@@ -1,124 +1,100 @@
 ---
 title: Getting started
-description: Install Modus, call a function that can fail, and combine several steps with Result.gen.
+description: Install Modus and meet the Result type through three styles - Go-like checks, Rust-like chains and generators.
 ---
 
-In this guide you install Modus and write one small function: it reads a CSV export of order lines and adds up the quantities. Along the way you will see the one idea the rest of the library builds on. **A function that can fail returns a `Result`, not a value that might throw.**
+I built Modus for the work that sits between the libraries you already picked. The idea everything else builds on: a function that can fail for an expected reason returns a `Result` instead of throwing.
 
 ## Install
 
-Modus lives in this repository's pnpm workspace. To use it from another workspace package, add it to that package's dependencies:
+```sh
+npm install modus.ts
+```
 
-```json title="package.json"
-{
-  "dependencies": {
-    "modus.ts": "workspace:*"
-  }
+Companion packages install the same way, for example `@modus.ts/encoding` (CSV, XML, YAML, TOML), `@modus.ts/http` and `@modus.ts/crypto`. Modus ships TypeScript source, so run it with a bundler or a runtime that loads TypeScript, such as a recent Node with type stripping.
+
+## The Result type
+
+Everything in Modus is built on one type:
+
+```ts
+type Result<Value, Err> = Ok<Value> | Error<Err>;
+```
+
+`Ok` carries a `value` and has `ok: true`. `Error` carries a typed `error` and has `ok: false`. That shape is a discriminated union: check `ok` and TypeScript knows which side you are on. It lets us wrap any fallible operation in a well-typed Result, so every way a program can fail is in its type, and the compiler shows you each one before production does.
+
+Because it is a plain value, you can work with it in whichever style reads best.
+
+## Go-like checks
+
+Destructure it, check the error, return early:
+
+```ts
+import { Base64 } from "modus.ts";
+
+function readAttachment(encoded: string) {
+  const { value: bytes, error } = Base64.decode(encoded);
+  if (error) return error;
+  return bytes;
 }
 ```
 
-Then run `pnpm install` from the repository root. The package ships TypeScript source, so run it with a bundler or a runtime that loads TypeScript, such as a Node version with native type stripping.
+Functions that cannot fail, such as `Str.trim`, return plain values.
 
-## Call a function that can fail
+## Rust-like chains
 
-`Num.parseInteger` turns text into a number. Not every string is a number, so instead of returning `NaN` or throwing, it returns a `Result`:
+When each step feeds the next, chain them. `map` transforms the value, `flatMap` runs a step that returns another Result, and `fold` turns both outcomes into one value. A failure skips every remaining step:
 
 ```ts
 import { Num } from "modus.ts";
+import { Url } from "@modus.ts/http";
 
-const good = Num.parseInteger("3");     // Ok(3)
-const bad = Num.parseInteger("three");  // Err(Num.ParseError)
+const quantity = (link: string) =>
+  Url.parse(link)
+    .map(url => url.searchParams.get("qty") ?? "1")
+    .flatMap(Num.parseInteger)
+    .fold(
+      count => `Quantity: ${count}`,
+      error => `Invalid quantity: ${error.message}`,
+    );
 
-if (good.isOk()) {
-  console.log(good.value + 1); // 4
-}
+quantity("https://shop.example/cart?qty=3"); // "Quantity: 3"
+quantity("https://shop.example/cart?qty=two"); // "Invalid quantity: ..."
 ```
 
-The return type is `Result<number, Num.ParseError>`, so TypeScript knows both outcomes. You can only read `value` after checking that the call succeeded.
+`Url` and `Num` know nothing about each other. They chain because both return a Result.
 
-Functions that cannot fail, such as `Str.trim`, return plain values. Lookups that may find nothing return `undefined`. Every signature tells you which kind of function you are calling.
+## Generators
 
-## Combine several steps
-
-Now the real task. The export looks like this:
-
-```text
-sku,quantity
-TEE-01, 2
-MUG-07,3
-```
-
-Adding up the quantities takes two steps that can fail: parsing the CSV and parsing each number. `Result.gen` lets you write those steps one after another:
+For several steps in a row, `Result.gen` reads like plain TypeScript. Put `yield*` in front of anything that can fail, and handle the failure once at the end:
 
 ```ts
-import { Csv, Num, Result, Str } from "modus.ts";
+import { Num, Result, Str } from "modus.ts";
+import { Csv } from "@modus.ts/encoding";
 
 function totalQuantity(csv: string) {
   return Result.gen(function* () {
     const rows = yield* Csv.parse(csv, { headers: true });
     let total = 0;
     for (const row of rows) {
-      total += yield* Num.parseInteger(Str.trim(row.quantity));
+      total += yield* Num.parseInteger(Str.trim(row.quantity ?? ""));
     }
-    return Result.ok(total);
+    return total;
   });
 }
+// (csv: string) => Result<number, Csv.CsvError | Num.ParseError>
 ```
 
-`yield*` unwraps a successful `Result`, so `rows` is an array of records and each parsed quantity is a number. If a step fails, the function stops there and returns that error. TypeScript collects the possible errors for you:
-
-```ts
-totalQuantity(exportText);
-// Result<number, Csv.CsvError | Num.ParseError>
-```
-
-## Handle the outcome
-
-`totalQuantity` doesn't decide what a failure *means*. A script might print it. An upload form might ask the user for a corrected file. Make that decision where you call the function, with `match`:
-
-```ts
-const message = totalQuantity(exportText).match({
-  ok: total => `${total} items`,
-  err: error => `Cannot read the file: ${error.message}`,
-});
-```
-
-| Input | Result |
-| --- | --- |
-| The export above | `Ok(5)` |
-| A row with `three` as its quantity | `Err(Num.ParseError)` |
-| A cell with an unclosed quote: `TEE-01,"2` | `Err(Csv.CsvError)` |
-
-Each error has a `_tag`, such as `"Num.ParseError"`, which you can use to respond differently to each failure. [Narrowing and matching](/guides/narrowing/) shows how.
+The error type is the union of every step that can fail, and every error has a `_tag` so you can respond to each one differently.
 
 ## Import less
 
-The root `modus.ts` import is convenient. If you only need one module, you can import it by its subpath instead:
+Each module also has a subpath export, such as `import * as Str from "modus.ts/Str"`.
 
-```ts
-import * as Str from "modus.ts/str";
+## What to read next
 
-Str.trim("  Invoice Number "); // "Invoice Number"
-```
+1. [Philosophy](/guides/philosophy/): what Modus is for and what it leaves out.
+2. [Errors as values](/guides/errors-as-values/), [composing steps](/guides/results/) and [narrowing and matching](/guides/narrowing/).
+3. Recipes: [CSV](/guides/csv/), [XML](/guides/xml/), [HTTP with retries](/guides/http/), [cryptography](/guides/crypto/), [schedules and alarms](/guides/schedules/), [services](/guides/services/), [dates](/guides/dates/) and [streams](/guides/streams/).
 
-Import `Yaml` from `@modus.ts/encoding`. No additional YAML dependency is required.
-
-## Add the companion packages
-
-`modus.ts` runs on any JavaScript host. Add a companion package when you need more:
-
-- `@modus.ts/data-structures` adds immutable maps, sets, typed tuples, asynchronous FIFO queues, priority queues, graphs and tries.
-- `@modus.ts/log` adds structured logging, filters and sinks.
-- `@modus.ts/platform-node` adds files and paths. Its optional `/Logger` subpath provides file and terminal sinks with `@modus.ts/log`.
-- `@modus.ts/platform-browser` adds user-selected files and typed `localStorage`.
-- `@modus.ts/http` provides a Fetch client, body readers, status codes, cookies and URL helpers.
-- `@modus.ts/encoding` includes Base45 for QR codes.
-- `@modus.ts/extras` adds integer math, checksums, fixed-point numbers and case conversion.
-
-Install them the same way as `modus.ts`, with `"workspace:*"`. Each package lists its modules in the [API reference](/docs/references/).
-
-## Next steps
-
-- [Mental model](/guides/mental-model/) explains where to handle errors and why.
-- [Result basics](/guides/result-basics/) covers `map`, `andThen` and `match` one step at a time.
-- [Modus and Effect](/guides/effect/) compares Modus with Effect, if you know it already.
+If you already know Effect, [Modus and Effect](/guides/effect/) compares the two.

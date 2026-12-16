@@ -8,15 +8,21 @@ import { sequence } from "./asn1.ts";
 import { Oid } from "./oid.ts";
 import { derivations, invalid, roundBudget, unsupported, type Provider } from "./pbe.ts";
 
+/** One key or certificate bag from a PFX, with its attributes. */
 export interface Bag {
   /** Unencrypted PKCS#8 private key or DER X.509 certificate. */
   readonly value: Uint8Array;
+  /** The friendlyName attribute, a label shown by keychains. */
   readonly friendlyName?: string;
+  /** The localKeyId attribute, which pairs a key with its certificate. */
   readonly localKeyId?: Uint8Array;
 }
 
+/** Every key and certificate bag in a PFX, in file order. Nothing in it is trusted. */
 export interface Contents {
+  /** Private key bags, decrypted. */
   readonly keys: readonly Bag[];
+  /** Certificate bags. */
   readonly certificates: readonly Bag[];
 }
 
@@ -157,7 +163,7 @@ export function reader(provider: Provider) {
 
     const result = Result.gen(function* () {
       const { hash, salt, iterations, data, tag } = yield* envelope(bytes, rounds);
-      const key = yield* deriveKey(hash, password, { salt, iterations, purpose: "mac", length: hash.outputLen });
+      const key = yield* (provider.deriveKey ?? deriveKey)(hash, password, { salt, iterations, purpose: "mac", length: hash.outputLen });
       const valid = verify(hash, key, data, tag);
       key.fill(0);
       if (!valid) return fail("Pkcs12.parse", "IntegrityFailed", "Incorrect password or damaged PKCS#12 file");

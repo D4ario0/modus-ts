@@ -2,9 +2,16 @@
   "name": "@modus.ts/pki",
   "version": "0.1.0",
   "type": "module",
+  "sideEffects": false,
   "exports": {
     ".": "./src/index.ts",
     "./Der": "./src/Der.ts",
+    "./Chain": "./src/Chain.ts",
+    "./Cms": "./src/Cms.ts",
+    "./Csr": "./src/Csr.ts",
+    "./Crl": "./src/Crl.ts",
+    "./Ocsp": "./src/Ocsp.ts",
+    "./Tsp": "./src/Tsp.ts",
     "./X509": "./src/X509.ts",
     "./Pkcs12": "./src/Pkcs12.ts",
     "./internal/pkcs12": "./src/internal/pkcs12.ts",
@@ -18,11 +25,13 @@
     "@types/node": "^26.6.12",
     "modus.ts": "workspace:*",
     "@modus.ts/crypto": "workspace:*",
-    "typescript": "^7.0.2"
+    "typescript": "^7.0.2",
+    "@modus.ts/net": "workspace:*"
   },
   "peerDependencies": {
     "modus.ts": "workspace:^",
-    "@modus.ts/crypto": "workspace:^"
+    "@modus.ts/crypto": "workspace:^",
+    "@modus.ts/net": "workspace:^"
   },
   "files": [
     "src"

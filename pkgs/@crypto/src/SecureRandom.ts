@@ -24,7 +24,7 @@ export { CryptoError };
  * A byte count or integer interval is invalid.
  * @category errors
  */
-export class InvalidRangeError extends TaggedError("SecureRandom.InvalidRangeError")<{
+export class InvalidRangeError extends /* @__PURE__ */ TaggedError("SecureRandom.InvalidRangeError")<{
   message: string;
 }> {}
 
@@ -157,7 +157,7 @@ function ordered(bits: bigint, encode: (time: bigint, suffix: bigint) => string)
  * ```
  * @category identifiers
  */
-export const uuidV7 = ordered(74n, (time, suffix) => {
+export const uuidV7 = /* @__PURE__ */ ordered(74n, (time, suffix) => {
   const high = suffix >> 62n;
   const low = suffix & ((1n << 62n) - 1n);
   const id = (time << 80n) | (7n << 76n) | (high << 64n) | (2n << 62n) | low;
@@ -177,7 +177,7 @@ const alphabet = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
  * ```
  * @category identifiers
  */
-export const ulid = ordered(80n, (time, suffix) => {
+export const ulid = /* @__PURE__ */ ordered(80n, (time, suffix) => {
   let id = (time << 80n) | suffix;
   let text = "";
   for (let i = 0; i < 26; i++, id >>= 5n) text = alphabet[Number(id & 31n)] + text;

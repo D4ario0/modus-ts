@@ -68,8 +68,9 @@ if (process.argv[2]) {
     const id = original.readSigner(signer.bytes, signer.password, now);
     try {
       return {
-        privateKeyPkcs8: id.pkcs8(), certificateDer: id.certificateDer, modulus: id.modulus,
-        exponent: id.exponent, issuerName: id.issuerName, serialNumber: id.serialNumber,
+        privateKeyPkcs8: id.pkcs8(), certificateDer: id.certificateDer,
+        publicKey: { type: "RSA", modulus: id.modulus, exponent: id.exponent },
+        issuerName: id.issuerName, serialNumber: id.serialNumber,
         notBefore: id.notBefore, notAfter: id.notAfter,
       };
     } finally {
@@ -78,14 +79,7 @@ if (process.argv[2]) {
   };
 }
 const expected = jobs.TS();
-for (const job of Object.values(jobs)) {
-  const actual = job();
-  for (const field of Object.keys(expected)) {
-    const value = expected[field];
-    assert.ok(value instanceof Uint8Array ? Buffer.compare(value, actual[field]) === 0 : value === actual[field],
-      "Signer field differs: " + field);
-  }
-}
+for (const job of Object.values(jobs)) assert.deepEqual(job(), expected);
 measure("signer/aes256+signer", jobs);
 measure("signer/aes256-wrong-password", Object.fromEntries(Object.entries({ TS, Node }).map(([name, api]) =>
   [name, () => assert.equal(api.parse(signer.bytes, "wrong").errorOrNull()?.reason._tag, "IntegrityFailed")])));

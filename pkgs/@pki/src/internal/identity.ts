@@ -6,15 +6,21 @@ import * as Key from "../Key.ts";
 import * as X509 from "../X509.ts";
 import type { Contents } from "./pkcs12.ts";
 
+/** A signing key with its matching certificate, chosen from a PFX. */
 export interface Identity {
   /** Unencrypted PKCS#8. Zero it when done. */
   readonly privateKeyPkcs8: Uint8Array;
+  /** DER of the signing certificate. */
   readonly certificateDer: Uint8Array;
   /** RSA, RSA-PSS, EC or Ed25519. */
   readonly publicKey: Key.PublicKey;
+  /** Issuer distinguished name in RFC 2253 order. */
   readonly issuerName: string;
+  /** Decimal serial number. */
   readonly serialNumber: string;
+  /** First valid second, in Unix seconds. */
   readonly notBefore: number;
+  /** Last valid second, in Unix seconds. */
   readonly notAfter: number;
 }
 
@@ -32,7 +38,20 @@ function identifier(key: Key.PublicKey) {
   }
 }
 
-/** Select a unique document signer. Returned bytes are independent of the supplied bags. */
+/**
+ * Choose the one signing identity in bags already read with `parse`, by the rules of `identity`.
+ * Returned bytes are independent copies of the supplied bags.
+ *
+ * @param now - Unix seconds at which the certificate must be valid.
+ * @returns The identity, or a CryptoError: `InvalidKey` without a supported signing key,
+ *   `InvalidCertificate` when no single valid signing certificate matches, and
+ *   `InvalidArgument` for a non-finite time.
+ * @example
+ * ```ts
+ * const bags = Pkcs12.parse(pfx, password).getOrThrow();
+ * const signer = Pkcs12.selectIdentity(bags, Date.now() / 1000).getOrThrow();
+ * ```
+ */
 export function selectIdentity(contents: Contents, now: number): Result<Identity, CryptoError> {
   if (!Number.isFinite(now)) return invalidTime();
   const keys = new Map<string, Uint8Array>();

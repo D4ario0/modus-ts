@@ -3,6 +3,17 @@ title: Reading and writing XML
 description: Decode XML with a schema, read it as a tree, process huge files record by record and write canonical output.
 ---
 
+Read XML into typed values or a tree, process huge files one record at a time, and write the byte-exact canonical form that XML signatures need.
+
+```sh
+pnpm add modus.ts @modus.ts/encoding
+```
+
+```ts
+import { Result } from "modus.ts";
+import * as Xml from "@modus.ts/encoding/Xml";
+```
+
 [Xml](/api/xml/) is a strict XML 1.0 reader and a Canonical XML 1.0 writer. It reads documents several ways, so first pick the one that matches your task.
 
 | You have | Use |
@@ -18,7 +29,7 @@ description: Decode XML with a schema, read it as a tree, process huge files rec
 XML has no numbers or arrays, only text and elements. `Xml.decode` reads the structure from your schema, then validates the result with that same schema.
 
 ```ts
-import { Xml } from "modus.ts";
+import * as Xml from "@modus.ts/encoding/Xml";
 import * as z from "zod";
 
 const Order = z.object({
@@ -40,31 +51,32 @@ Xml.decode(Order, xml);
 
 How elements map to values:
 
-- A property is a **child element**, matched by local name. Prefix with `@` for an **attribute** (`"@id"`). Use `"#text"` for the text of an element that also has attributes or children.
-- An **array** property collects every child with that name, in order. One element still gives a one-item array, and none gives `[]`.
+- A property is a child element, matched by local name. Prefix with `@` for an attribute (`"@id"`). Use `"#text"` for the text of an element that also has attributes or children.
+- An array property collects every child with that name, in order. One element still gives a one-item array, and none gives `[]`.
 - Where the schema asks for a number or boolean, text is converted first. Text that does not convert is left alone, so the schema reports it.
 - Elements the schema never mentions, like `<note>`, are skipped without being built.
 
-A wrong value is a schema error that names the path, such as `line.0.qty: expected number`. Malformed XML is an `Xml.ParseError`.
+A wrong value is a schema error that names the path, such as `line.0.qty: Invalid input: expected number, received string` with Zod. Malformed XML is an `Xml.ParseError`.
 
 ### Reuse a schema across many documents
 
 `decode` caches what it learns from a schema. To fail once at startup instead of on each document, compile it yourself with `Xml.shape`.
 
 ```ts
-import { Result, Xml } from "modus.ts";
+import { Result } from "modus.ts";
+import * as Xml from "@modus.ts/encoding/Xml";
 
 const totals = Result.gen(function* () {
   const shape = yield* Xml.shape(Order);
   const first = yield* shape.decode(xmlOne);
   const second = yield* shape.decode(xmlTwo);
-  return Result.ok(first.line.length + second.line.length);
+  return first.line.length + second.line.length;
 });
 ```
 
 ### When the schema cannot describe its shape
 
-Zod, or any library that exposes a JSON Schema, tells `decode` what to expect. Valibot does not, so pass the JSON Schema with `{ json }`, or let `decode` fall back to a generic mapping. The fallback turns every element into text, objects and arrays by the rules of `Xml.toValue`, and your schema validates that. Make the schema accept text where it wants numbers (`v.pipe(v.string(), v.toNumber())`), and list names that must always be arrays in `arrays`.
+Zod, or any library that exposes a JSON Schema, tells `decode` what to expect. Valibot does not, so pass the JSON Schema with the `json` option (for example `toJsonSchema(schema)` from `@valibot/to-json-schema`), or let `decode` fall back to a generic mapping. The fallback turns every element into text, objects and arrays by the rules of `Xml.toValue`, and your schema validates that. Make the schema accept text where it wants numbers (`v.pipe(v.string(), v.toNumber())`), and list names that must always be arrays in `arrays`.
 
 ```ts
 Xml.toValue("<o id='7'><i>a</i><i>b</i><note>x</note></o>");
@@ -76,12 +88,12 @@ Xml.toValue("<o id='7'><i>a</i><i>b</i><note>x</note></o>");
 `Xml.parse` returns an `Element` and resolves namespaces. Use it when you need to look around, or when the namespace matters. Reading methods match by *local* name, so they do not depend on the prefix a sender chose.
 
 ```ts
-import { Xml } from "modus.ts";
+import * as Xml from "@modus.ts/encoding/Xml";
 
 const doc = Xml.parse(`
   <inv:lote xmlns:inv="urn:inv">
     <inv:factura id="1"><inv:total>9.50</inv:total></inv:factura>
-  </inv:lote>`).unwrap();
+  </inv:lote>`).getOrThrow();
 
 doc.uri;                          // "urn:inv"
 const invoice = doc.get("factura")!;
@@ -105,9 +117,9 @@ Xml.parse("<!DOCTYPE a [<!ENTITY x 'y'>]><a>&x;</a>");
 // Err(ParseError): DTDs are not accepted
 ```
 
-- **No DTDs.** There is no entity expansion and no external entity, so the classic XML attacks have nothing to work with. Only the five predefined entities and character references resolve.
-- **Well-formedness is enforced**: matching tags, one root, valid names and characters, no duplicate attributes.
-- **Limits.** `maxInput` (16 Mi code units) and `maxDepth` (256) apply to every reader. Lower them for untrusted input.
+- No DTDs. There is no entity expansion and no external entity, so the classic XML attacks have nothing to work with. Only the five predefined entities and character references resolve.
+- Well-formedness is enforced: matching tags, one root, valid names and characters, no duplicate attributes.
+- Limits: `maxInput` (16 Mi code units) and `maxDepth` (256) apply to every reader. Lower them for untrusted input.
 - Every `ParseError` carries `line` and `column`.
 
 ## Process large files
@@ -115,7 +127,8 @@ Xml.parse("<!DOCTYPE a [<!ENTITY x 'y'>]><a>&x;</a>");
 Do not load a 500 MB export into memory. [Xml.elements](/api/xml/#elements) reads chunks and yields one matching record at a time. Memory holds one record, not the document.
 
 ```ts
-import { Result, Xml } from "modus.ts";
+import { Result } from "modus.ts";
+import * as Xml from "@modus.ts/encoding/Xml";
 
 const total = await Result.gen(async function* () {
   let sum = 0;
@@ -123,7 +136,7 @@ const total = await Result.gen(async function* () {
     const invoice = yield* record; // Err if the document is malformed anywhere
     sum += Number(invoice.getValue("total"));
   }
-  return Result.ok(sum);
+  return sum;
 });
 ```
 
@@ -134,7 +147,7 @@ The `path` lists element names from the root: `["lote", "factura"]` yields every
 - A match arrives when its end tag does, with namespaces resolved, including declarations on its ancestors.
 - Elements nested inside a match belong to that match and are not emitted separately.
 - The whole document is still checked. A well-formedness error anywhere, even in skipped parts, arrives as an `Err` after the records before it. Records you already processed are valid. Treat the file as failed.
-- `maxElementSize` bounds one record. Lower it for untrusted input.
+- `maxElementSize` bounds one record (16 Mi code units by default). Lower it for untrusted input.
 
 Each record is a normal `Element`, so you can use `Xml.decode` on its text, or read it with `get` and `getAttr`. Chunks can be bytes or strings, split anywhere.
 
@@ -146,8 +159,11 @@ For a stream that you want validated against a schema in one step, use `Xml.deco
 
 ```ts
 for (const result of Xml.events("<a><b/>hi</a>")) {
-  const event = result.unwrap();
-  // start a, start b, end, text "hi", end
+  if (!result.ok) break;
+  const event = result.value;
+  // { type: "start", name: "a", attrs: [] }, { type: "start", name: "b", attrs: [] },
+  // { type: "end", name: "b" },
+  // { type: "text", text: "hi" }, { type: "end", name: "a" }
 }
 ```
 
@@ -158,7 +174,7 @@ for (const result of Xml.events("<a><b/>hi</a>")) {
 Canonical XML 1.0 is the byte-exact form that XML signatures digest. Build elements with the chainable methods and call `canonical()`.
 
 ```ts
-import { Xml } from "modus.ts";
+import * as Xml from "@modus.ts/encoding/Xml";
 
 const order = new Xml.Element("order")
   .attr("id", "7")

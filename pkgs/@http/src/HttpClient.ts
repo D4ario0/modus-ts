@@ -146,7 +146,7 @@ export function fetch<A extends "text" | "bytes">(
  * @example
  * ```ts
  * const res = await HttpClient.fetch("https://example.com/health", { as: "response" });
- * if (res.ok && res.value.status === 200) { ... }
+ * if (res.ok && res.value.status === 200) console.log("healthy");
  * ```
  * @category requests
  */

@@ -46,6 +46,7 @@ export interface Element {
   readonly raw: Uint8Array;
   /** Value bytes without the header or end marker. */
   readonly content: Uint8Array;
+  /** Parsed children, read through {@link children}. */
   readonly [nested]: readonly Element[] | undefined;
 }
 
@@ -172,6 +173,11 @@ function primitiveError(tag: number, value: Uint8Array, ber: boolean): string | 
  * Direct children, already checked against the parent's byte boundaries.
  *
  * @returns The children in order, or a MalformedDer error for a primitive element.
+ * @example
+ * ```ts
+ * const root = Der.parse(Uint8Array.of(0x30, 0x06, 0x02, 0x01, 0x01, 0x02, 0x01, 0x02)).getOrThrow();
+ * Der.children(root).map(items => items.length); // Ok(2)
+ * ```
  */
 export function children(element: Element): Decoded<readonly Element[]> {
   const parts = element[nested];
@@ -185,6 +191,12 @@ export function children(element: Element): Decoded<readonly Element[]> {
  * @param tag - Tag number from 0 to 30.
  * @returns The single wrapped element, or a MalformedDer error when the tag differs or the
  *   wrapper does not hold exactly one element.
+ * @example
+ * ```ts
+ * // [0] EXPLICIT INTEGER 2, as in a certificate version.
+ * const field = Der.parse(Uint8Array.of(0xa0, 0x03, 0x02, 0x01, 0x02)).getOrThrow();
+ * Der.explicit(field, 0).flatMap(Der.integer); // Ok(2n)
+ * ```
  */
 export function explicit(element: Element, tag: number): Decoded<Element> {
   const parts = element[nested];
@@ -198,6 +210,10 @@ export function explicit(element: Element, tag: number): Decoded<Element> {
  * Values up to 16 KiB of content are accepted. Use {@link unsigned} for key material.
  *
  * @returns The value as a bigint, or a MalformedDer error when the element is not an INTEGER.
+ * @example
+ * ```ts
+ * Der.parse(Uint8Array.of(0x02, 0x01, 0xff)).flatMap(Der.integer); // Ok(-1n)
+ * ```
  */
 export function integer(element: Element): Decoded<bigint> {
   const { tag, content, offset } = element;
@@ -212,6 +228,10 @@ export function integer(element: Element): Decoded<bigint> {
  * Magnitude bytes of a nonnegative INTEGER, removing only a sign padding byte.
  *
  * @returns A view into the input buffer, or a MalformedDer error for negative values or other types.
+ * @example
+ * ```ts
+ * Der.parse(Uint8Array.of(0x02, 0x02, 0x00, 0x80)).flatMap(Der.unsigned); // Ok(Uint8Array [0x80])
+ * ```
  */
 export function unsigned(element: Element): Decoded<Uint8Array> {
   const { tag, content, offset } = element;
@@ -223,6 +243,10 @@ export function unsigned(element: Element): Decoded<Uint8Array> {
  * Decode an OBJECT IDENTIFIER, including multi-byte first subidentifiers.
  *
  * @returns Dotted decimal text such as `"1.2.840.113549.1.1.1"`, or a MalformedDer error.
+ * @example
+ * ```ts
+ * Der.parse(Uint8Array.of(0x06, 0x03, 0x55, 0x04, 0x03)).flatMap(Der.oid); // Ok("2.5.4.3"), commonName
+ * ```
  */
 export function oid(element: Element): Decoded<string> {
   if (element.tag !== 6) return invalid(element.offset, "Expected OBJECT IDENTIFIER");
@@ -247,6 +271,10 @@ export function oid(element: Element): Decoded<string> {
  *
  * @returns A view into the input for a primitive string, a new array for a constructed one,
  *   or a MalformedDer error for other types.
+ * @example
+ * ```ts
+ * Der.parse(Uint8Array.of(0x04, 0x02, 0xca, 0xfe)).flatMap(Der.octets); // Ok(Uint8Array [0xca, 0xfe])
+ * ```
  */
 export function octets(element: Element): Decoded<Uint8Array> {
   if (element.tag === 4) return Result.ok(element.content);
@@ -276,6 +304,10 @@ export function octets(element: Element): Decoded<Uint8Array> {
  *
  * @returns The payload as a view into the input and the 0–7 unused bits in its last byte,
  *   or a MalformedDer error for other types.
+ * @example
+ * ```ts
+ * Der.parse(Uint8Array.of(0x03, 0x02, 0x07, 0x80)).flatMap(Der.bitString); // Ok({ bytes: [0x80], unusedBits: 7 })
+ * ```
  */
 export function bitString(element: Element): Decoded<{ bytes: Uint8Array; unusedBits: number }> {
   if (element.tag !== 3) return invalid(element.offset, "Expected BIT STRING");

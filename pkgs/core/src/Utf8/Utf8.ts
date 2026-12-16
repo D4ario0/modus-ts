@@ -23,13 +23,13 @@ import { Result, TaggedError } from "../Result/Result.ts";
  *
  * @category errors
  */
-export class DecodeError extends TaggedError("Utf8.DecodeError")<{
+export class DecodeError extends /* @__PURE__ */ TaggedError("Utf8.DecodeError")<{
   cause: unknown;
   message: string;
 }> {}
 
-const enc = new TextEncoder();
-const dec = new TextDecoder("utf-8", { fatal: true });
+const enc = /* @__PURE__ */ new TextEncoder();
+const dec = /* @__PURE__ */ new TextDecoder("utf-8", { fatal: true });
 
 /**
  * The UTF-8 bytes of a string.

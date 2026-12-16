@@ -2,6 +2,7 @@
   "name": "@modus.ts/node",
   "version": "0.2.0",
   "type": "module",
+  "sideEffects": false,
   "exports": {
     ".": "./src/index.ts",
     "./Crypto": "./src/Crypto.ts",
@@ -19,19 +20,15 @@
     "modus.ts": "workspace:*",
     "typescript": "^7.0.2",
     "@modus.ts/crypto": "workspace:*",
-    "@modus.ts/log": "workspace:*",
+    "@modus.ts/net": "workspace:*",
     "@modus.ts/pki": "workspace:*"
   },
   "peerDependencies": {
     "modus.ts": "workspace:^",
     "@modus.ts/crypto": "workspace:^",
-    "@modus.ts/log": "workspace:^",
     "@modus.ts/pki": "workspace:^"
   },
   "peerDependenciesMeta": {
-    "@modus.ts/log": {
-      "optional": true
-    },
     "@modus.ts/pki": {
       "optional": true
     }

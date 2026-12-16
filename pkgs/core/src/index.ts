@@ -66,3 +66,7 @@ export * as Cron from "./Cron/Cron.ts";
 export * as Alarm from "./Alarm/Alarm.ts";
 /** System and manual time with cancellable waits. */
 export * as Clock from "./Clock/Clock.ts";
+/** Structured logging: loggers, levels, records, filters, formatters and sinks. */
+export * as Log from "./Log/Log.ts";
+/** Log messages, configure the default logger or create independent loggers. */
+export * as Logger from "./Log/Logger.ts";

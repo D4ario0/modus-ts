@@ -1,7 +1,7 @@
 import { keys, structural } from "../internal/fields.ts";
 
 /** Protocol key for a custom numeric hash. */
-export const symbol: unique symbol = Symbol.for("modus/Hash");
+export const symbol: unique symbol = /* @__PURE__ */ Symbol.for("modus/Hash");
 
 /** Implement alongside value equality. Equal instances must produce equal hashes. */
 export interface Hash {

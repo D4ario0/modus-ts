@@ -33,7 +33,7 @@ import { guard } from "../internal/guard.ts";
  * ```
  * @category conversions
  */
-export const Boolean = globalThis.Boolean;
+export const Boolean = /* @__PURE__ */ (() => globalThis.Boolean)();
 
 /**
  * Check for a primitive boolean without coercion.

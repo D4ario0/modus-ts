@@ -32,7 +32,7 @@ export interface Options {
 }
 
 /** A browser storage operation failed, for example due to quota or access restrictions. */
-export class StorageError extends TaggedError("LocalStorage.StorageError")<{
+export class StorageError extends /* @__PURE__ */ TaggedError("LocalStorage.StorageError")<{
   operation: "get" | "set" | "has" | "remove";
   key: string;
   cause: unknown;

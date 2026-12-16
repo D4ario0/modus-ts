@@ -16,7 +16,7 @@ import { bytes, cbc, fail, node, plain, type Cbc, type Input } from "./internal.
 export type { Cbc };
 
 /** AES-CBC with a 16, 24 or 32 byte key and a 16 byte IV. Unauthenticated: add a MAC. */
-export const aesCbc: Cbc = cbc("aesCbc", n => ({ 16: "aes-128-cbc", 24: "aes-192-cbc", 32: "aes-256-cbc" })[n], 16);
+export const aesCbc: Cbc = /* @__PURE__ */ cbc("aesCbc", n => ({ 16: "aes-128-cbc", 24: "aes-192-cbc", 32: "aes-256-cbc" })[n], 16);
 
 
 /** Nonce and ciphertext with the tag appended. */

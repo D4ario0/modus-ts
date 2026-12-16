@@ -216,7 +216,7 @@ export function indexBy<T, K extends PropertyKey>(
  * @returns A plain object mapping each observed key to its count.
  * @example
  * ```ts
- * Arr.countBy(["apple", "avocado", "banana"], s => s[0]); // { a: 2, b: 1 }
+ * Arr.countBy(["apple", "avocado", "banana"], s => s.charAt(0)); // { a: 2, b: 1 }
  * ```
  * @category grouping
  */
@@ -284,6 +284,7 @@ function compare<T>(a: T, b: T, rules: readonly Rule<T>[]) {
  * @returns A new sorted array.
  * @example
  * ```ts
+ * const people = [{ team: "A", age: 32 }, { team: "A", age: 45 }];
  * Arr.sortBy(people, p => p.team, [p => p.age, "desc"]);
  * // Ascending by team; within each team, oldest first.
  * ```
@@ -301,6 +302,7 @@ export const sortBy = <T>(v: readonly T[], ...rules: NonEmpty<Rule<T>>): T[] =>
  * @returns The minimum item by the rules, or `undefined` for an empty array.
  * @example
  * ```ts
+ * const people = [{ team: "A", age: 32 }, { team: "A", age: 45 }];
  * Arr.firstBy(people, [p => p.age, "desc"]); // oldest person
  * ```
  * @category sorting
@@ -516,7 +518,7 @@ export class ImmutableArray<T> implements Iterable<T> {
 }
 
 /** Snapshot an iterable for method chaining. */
-export const from = ImmutableArray.from;
+export const from = /* @__PURE__ */ (() => ImmutableArray.from)();
 /** Start a chain with no items. */
 export const empty = <T = never>() => from<T>([]);
 /** Start a chain with the supplied items. */

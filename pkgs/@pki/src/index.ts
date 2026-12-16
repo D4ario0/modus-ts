@@ -1,7 +1,8 @@
 /**
- * Read and write the formats around keys: DER and PEM, RSA key containers, X.509 certificates and PKCS#12 keystores.
- * Everything here is synchronous pure TypeScript on top of `@modus.ts/crypto`, so it runs the same in
- * browsers, Node and Workers.
+ * Read and write DER, PEM and keys. Parse, verify and create X.509 certificates, CSRs, PKCS#12 keystores,
+ * CMS signatures and RFC 3161 time-stamps.
+ * Parsing and `Pkcs12.create` are synchronous. Verification, `Chain.validate`, `X509.create`, `Csr.create` and
+ * `Key.generate` are asynchronous and use Web Crypto for RSA.
  *
  * Parsing a certificate or keystore does not establish trust. Check chains, validity and revocation
  * before relying on an identity.
@@ -16,6 +17,12 @@
  * @module
  */
 export * as Asn1 from "./Asn1.ts";
+export * as Chain from "./Chain.ts";
+export * as Cms from "./Cms.ts";
+export * as Csr from "./Csr.ts";
+export * as Crl from "./Crl.ts";
+export * as Ocsp from "./Ocsp.ts";
+export * as Tsp from "./Tsp.ts";
 export * as Der from "./Der.ts";
 export * as Pem from "./Pem.ts";
 export * as Key from "./Key.ts";

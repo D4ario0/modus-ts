@@ -2,10 +2,11 @@ import * as Utf8 from "modus.ts/Utf8";
 import { Result } from "modus.ts/Result";
 import { CryptoError } from "@modus.ts/crypto/CryptoError";
 import { fail } from "@modus.ts/crypto/internal";
+import * as Asn1 from "../Asn1.ts";
 import * as Der from "../Der.ts";
 import { rc2Cbc, tripleDesCbc } from "./cipher.ts";
 import { deriveKey } from "./kdf.ts";
-import { aesCbc, pbkdf2, sha1, sha256 } from "./primitives.ts";
+import { aesCbc, pbkdf2, randomBytes, sha1, sha256 } from "./primitives.ts";
 import { sequence } from "./asn1.ts";
 import { Oid } from "./oid.ts";
 
@@ -15,6 +16,10 @@ export interface Provider {
   tripleDes?: Decrypt;
   pbkdf2: (hash: "SHA-1" | "SHA-256", password: Uint8Array,
     options: { salt: Uint8Array; iterations: number; length: number }) => Result<Uint8Array, CryptoError>;
+  /** The RFC 7292 KDF. Defaults to the TypeScript implementation. */
+  deriveKey?: typeof deriveKey;
+  /** Secure random bytes. Defaults to `SecureRandom`. */
+  random?: (size: number) => Result<Uint8Array, CryptoError>;
 }
 
 export const invalid = (detail: string, operation = "Pkcs12.parse") => fail(operation, "InvalidArgument", detail);
@@ -50,8 +55,9 @@ export function derivations(provider: Provider, password: string | null, operati
       const [s, count] = yield* sequence(params, 2);
       const salt = yield* Der.octets(s);
       const iterations = yield* rounds(count, Math.ceil(length / sha1.outputLen) + 1);
-      const key = yield* deriveKey(sha1, password, { salt, iterations, purpose: "key", length });
-      const iv = deriveKey(sha1, password, { salt, iterations, purpose: "iv", length: 8 });
+      const kdf = provider.deriveKey ?? deriveKey;
+      const key = yield* kdf(sha1, password, { salt, iterations, purpose: "key", length });
+      const iv = kdf(sha1, password, { salt, iterations, purpose: "iv", length: 8 });
       if (!iv.ok) {
         key.fill(0);
         return iv;
@@ -127,3 +133,105 @@ export const portable: Provider = {
   aes: (key, iv, data) => aesCbc(key, iv).flatMap(cipher => cipher.decrypt(data)),
   pbkdf2: (hash, password, options) => pbkdf2(hash === "SHA-1" ? sha1 : sha256, password, options),
 };
+
+/** Random bytes from the provider, as a CryptoError of `operation`. */
+export function random(operation: string, provider: Provider, size: number): Result<Uint8Array, CryptoError> {
+  if (provider.random) return provider.random(size);
+  return randomBytes(size).mapError(cause =>
+    cause instanceof CryptoError ? cause : new CryptoError({ operation, cause, message: `${operation}: ${cause.message}` }));
+}
+
+/**
+ * Encrypt with PBES2: PBKDF2-HMAC-SHA256, a random 16-byte salt and AES-256-CBC with a random IV.
+ * Returns the AlgorithmIdentifier and ciphertext. The caller checks the iteration count.
+ */
+export function pbes2Encrypt(operation: string, password: string, plain: Uint8Array, iterations: number, provider: Provider = portable) {
+  return Result.gen(function* () {
+    const salt = yield* random(operation, provider, 16);
+    const iv = yield* random(operation, provider, 16);
+    const pass = Utf8.encode(password);
+    const derived = provider.pbkdf2("SHA-256", pass, { salt, iterations, length: 32 });
+    pass.fill(0);
+    const encrypted = derived.flatMap(secret => aesCbc(secret, iv).flatMap(cipher => cipher.encrypt(plain)));
+    if (derived.ok) derived.value.fill(0);
+    const ciphertext = yield* encrypted;
+    const algorithm = Asn1.sequence(Asn1.oid(Oid.pbes2), Asn1.sequence(
+      Asn1.sequence(Asn1.oid(Oid.pbkdf2), Asn1.sequence(
+        Asn1.octetString(salt), Asn1.integer(iterations), Asn1.sequence(Asn1.oid(Oid.hmacSha256), Asn1.null()))),
+      Asn1.sequence(Asn1.oid(Oid.aes256Cbc), Asn1.octetString(iv))));
+    return Result.ok({ algorithm, ciphertext });
+  });
+}
+
+const pending = new CryptoError({ operation: "pbkdf2", kind: "ProviderError", message: "Derivation pending" });
+type Pbkdf2Request = { id: string; hash: "SHA-1" | "SHA-256"; password: Uint8Array<ArrayBuffer>; salt: Uint8Array<ArrayBuffer>; iterations: number; length: number };
+const hex = (bytes: Uint8Array) => Array.from(bytes, byte => byte.toString(16).padStart(2, "0")).join("");
+
+/**
+ * Run a synchronous PBE reader or writer with PBKDF2 on Web Crypto. Each run stops at the first
+ * derivation it does not have yet; that derivation is computed natively, then the run repeats.
+ * RFC 7292 derivations stay in TypeScript but are computed once. Iteration limits still apply,
+ * because the reader checks them before asking. Derived keys are zeroed afterwards.
+ */
+export async function withWebPbkdf2<T>(
+  operation: string, crypto: Crypto | undefined, run: (provider: Provider) => Result<T, CryptoError>,
+): Promise<Result<T, CryptoError>> {
+  const subtle = (crypto ?? globalThis.crypto)?.subtle;
+  if (!subtle) return fail(operation, "ProviderUnavailable", "Web Crypto is not available");
+  const derived = new Map<string, Uint8Array>(), kdf = new Map<string, Result<Uint8Array, CryptoError>>();
+  let missing: Pbkdf2Request | undefined;
+  // Writers draw salts and IVs; repeat the same bytes in every round so derivations stay valid.
+  const draws: Uint8Array[] = [];
+  let drawn = 0;
+  const provider: Provider = {
+    ...portable,
+    pbkdf2(hash, password, options) {
+      // One call uses one password, so it is not part of the key.
+      const id = [hash, hex(options.salt), options.iterations, options.length].join(":");
+      const known = derived.get(id);
+      if (known) return Result.ok(new Uint8Array(known));
+      missing = { id, hash, password: new Uint8Array(password), salt: new Uint8Array(options.salt), iterations: options.iterations, length: options.length };
+      return Result.error(pending);
+    },
+    deriveKey(hash, password, options) {
+      const id = [hash === sha1 ? 1 : 256, hex(options.salt), options.iterations, options.purpose, options.length].join(":");
+      let result = kdf.get(id);
+      if (!result) kdf.set(id, result = deriveKey(hash, password, options));
+      return result.map(bytes => new Uint8Array(bytes));
+    },
+    random(size) {
+      const known = draws[drawn];
+      if (known && known.length === size) {
+        drawn++;
+        return Result.ok(new Uint8Array(known));
+      }
+      return random(operation, portable, size).map(bytes => {
+        draws[drawn++] = new Uint8Array(bytes);
+        return bytes;
+      });
+    },
+  };
+  try {
+    // Each round adds one derivation; a PFX rarely needs more than three.
+    for (let round = 0; round < 16; round++) {
+      missing = undefined;
+      drawn = 0;
+      const result = run(provider);
+      if (!missing) return result;
+      const request: Pbkdf2Request = missing;
+      const bits = await Result.try(async () => {
+        const key = await subtle.importKey("raw", request.password, "PBKDF2", false, ["deriveBits"]);
+        return new Uint8Array(await subtle.deriveBits({
+          name: "PBKDF2", hash: request.hash, salt: request.salt, iterations: request.iterations,
+        }, key, request.length * 8));
+      }, cause => new CryptoError({ operation, kind: "ProviderError", cause, message: `${operation}: Web Crypto PBKDF2 failed` }));
+      request.password.fill(0);
+      if (!bits.ok) return bits;
+      derived.set(request.id, bits.value);
+    }
+    return fail(operation, "InvalidArgument", "Too many password derivations");
+  } finally {
+    for (const value of derived.values()) value.fill(0);
+    for (const value of kdf.values()) if (value.ok) value.value.fill(0);
+  }
+}

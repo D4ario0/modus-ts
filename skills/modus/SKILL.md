@@ -111,10 +111,11 @@ const respond = (body: string) =>
 | HTTP requests, bodies, status, cookies, URLs | `HttpClient`, `HttpBody`, `HttpStatus`, `Cookies`, `Url`, `Url.UrlParams`. See `references/http.md` |
 | Dates, times, zones, durations | `Date`, `Time`, `DateTime`, `Instant`, `Duration`. See `references/dates.md` |
 | Hashing, HMAC, encryption, signatures, passwords | `@modus.ts/crypto` exports `Hash`, `Mac`, `Aead`, `Signature`, `Password`, `Kdf`, `SecureRandom`. See `references/crypto.md` |
-| Certificates, PKCS#12 keystores, DER | `@modus.ts/pki` exports `X509`, `Pkcs12`, `RsaKey`, `Der`. See `references/crypto.md` |
+| IP addresses and CIDR ranges | `@modus.ts/net` exports `Ip` (`parse`, `format`, `parseNetwork`, `contains`) and `NetError`. No DNS or sockets |
+| Certificates, PKCS#12 keystores, DER | `@modus.ts/pki` exports `X509`, `Csr`, `Cms`, `Tsp`, `Chain`, `Crl`, `Ocsp`, `Pkcs12`, `Key`, `Der`. See `references/crypto.md` |
 | Concurrency limits, retries, caching | `Semaphore`, `Deferred`, `Schedule`, `Cache`. See `references/collections-concurrency.md` |
 | Console | `Console` |
-| Logging (`@modus.ts/log`) | `Logger`, `LogLevel`, `LogRecord`, `Sink`, `Filter`, `Formatter` |
+| Logging | `Log` (`modus.ts/Log`): `Logger`, `LogLevel`, `LogRecord`, `Sink`, `Filter`, `Formatter` |
 | Composition | `pipe(value, …steps)`, `flow(…steps)` |
 | Files, paths, localStorage, extras | `references/platforms-extras.md` |
 

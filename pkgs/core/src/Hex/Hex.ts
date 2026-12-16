@@ -21,7 +21,7 @@ import { Result, TaggedError } from "../Result/Result.ts";
  *
  * @category errors
  */
-export class DecodeError extends TaggedError("Hex.DecodeError")<{
+export class DecodeError extends /* @__PURE__ */ TaggedError("Hex.DecodeError")<{
   cause: unknown;
   message: string;
 }> {}

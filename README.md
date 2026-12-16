@@ -27,8 +27,8 @@ const quantity = Result.gen(function* () {
 | [`@modus.ts/browser`](./pkgs/@platform-browser) | Browser-only capabilities: reading and writing user-provided files, typed `localStorage`. | [README](./pkgs/@platform-browser/README.md) |
 | [`@modus.ts/data-structures`](./pkgs/@data-structures) | Immutable maps, sets, typed tuples, asynchronous FIFO queues, priority queues, graphs and tries. | [README](./pkgs/@data-structures/README.md) |
 | [`@modus.ts/crypto`](./pkgs/@crypto) | Web Crypto by default, plus synchronous primitives and incremental hashing via `/Sync`. | [README](./pkgs/@crypto/README.md) |
-| [`@modus.ts/pki`](./pkgs/@pki) | X.509 certificates, PKCS#12 keystores, RSA key containers and DER, in pure TypeScript. | [README](./pkgs/@pki/README.md) |
-| [`@modus.ts/log`](./pkgs/@log) | Structured logging, filters and batching. | [README](./pkgs/@log/README.md) |
+| [`@modus.ts/net`](./pkgs/@net) | Network values without I/O: IPv4 and IPv6 addresses and CIDR networks. | [README](./pkgs/@net/README.md) |
+| [`@modus.ts/pki`](./pkgs/@pki) | X.509 certificates, PKCS#12 keystores, public and private key containers and DER, in pure TypeScript. | [README](./pkgs/@pki/README.md) |
 | [`@modus.ts/i18n`](./pkgs/@i18n) | Message catalogs with named-tuple parameters, plurals, locale matching and Intl formatting. | [README](./pkgs/@i18n/README.md) |
 | [`@modus.ts/http`](./pkgs/@http) | HTTP clients, bodies, status codes, cookies, URLs and query parameters. | [README](./pkgs/@http/README.md) |
 | [`@modus.ts/encoding`](./pkgs/@encoding) | Base45, CSV, TOML, XML and YAML. | [README](./pkgs/@encoding/README.md) |
@@ -63,18 +63,31 @@ When adding a module, check whether a lower-level Modus module already handles
 part of the work. For example, `Semaphore` uses `Deferred` to complete waiting
 requests, and `Graph` uses `PriorityQueue` to choose the next vertex. Inside core,
 import the source module directly to avoid cycles through the root index. Companion
-packages use public `modus` exports.
+packages use public `modus.ts` exports.
 
 This is a pnpm workspace (`pkgs/*` and `website`).
 
 ```sh
 pnpm install
-pnpm -r test        # node --test in every package
+pnpm test           # Vite+ in core, node --test in companion packages
 pnpm -r typecheck   # tsc in every package
 ```
 
-Run the commands for one package with `pnpm --filter modus test`. The documentation site has its
+Run the commands for one package with `pnpm --filter modus.ts test`. The documentation site has its
 own instructions in [`website/README.md`](./website/README.md).
 
 The source needs a Node version with native TypeScript type stripping, so it avoids enums and
 parameter properties.
+
+## Credits
+
+Modus builds on the work of these projects and their authors:
+
+- [temporal-polyfill](https://github.com/fullcalendar/temporal-polyfill) by Adam Shaw. Vendored in core as `Temporal` (MIT, with `temporal-spec` under Apache-2.0).
+- [Effect](https://github.com/Effect-TS/effect) by the Effect team. Effect inspired the Modus ecosystem. Across Modus, we’ve drawn on Effect’s API designs, studied its implementations and adapted code directly from its MIT-licensed source.
+- [typescript-result](https://github.com/everweij/typescript-result) by Erik Verweij. `Result` and `AsyncResult` are adapted from it (MIT).
+- [noble cryptography](https://paulmillr.com/noble/) by Paul Miller. `@modus.ts/crypto` uses `@noble/hashes`, `@noble/curves` and `@noble/ciphers` (MIT).
+- [node-forge](https://github.com/digitalbazaar/forge) by Digital Bazaar. A reference for `@modus.ts/pki`.
+- [LogTape](https://github.com/dahlia/logtape). A reference for the `Log` design.
+
+License texts for adapted and vendored code are in each package's `NOTICE`.

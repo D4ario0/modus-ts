@@ -22,4 +22,4 @@ export class Panic extends Error {
 }
 
 /** Standalone form of {@link Panic.is} for use in catch blocks and predicates. */
-export const isPanic = Panic.is;
+export const isPanic = /* @__PURE__ */ (() => Panic.is)();

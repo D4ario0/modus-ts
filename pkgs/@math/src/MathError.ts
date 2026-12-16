@@ -15,7 +15,7 @@ import { TaggedError } from "modus.ts/Result";
  *
  * @category errors
  */
-export class MathError extends TaggedError("Math.MathError")<{
+export class MathError extends /* @__PURE__ */ TaggedError("Math.MathError")<{
   kind: "DivisionByZero" | "Parse" | "InvalidInput" | "EmptyInput";
   message: string;
 }> {}

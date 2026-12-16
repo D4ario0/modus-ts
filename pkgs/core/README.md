@@ -326,8 +326,8 @@ ranges return a typed error. `choice` returns `undefined` for empty input.
 
 ## Temporal and DateTime
 
-`Temporal` exposes the standard API through `temporal-polyfill/full`, using native
-support when available. `DateTime` parses strings into Temporal values and returns
+`Temporal` is the standard API from a vendored copy of `temporal-polyfill/full`
+(no runtime dependency). Native `Temporal` is used when the runtime has it. `DateTime` parses strings into Temporal values and returns
 a `Result`. Each tagged error includes the input and original cause.
 
 ```ts
@@ -464,3 +464,16 @@ to the native Error constructor. JSON output includes the stack and, for an
 Error cause, its name, message and stack. Redact sensitive fields before
 sharing logs. A synchronous throw from a tag handler escapes as a `Panic`
 with the original exception as its cause.
+
+## Credits
+
+Modus builds on the work of these projects and their authors:
+
+- [temporal-polyfill](https://github.com/fullcalendar/temporal-polyfill) by Adam Shaw. Vendored in core as `Temporal` (MIT, with `temporal-spec` under Apache-2.0).
+- [Effect](https://github.com/Effect-TS/effect) by the Effect team. Effect inspired the Modus ecosystem. Across Modus, we’ve drawn on Effect’s API designs, studied its implementations and adapted code directly from its MIT-licensed source.
+- [typescript-result](https://github.com/everweij/typescript-result) by Erik Verweij. `Result` and `AsyncResult` are adapted from it (MIT).
+- [noble cryptography](https://paulmillr.com/noble/) by Paul Miller. `@modus.ts/crypto` uses `@noble/hashes`, `@noble/curves` and `@noble/ciphers` (MIT).
+- [node-forge](https://github.com/digitalbazaar/forge) by Digital Bazaar. A reference for `@modus.ts/pki`.
+- [LogTape](https://github.com/dahlia/logtape). A reference for the `Log` design.
+
+License texts for adapted and vendored code are in each package's `NOTICE`.

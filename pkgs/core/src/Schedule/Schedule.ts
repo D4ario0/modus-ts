@@ -29,7 +29,7 @@ import * as Random from "../Random/Random.ts";
 import { guard, guardAsync } from "../internal/guard.ts";
 import { AsyncResult, Result, TaggedError } from "../Result/Result.ts";
 
-export class InvalidPolicy extends TaggedError("Schedule.InvalidPolicy")<{
+export class InvalidPolicy extends /* @__PURE__ */ TaggedError("Schedule.InvalidPolicy")<{
   field: "delay" | "retries" | "factor" | "maxDelay" | "random";
   value: number;
 }> {}

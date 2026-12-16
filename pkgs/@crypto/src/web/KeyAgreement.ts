@@ -14,7 +14,7 @@ import { Result } from "modus.ts/Result";
 import { checkKey, fail, native, provide, type KeyOptions } from "../internal.ts";
 
 /** Supported agreement algorithms. */
-export const Algorithm = Object.freeze({ X25519: "X25519", ECDH: "ECDH" } as const);
+export const Algorithm = /* @__PURE__ */ Object.freeze({ X25519: "X25519", ECDH: "ECDH" } as const);
 export type Algorithm = typeof Algorithm[keyof typeof Algorithm];
 
 /** Generate a key pair for deriving shared secrets. */

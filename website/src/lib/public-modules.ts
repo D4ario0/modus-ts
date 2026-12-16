@@ -26,15 +26,16 @@ export interface ModuleEntry {
 export const companionPackages = [
   { id: 'data-structures', name: '@modus.ts/data-structures', root: join(pkgs, '@data-structures/'),
     files: ['Map', 'Set', 'Tuple', 'NamedTuple', 'Queue', 'PriorityQueue', 'Graph', 'Trie'] },
-  { id: 'log', name: '@modus.ts/log', root: join(pkgs, '@log/'), files: ['Logger', 'LogLevel', 'LogRecord', 'Filter', 'Formatter', 'Sink'] },
   { id: 'http', name: '@modus.ts/http', root: join(pkgs, '@http/'),
     files: ['HttpClient', 'HttpError', 'HttpBody', 'MediaType', 'FormData', 'HttpStatus', 'Cookies', 'Url'] },
   { id: 'encoding', name: '@modus.ts/encoding', root: join(pkgs, '@encoding/'),
     files: ['EncodingError', 'Base45', 'Csv', 'Xml', 'Toml', 'Yaml'] },
   { id: 'crypto', name: '@modus.ts/crypto', label: 'Crypto', root: join(pkgs, '@crypto/'),
     files: ['Web', 'Sync', 'SecureRandom', 'CryptoError'] },
+  { id: 'net', name: '@modus.ts/net', label: 'Net', root: join(pkgs, '@net/'),
+    files: ['Ip', 'NetError'] },
   { id: 'pki', name: '@modus.ts/pki', label: 'PKI', root: join(pkgs, '@pki/'),
-    files: ['Pkcs12', 'X509', 'Key', 'Pem', 'Der', 'Asn1'] },
+    files: ['Pkcs12', 'X509', 'Csr', 'Cms', 'Tsp', 'Chain', 'Crl', 'Ocsp', 'Key', 'Pem', 'Der', 'Asn1'] },
   { id: 'math', name: '@modus.ts/math', label: 'Math', root: join(pkgs, '@math/'),
     files: ['BigDecimal', 'Rational', 'Stats', 'IntegerMath', 'MathError'] },
   { id: 'i18n', name: '@modus.ts/i18n', label: 'i18n', root: join(pkgs, '@i18n/'),
@@ -48,7 +49,7 @@ export const companionPackages = [
 type Companion = (typeof companionPackages)[number];
 
 /** Packages whose modules sit at the top level of the API (`api/json`), not under `api/<package>/`. */
-const shared = ['data-structures', 'log', 'http', 'encoding'];
+const shared = ['data-structures', 'http', 'encoding'];
 /** Packages whose modules are imported by subpath, because the root only re-exports some of them. */
 const subpath = ['encoding', 'math', 'i18n'];
 
@@ -84,11 +85,11 @@ export function packageModules(pkg: Companion) {
   for (const title of pkg.files) {
     const path = join(pkg.root, 'src', title + '.ts');
     const doc = ts.createSourceFile(path, readFileSync(path, 'utf8'), ts.ScriptTarget.Latest, true);
-    const summary = ts.getJSDocCommentsAndTags(doc.statements[0]!).find(ts.isJSDoc)?.comment;
+    const summary = ts.getTextOfJSDocComment(ts.getJSDocCommentsAndTags(doc.statements[0]!).find(ts.isJSDoc)?.comment);
     modules.set(path, {
       title, root: pkg.root,
       id: shared.includes(pkg.id) ? `api/${title.toLowerCase()}` : `api/${pkg.id}/${title.toLowerCase()}`,
-      summary: typeof summary === 'string' ? summary.split('\n\n')[0]!.replace(/\s+/g, ' ') : undefined,
+      summary: summary?.split('\n\n')[0]!.replace(/\{@link ([^}]+)\}/g, '$1').replace(/\s+/g, ' '),
       narrative: mdx(join(pkg.root, 'docs', title + '.mdx'))?.body,
       statement: statements[`${pkg.id}/${title}`] ?? (subpath.includes(pkg.id)
         ? `import * as ${title} from "${pkg.name}/${title}";`
@@ -109,10 +110,10 @@ export function publicModules() {
         !ts.isNamespaceExport(statement.exportClause) || !statement.moduleSpecifier ||
         !ts.isStringLiteral(statement.moduleSpecifier)) continue;
     const title = statement.exportClause.name.text;
-    const summary = ts.getJSDocCommentsAndTags(statement).find(ts.isJSDoc)?.comment;
+    const summary = ts.getTextOfJSDocComment(ts.getJSDocCommentsAndTags(statement).find(ts.isJSDoc)?.comment);
     modules.set(join(src, statement.moduleSpecifier.text), {
       title, id: 'api/' + title.toLowerCase(), root: library,
-      summary: typeof summary === 'string' ? summary : undefined,
+      summary,
       statement: `import { ${title} } from "modus.ts";`,
     });
   }

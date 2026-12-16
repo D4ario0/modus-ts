@@ -1,13 +1,13 @@
 ---
 title: "@modus.ts/pki"
-description: Read and write DER and PEM, and read RSA key containers, X.509 certificates and PKCS#12 keystores in pure TypeScript.
+description: Read and write DER, PEM and keys. Parse, verify and create X.509 certificates, CSRs, PKCS#12 keystores, CMS signatures and RFC 3161 time-stamps.
 ---
 
 ```sh
-pnpm add @modus.ts/pki @modus.ts/crypto modus.ts
+pnpm add @modus.ts/pki @modus.ts/crypto @modus.ts/net modus.ts
 ```
 
-Use **`@modus.ts/pki`** when you work with the formats around keys: certificates, keystores and the ASN.1 they are made of. Hashing, encryption and signing stay in `@modus.ts/crypto`, which this package builds on. Everything here is synchronous pure TypeScript, so it behaves the same in browsers, Workers and Node.
+Use **`@modus.ts/pki`** when you work with the formats around keys: certificates, keystores and the ASN.1 they are made of. Hashing, encryption and signing stay in `@modus.ts/crypto`, which this package builds on. Parsing, key conversion and password-protected formats are synchronous. Verification, signing (`X509.create`, `Csr.create`, `Cms.sign`, `Tsp.respond`), `Chain.validate` and `Key.generate` are asynchronous and use Web Crypto for RSA. The `Async` variants of the password functions (`Key.readPrivateAsync`, `Key.encryptPkcs8Async`, `Pkcs12.parseAsync`, `identityAsync`, `createAsync`) run PBKDF2 on Web Crypto, which is much faster on Workers.
 
 ```ts
 import { Pkcs12, X509 } from "@modus.ts/pki";
@@ -18,9 +18,15 @@ const subject = signer.flatMap(s => X509.parse(s.certificateDer)).map(cert => ce
 
 | Module | Use it for |
 |---|---|
-| `Pkcs12` | Authenticate a PFX, decrypt AES, 3DES or RC2 and extract keys, certificates and bag attributes, or pick one RSA signing identity |
-| `X509` | Read a PEM or DER certificate, including distinguished names, validity, key usage, SPKI and RSA components |
-| `RsaKey` | Read RSA public components from PKCS#1, PKCS#8 or SPKI DER and compare keys |
+| `Pkcs12` | Authenticate a PFX, decrypt AES, 3DES or RC2 and extract keys, certificates and bag attributes, pick one signing identity, or export a key and chain |
+| `X509` | Read certificates and extensions, verify a certificate signature against an issuer key, or create self-signed and CA-issued certificates |
+| `Csr` | Create, read and verify PKCS#10 certificate signing requests |
+| `Cms` | Sign and verify CMS SignedData: detached `.p7s`, attached `.p7m`, CAdES-BES attributes, and `.p7b` certificate bundles |
+| `Tsp` | RFC 3161 time-stamps: requests, response and token verification, a small TSA, and CAdES-T signature time-stamps |
+| `Chain` | Build a path to an explicit trust anchor, with optional revocation checks |
+| `Crl` | Parse direct CRLs, verify their signatures and look up revoked serial numbers |
+| `Ocsp` | Build OCSP requests and verify responses from an issuer or delegated signer |
+| `Key` | Generate, read, compare and export RSA, RSA-PSS, EC, Ed25519 and X25519 keys, including encrypted PKCS#8 |
 | `Der` | Read ASN.1 elements, with optional BER for older containers, and encode `Asn1` values as DER |
 | `Asn1` | Describe ASN.1 values to encode: integers, OIDs, strings, times, sequences, sets and tagged fields |
 | `Pem` | Read and write PEM text, including bundles and files with explanatory text |
@@ -32,11 +38,15 @@ const subject = signer.flatMap(s => X509.parse(s.certificateDer)).map(cert => ce
 | Sign or verify with a key from a keystore | `@modus.ts/crypto` | `KeyFormat.decode(signer.privateKeyPkcs8, "pkcs8", ...)` |
 | PKCS#12 with native PBKDF2 and AES, or Node's own parser | `@modus.ts/node/Pki` | `Pkcs12.identity(file, password, now)` |
 | Certificate signature and issuer checks on OpenSSL | `@modus.ts/node/Pki` | `X509.verifiedBy(cert, issuer)` |
+| Parse, format or match IP addresses and CIDR ranges | `@modus.ts/net` | `Ip.contains(Ip.parseNetwork("10.0.0.0/8").getOrThrow(), address)` |
+| Fetch CRLs, OCSP responses or time-stamps | `@modus.ts/http` or `fetch` | POST `Ocsp.request(...)` as `application/ocsp-request` |
 
 ## Trust
 
-Parsing establishes structure, not trust. `X509.parse` does not verify signatures, and `Pkcs12.identity` checks KeyUsage and the validity window only. Check the chain, extended key usage and revocation before relying on an identity.
+Parsing establishes structure, not trust. `X509.parse` does not verify signatures, and `Pkcs12.identity` requires a unique key match, signing KeyUsage or no KeyUsage, no unhandled critical extensions and a valid date. Pass `revocation: { crls, responses }` to `Chain.validate` to require fresh evidence for every non-anchor certificate. `Csr.verify`, `Cms.verify` and `Tsp.verify` prove who signed, not whether to trust them: validate the returned certificate with `Chain.validate`. Check intended usage and identity separately.
+
+On Workers, build `Chain.trustStore(roots)` and `X509.signatureCache()` once per isolate and pass `ecdsa: "web"`. See the Chain and X509 pages.
 
 ## Handling failures
 
-Every reader returns a `Result`. Certificate and keystore failures are a `CryptoError`: inspect `error.reason._tag` for `IntegrityFailed` (wrong password or damaged file), `InvalidCertificate`, `InvalidKey`, `UnsupportedAlgorithm` or `InvalidArgument`. `Der` functions return `Der.MalformedDer` with the byte offset of the problem.
+Every reader returns a `Result`. `Cms` reports `Cms.CmsError` and `Tsp` reports `Tsp.TspError`; `Crl` and `Ocsp` report `RevocationError`; `Chain.validate` reports `Chain.ValidationError`. Certificate and keystore failures are a `CryptoError`: inspect `error.reason._tag` for `IntegrityFailed` (wrong password or damaged file), `DecryptionFailed` (cipher failure), `InvalidCertificate`, `InvalidKey`, `UnsupportedAlgorithm` or `InvalidArgument`. `Der` functions return `Der.MalformedDer` with the byte offset of the problem.

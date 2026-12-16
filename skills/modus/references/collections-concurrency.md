@@ -94,7 +94,7 @@ invalidating a key stops a pending load from writing back. The third type parame
 ## Logging
 
 ```ts
-import { Logger, Sink, Formatter } from "@modus.ts/log";
+import { Logger, Sink, Formatter } from "modus.ts/Log";
 
 const app = Logger.create({ sinks: [Sink.console({ formatter: Formatter.json })], minimumLevel: "Info", annotations: { service: "billing" } });
 const request = app.with({ requestId });

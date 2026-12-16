@@ -9,7 +9,7 @@ import { Result } from "modus.ts/Result";
 import { aes, checkKey, fail, input, native, provide, type KeyOptions, type AesSize } from "../internal.ts";
 
 /** Supported unauthenticated AES modes. */
-export const Algorithm = Object.freeze({ AesCtr: "AES-CTR", AesCbc: "AES-CBC" } as const);
+export const Algorithm = /* @__PURE__ */ Object.freeze({ AesCtr: "AES-CTR", AesCbc: "AES-CBC" } as const);
 export type Algorithm = typeof Algorithm[keyof typeof Algorithm];
 
 /** Generate a mode-specific key. Defaults to 256 bits. */

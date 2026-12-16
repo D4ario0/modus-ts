@@ -15,11 +15,12 @@ for (const name of ["aes128-sha1", "aes256-sha256", "signer/aes256", "3des-sha1"
     const password = "secret";
     const { keys, certificates } = Pkcs12.parse(input, password).getOrThrow();
     assert.deepEqual(input, original);
-    // SHA-256 of the decoded bags. The signer/ values come from OpenSSL's own export of the same file.
+    // SHA-256 of the decoded bags. The signer/ values come from OpenSSL's own export of the same file,
+    // after test/fixtures/signer.ts made the keys and certificates.
     const expected = name.startsWith("signer/") ? [
-      "e1bb985de1e5ca1c412d43331cde99f10012746bcc86609c10f0341274bd5eb2",
-      "b252cf3950426443f1d14b11706f686ba99f0a861aa180dc8de29351dd6154e3",
-      "74342128f264e62c9fed8b5431425a0765f511045fa38bb9efb0ec1fd987f029",
+      "ed1cb3eb81494a847395b021df98a5b75cca2631bebfa12ed03ffc792e2be1cf",
+      "d5431ff1edea412ccba821655030ae17ddcbc04d243e3848c47011da1c99b909",
+      "7af56fdb1ab6c81120b3638b933be063ab70c16d760842ff1369034bfe10370b",
     ] : [
       "64a72541d724e2a04d8c43aa16833127cf1aae04eafc3c5fdbca2a5bbb73b8e1",
       "98d8059322109780c83ba79a328497078e26e0f4da092a0317e33dc3e29cc1b5",

@@ -11,7 +11,7 @@ import { TaggedError } from "modus.ts/Result";
  *
  * @category errors
  */
-export class Base45DecodeError extends TaggedError("Base45.DecodeError")<{
+export class Base45DecodeError extends /* @__PURE__ */ TaggedError("Base45.DecodeError")<{
   /** Position of the offending group in the input, when known. */
   position?: number;
   cause?: unknown;
@@ -22,7 +22,7 @@ export class Base45DecodeError extends TaggedError("Base45.DecodeError")<{
  * A malformed record, record size violation or header mismatch encountered while reading CSV.
  * @category errors
  */
-export class CsvError extends TaggedError("Csv.CsvError")<{
+export class CsvError extends /* @__PURE__ */ TaggedError("Csv.CsvError")<{
   kind: "Options" | "Syntax" | "RecordSize" | "Header";
   /** One-based record number, counting headers and skipped blank lines. */
   record: number;
@@ -37,7 +37,7 @@ export class CsvError extends TaggedError("Csv.CsvError")<{
  * An invalid row or writer option passed to `Csv.stringify`. The original exception is available as `cause`.
  * @category errors
  */
-export class CsvStringifyError extends TaggedError("Csv.StringifyError")<{
+export class CsvStringifyError extends /* @__PURE__ */ TaggedError("Csv.StringifyError")<{
   cause: unknown;
   message: string;
 }> {}
@@ -47,7 +47,7 @@ export class CsvStringifyError extends TaggedError("Csv.StringifyError")<{
  *
  * @category errors
  */
-export class TomlParseError extends TaggedError("Toml.ParseError")<{
+export class TomlParseError extends /* @__PURE__ */ TaggedError("Toml.ParseError")<{
   cause: unknown;
   message: string;
 }> {}
@@ -57,7 +57,7 @@ export class TomlParseError extends TaggedError("Toml.ParseError")<{
  *
  * @category errors
  */
-export class XmlParseError extends TaggedError("Xml.ParseError")<{
+export class XmlParseError extends /* @__PURE__ */ TaggedError("Xml.ParseError")<{
   message: string;
   /** 1-based line of the problem, when known. */
   line?: number;
@@ -71,10 +71,10 @@ export class XmlParseError extends TaggedError("Xml.ParseError")<{
  *
  * @category errors
  */
-export class XmlWriteError extends TaggedError("Xml.WriteError")<{ message: string }> {}
+export class XmlWriteError extends /* @__PURE__ */ TaggedError("Xml.WriteError")<{ message: string }> {}
 
 /** The schema's structure could not be read, or is not something XML can be decoded into. */
-export class XmlShapeError extends TaggedError("Xml.ShapeError")<{
+export class XmlShapeError extends /* @__PURE__ */ TaggedError("Xml.ShapeError")<{
   message: string;
   /** `"unavailable"`: the schema does not expose its structure (`Xml.decode` then reads it generically). */
   reason?: "unavailable";
@@ -85,7 +85,7 @@ export class XmlShapeError extends TaggedError("Xml.ShapeError")<{
  *
  * @category errors
  */
-export class YamlParseError extends TaggedError("Yaml.ParseError")<{
+export class YamlParseError extends /* @__PURE__ */ TaggedError("Yaml.ParseError")<{
   cause: unknown;
   message: string;
 }> {}
@@ -95,7 +95,7 @@ export class YamlParseError extends TaggedError("Yaml.ParseError")<{
  *
  * @category errors
  */
-export class YamlStringifyError extends TaggedError("Yaml.StringifyError")<{
+export class YamlStringifyError extends /* @__PURE__ */ TaggedError("Yaml.StringifyError")<{
   cause: unknown;
   message: string;
 }> {}

@@ -100,7 +100,7 @@ export const decode = <S extends StandardSchemaV1>(
  * ```ts
  * for await (const chunk of HttpBody.stream(res)) {
  *   if (!chunk.ok) break;
- *   process(chunk.value);
+ *   console.log(chunk.value.byteLength);
  * }
  * ```
  * @category readers

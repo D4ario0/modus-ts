@@ -22,13 +22,16 @@ import * as Utf8 from "modus.ts/Utf8";
 /** The RFC 9285 alphabet, indexed by base45 digit value (0..44). */
 export const alphabet = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ $%*+-./:";
 
-const codes = Uint8Array.from(alphabet, (c) => c.charCodeAt(0));
+const codes = /* @__PURE__ */ Uint8Array.from(alphabet, (c) => c.charCodeAt(0));
 
 // Inverse lookup by char code; -1 marks "not in alphabet".
-const values = new Int8Array(128).fill(-1);
-for (let i = 0; i < alphabet.length; i++) values[alphabet.charCodeAt(i)] = i;
+const values = /* @__PURE__ */ (() => {
+  const table = new Int8Array(128).fill(-1);
+  for (let i = 0; i < alphabet.length; i++) table[alphabet.charCodeAt(i)] = i;
+  return table;
+})();
 
-const ascii = new TextDecoder();
+const ascii = /* @__PURE__ */ new TextDecoder();
 
 const valueAt = (s: string, i: number): number => {
   const code = s.charCodeAt(i);

@@ -19,7 +19,7 @@ import { Result, TaggedError } from "modus.ts/Result";
 import * as Utf8 from "modus.ts/Utf8";
 
 /** Host I/O failure. `code` is the DOMException name. */
-export class FileSystemError extends TaggedError("FileSystem.Error")<{
+export class FileSystemError extends /* @__PURE__ */ TaggedError("FileSystem.Error")<{
   operation: string;
   code?: string;
   message: string;
@@ -77,8 +77,9 @@ export const readTextFile = (source: Blob | ReadHandle) =>
  *   handle is aborted, so the file keeps its previous content.
  * @example
  * ```ts
- * const [handle] = await window.showOpenFilePicker();
- * await FileSystem.writeFile(handle, "hello");
+ * function save(handle: FileSystem.WriteHandle) {
+ *   return FileSystem.writeFile(handle, "hello");
+ * }
  * ```
  * @category writing
  */

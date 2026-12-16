@@ -2,6 +2,18 @@
 title: Pkcs12
 ---
 
+## Exporting a key and its chain
+
+```ts
+import { Pkcs12 } from "@modus.ts/pki";
+
+const pfx = Pkcs12.create({ key, certificates: [leafDer, caDer], friendlyName: "Signing Key" }, password);
+```
+
+`Pkcs12.create` writes a PFX in the format OpenSSL 3 exports by default. Tests cover OpenSSL 3.5 and Node's `tls.createSecureContext`. Readers without PBES2 AES support, such as older Windows and Java versions, cannot open it. The key is a shrouded key bag and the certificates are encrypted, both with PBES2 (PBKDF2-HMAC-SHA256, AES-256-CBC, random salts and IVs). An HMAC-SHA256 MAC protects the whole file. The key's certificate must come first. It shares a localKeyId (the SHA-1 of the certificate) and optional friendly name with the key.
+
+Pass `iterations` from 1,000 to 2,000,000. The default 600,000 applies to the key, the certificates and the MAC, so creating a file runs three synchronous derivations of about a second each. Pass `encryptCertificates: false` to store certificates unencrypted and skip one derivation. Omit `key` for a certificate-only store. A key that does not match the first certificate returns `InvalidKey`. Legacy 3DES and RC2 output is not offered.
+
 ## Selecting a signing identity
 
 ```ts
@@ -10,7 +22,7 @@ import { Pkcs12 } from "@modus.ts/pki";
 const signer = Pkcs12.identity(file, password, Date.now() / 1000);
 ```
 
-Use `Pkcs12.selectIdentity(contents, now)` if you already called `parse`. Both return a `Result` with one RSA signing identity, including PKCS#8 and certificate DER, public components, issuer name, decimal serial number and validity bounds. Selection requires a unique matching pair allowed by KeyUsage, then checks validity at the given Unix second. The caller handles trust and revocation and owns the returned private key bytes.
+Use `Pkcs12.selectIdentity(contents, now)` if you already called `parse`. Both return a `Result` with one signing identity (RSA, RSA-PSS, EC or Ed25519), including PKCS#8 and certificate DER, `publicKey`, issuer name, decimal serial number and validity bounds. Selection skips certificates with unhandled critical extensions and requires a unique matching pair allowed by KeyUsage, then checks validity at the given Unix second. Use `Chain.validate` with independently trusted anchors. Enable revocation checks with its `revocation` option. The caller owns the returned private key bytes.
 
 ## Reading every bag
 
@@ -18,10 +30,14 @@ Use `Pkcs12.selectIdentity(contents, now)` if you already called `parse`. Both r
 
 The TypeScript reader accepts SHA-1 and SHA-256 MACs, PBKDF2 with HMAC-SHA1 or HMAC-SHA256, and AES-128/192/256-CBC. The portable reader also handles PBES2 with 3DES-CBC and PKCS#12 SHA-1 PBE with two-key or three-key 3DES, RC2-40 or RC2-128. PBMAC1 remains unsupported.
 
-Parsing is synchronous. The TypeScript reader limits files to 16 MiB, individual iteration counts to two million and total hash block iterations to eight million. A MAC mismatch returns `IntegrityFailed` for either an incorrect password or damaged contents. Keep returned private bytes out of logs and clear them when finished.
+Parsing is synchronous. The TypeScript reader limits files to 16 MiB, individual iteration counts to two million and total hash block iterations to eight million. A MAC mismatch returns `IntegrityFailed` for either an incorrect password or damaged contents. A cipher failure returns `DecryptionFailed`. Keep returned private bytes out of logs and clear them when finished.
 
 3DES and RC2 decryption is built in for old files and is not exported separately. These TypeScript implementations use data-dependent table lookups and do not guarantee constant-time execution.
 
 ## Key derivation
 
 `Pkcs12.deriveKey(hash, password, { salt, purpose, iterations, length })` is the RFC 7292 password KDF. It accepts `Legacy.Hash.sha1` or `Hash.sha256` from `@modus.ts/crypto/Sync`. Choose `"key"`, `"iv"` or `"mac"` as the purpose. The length is 1 to 64 bytes. For this derivation, an empty string includes a two-byte terminator and `null` omits it.
+
+## Asynchronous variants
+
+`Pkcs12.parseAsync`, `Pkcs12.identityAsync` and `Pkcs12.createAsync` take an optional `{ provider }` and run PBES2's PBKDF2 on Web Crypto. The MAC uses the RFC 7292 KDF, which Web Crypto lacks, so it stays in TypeScript, as do legacy 3DES and RC2 files. For an OpenSSL-made AES file at 2,048 iterations, local workerd took 3.8 ms instead of 8.2 ms. `createAsync` at 600,000 iterations still spends about 0.8 s on the MAC.

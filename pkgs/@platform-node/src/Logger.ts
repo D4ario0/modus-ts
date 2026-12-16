@@ -1,18 +1,18 @@
 /**
- * Optional terminal and file sinks. Install `@modus.ts/log` alongside the Node package.
+ * Optional terminal and file sinks for `modus.ts/Log`.
  * @example
  * ```ts
- * import { Logger } from "@modus.ts/log";
+ * import { Logger } from "modus.ts/Log";
  * import { terminal, toFile } from "@modus.ts/node/Logger";
  *
  * const file = toFile("app.jsonl");
- * Logger.create({ sinks: [terminal(), file] }).info("ready");
+ * Logger.make({ sinks: [terminal(), file] }).info("ready");
  * const result = await file.close();
  * ```
  * @module
  */
 import { stdout } from "node:process";
-import { Formatter, Sink } from "@modus.ts/log";
+import { Formatter, Sink } from "modus.ts/Log";
 import { TaggedError } from "modus.ts/Result";
 import { appendFile } from "./FileSystem.ts";
 
@@ -23,7 +23,7 @@ export function terminal(options: Formatter.PrettyOptions = {}): Sink.Sink {
 }
 
 /** Appending a batch to the destination failed. */
-export class FileError extends TaggedError("Logger.FileError")<{
+export class FileError extends /* @__PURE__ */ TaggedError("Logger.FileError")<{
   path: string;
   message: string;
   cause: unknown;

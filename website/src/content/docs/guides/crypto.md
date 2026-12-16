@@ -3,11 +3,17 @@ title: Cryptography
 description: Choose a crypto module, encrypt a message, verify a signature and store passwords with Web Crypto.
 ---
 
-Install `@modus.ts/crypto` alongside `modus.ts`. Import directly from `@modus.ts/crypto` in browsers, Workers and Node. Web Crypto operations return `Promise<Result<…, CryptoError>>`. The shared `SecureRandom` module is synchronous.
+Use these recipes to encrypt data, check signatures, store passwords and generate secure identifiers. Install `@modus.ts/crypto` next to `modus.ts`; it works in browsers, Workers and Node:
+
+```ts
+import { Aead, Hash, Password, SecureRandom, Signature } from "@modus.ts/crypto";
+```
+
+Web Crypto operations return an `AsyncResult<…, CryptoError>`. Await it for a `Result`, or `yield*` it inside an async `Result.gen`. `SecureRandom` is synchronous, for example `SecureRandom.uuidV4()` returns `Result<string, CryptoError>`.
 
 - Use `@modus.ts/crypto/Sync` for synchronous primitives with byte keys: incremental hashing, BLAKE3, ChaCha, scrypt, Ed25519 and ECDSA signatures, X25519 and ECDH. For example, `Hash.sha256("hello")` returns bytes immediately.
 - Use `@modus.ts/pki` for certificates, PKCS#12 keystores, RSA key containers and DER, for example `X509.parse(pem)`. Use `@modus.ts/node/Pki` for certificate signature checks or when you require OpenSSL.
-- `@modus.ts/node/Crypto` is a separate native adapter with its own signatures. For example, its `Hash.digest` returns a synchronous `Result`.
+- `@modus.ts/node/Crypto` is a separate adapter over `node:crypto` with its own signatures. For example, `Hash.digest("SHA-256", bytes)` returns a synchronous `Result`.
 
 Start with the task you have:
 
@@ -30,13 +36,12 @@ Start with the task you have:
 `Aead` uses [AES-GCM](https://developer.mozilla.org/en-US/docs/Web/API/AesGcmParams), which both encrypts a message and detects tampering. The optional *additional data* is not encrypted, but it is authenticated: decryption fails unless the recipient supplies exactly the same bytes. Use it to tie a ciphertext to its context, such as a record type and version.
 
 ```ts
-import { Result } from "modus.ts";
-import { Base64 } from "modus.ts";
+import { Base64, Result } from "modus.ts";
 import { Aead } from "@modus.ts/crypto";
 
 function seal(message: string, key: CryptoKey) {
   return Result.gen(async function* () {
-    const sealed = yield* Result.await(Aead.encrypt(message, key, { additionalData: "notes/v1" }));
+    const sealed = yield* Aead.encrypt(message, key, { additionalData: "notes/v1" });
     return Result.ok({
       iv: Base64.encodeUrl(sealed.iv),
       ciphertext: Base64.encodeUrl(sealed.ciphertext),
@@ -54,9 +59,7 @@ function open(record: { iv: string; ciphertext: string }, key: CryptoKey) {
   return Result.gen(async function* () {
     const iv = yield* Base64.decodeUrl(record.iv);
     const ciphertext = yield* Base64.decodeUrl(record.ciphertext);
-    const bytes = yield* Result.await(Aead.decrypt({ iv, ciphertext }, key, {
-      additionalData: "notes/v1",
-    }));
+    const bytes = yield* Aead.decrypt({ iv, ciphertext }, key, { additionalData: "notes/v1" });
     return Utf8.decode(bytes);
   });
 }
@@ -73,26 +76,26 @@ import { Signature } from "@modus.ts/crypto";
 
 async function check(data: Uint8Array, signature: Uint8Array, publicKey: CryptoKey) {
   const result = await Signature.verify(data, signature, publicKey);
-  return result.match({
-    ok: valid => valid ? "verified" : "mismatch",
-    err: error => error.reason._tag,
-  });
+  return result.fold(
+    valid => (valid ? "verified" : "mismatch"),
+    error => error.reason._tag,
+  );
 }
 ```
 
 ## Store a password
 
-`Password.hash` returns a single string containing a version, a fresh 16-byte salt, the iteration count and a 32-byte hash. Store the whole string. It uses PBKDF2-HMAC-SHA-256, which every Web Crypto host supports, with 600,000 iterations by default. See the [OWASP password storage guidance](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html) when choosing a password storage scheme.
+To create a record, call `await Password.hash(password)`. It returns a single string containing a version, a fresh 16-byte salt, the iteration count and a 32-byte hash. Store the whole string. It uses PBKDF2-HMAC-SHA-256, which every Web Crypto host supports, with 600,000 iterations by default. See the [OWASP password storage guidance](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html) when choosing a password storage scheme.
 
 ```ts
 import { Password } from "@modus.ts/crypto";
 
 async function matches(candidate: string, stored: string) {
   const result = await Password.verify(candidate, stored);
-  return result.match({
-    ok: matched => matched ? "match" : "mismatch",
-    err: error => error.reason._tag,
-  });
+  return result.fold(
+    matched => (matched ? "match" : "mismatch"),
+    error => error.reason._tag,
+  );
 }
 ```
 

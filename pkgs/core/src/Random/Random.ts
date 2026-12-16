@@ -28,7 +28,7 @@ export interface IntOptions {
   readonly halfOpen?: boolean;
 }
 
-const wordSize = 2 ** 32;
+const wordSize = 0x1_0000_0000; // 2 ** 32
 
 function generator(draw: () => number) {
   const word = () => Math.floor(draw() * wordSize);
@@ -133,7 +133,7 @@ const defaults = /* @__PURE__ */ generator(() => Math.random());
  * ```
  * @category sampling
  */
-export const next = defaults.next;
+export const next = /* @__PURE__ */ (() => defaults.next)();
 /**
  * Draw true or false with equal probability.
  *
@@ -144,7 +144,7 @@ export const next = defaults.next;
  * ```
  * @category sampling
  */
-export const nextBoolean = defaults.nextBoolean;
+export const nextBoolean = /* @__PURE__ */ (() => defaults.nextBoolean)();
 /**
  * Draw a safe integer, including both safe-integer endpoints.
  *
@@ -155,7 +155,7 @@ export const nextBoolean = defaults.nextBoolean;
  * ```
  * @category sampling
  */
-export const nextInt = defaults.nextInt;
+export const nextInt = /* @__PURE__ */ (() => defaults.nextInt)();
 /**
  * Draw a floating-point value in `[min, max)`.
  *
@@ -168,7 +168,7 @@ export const nextInt = defaults.nextInt;
  * ```
  * @category sampling
  */
-export const nextBetween = defaults.nextBetween;
+export const nextBetween = /* @__PURE__ */ (() => defaults.nextBetween)();
 /**
  * Round the bounds inward before sampling an integer.
  *
@@ -183,7 +183,7 @@ export const nextBetween = defaults.nextBetween;
  * ```
  * @category sampling
  */
-export const nextIntBetween = defaults.nextIntBetween;
+export const nextIntBetween = /* @__PURE__ */ (() => defaults.nextIntBetween)();
 /**
  * Sample a position uniformly. Repeated values each count as separate entries.
  *
@@ -196,7 +196,7 @@ export const nextIntBetween = defaults.nextIntBetween;
  * ```
  * @category collections
  */
-export const choice = defaults.choice;
+export const choice = /* @__PURE__ */ (() => defaults.choice)();
 /**
  * Shuffle a copy of the input without modifying the original.
  *
@@ -208,4 +208,4 @@ export const choice = defaults.choice;
  * ```
  * @category collections
  */
-export const shuffle = defaults.shuffle;
+export const shuffle = /* @__PURE__ */ (() => defaults.shuffle)();

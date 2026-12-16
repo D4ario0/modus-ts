@@ -24,7 +24,7 @@
 import { Result, TaggedError } from "../Result/Result.ts";
 import { isSafeInteger } from "../Num/Num.ts";
 
-export class RandomBytesError extends TaggedError("Bytes.RandomBytesError")<{
+export class RandomBytesError extends /* @__PURE__ */ TaggedError("Bytes.RandomBytesError")<{
   size: number;
   message: string;
   cause?: unknown;

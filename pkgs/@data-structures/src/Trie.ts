@@ -42,9 +42,9 @@ interface Node<V> {
   readonly children: ReadonlyMap<string, Node<V>>;
 }
 
-const root = Symbol("Trie.root");
+const root = /* @__PURE__ */ Symbol("Trie.root");
 
-const construct = Symbol("Trie.construct");
+const construct = /* @__PURE__ */ Symbol("Trie.construct");
 /**
  * An immutable trie. Create one with {@link make}, {@link from} or {@link empty}.
  *
@@ -175,7 +175,7 @@ export class Trie<V> implements Iterable<[string, V]> {
     return compact(this);
   }
 }
-const create = Trie[construct];
+const create = /* @__PURE__ */ (() => Trie[construct])();
 
 const vacant: Node<never> = { children: new Map() };
 

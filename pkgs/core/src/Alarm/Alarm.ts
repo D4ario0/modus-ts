@@ -29,7 +29,7 @@ export function fromBackend<E>(backend: Backend<E>): Alarm<E> {
 }
 
 /** A scheduled delivery failed after set() accepted the deadline. */
-export class DeliveryError extends TaggedError("Alarm.DeliveryError")<{
+export class DeliveryError extends /* @__PURE__ */ TaggedError("Alarm.DeliveryError")<{
   at: Instant;
   phase: "wait" | "handler";
   cause: unknown;

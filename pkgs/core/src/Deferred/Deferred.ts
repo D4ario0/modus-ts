@@ -15,7 +15,7 @@
  */
 import { AsyncResult, Result } from "../Result/Result.ts";
 
-const brand = Symbol("Deferred");
+const brand = /* @__PURE__ */ Symbol("Deferred");
 
 /** A one-shot result that can be completed exactly once. */
 export interface Deferred<A, E = never> {

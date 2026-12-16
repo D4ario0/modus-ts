@@ -37,6 +37,7 @@ const groups = moduleGroups.map(group => ({
     {groups.map(({ id, label, entries }) => (
       <section aria-labelledby={id}>
         <h2 id={id}>{label}</h2>
+        <p class="install-hint"><code>pnpm add {label}</code></p>
         <div class="module-list">
           {entries.map(({ id, data }) => (
             <a href={`/${id}/`}><strong>{data.title}</strong><span>{data.description}</span></a>

@@ -2,6 +2,7 @@
   "name": "@modus.ts/math",
   "version": "0.1.0",
   "type": "module",
+  "sideEffects": false,
   "exports": {
     ".": "./src/index.ts",
     "./MathError": "./src/MathError.ts",

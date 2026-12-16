@@ -17,6 +17,68 @@ function inspect(certificate: Uint8Array | string, nowSeconds: number) {
 }
 ```
 
-Names use RFC 2253 order. Serial numbers are decimal strings and validity times are Unix seconds. `spki` holds the encoded SubjectPublicKeyInfo for `KeyFormat.decode` from `@modus.ts/crypto`. For rsaEncryption keys, `rsa.modulus` and `rsa.exponent` are unsigned big-endian bytes. Keep the DER input unchanged while using these views.
+Names use RFC 2253 order. `issuerDer` and `subjectDer` preserve the encoded names. Serial numbers are decimal strings and validity times are Unix seconds. `der` holds the complete certificate and `spki` the encoded SubjectPublicKeyInfo. When supported, `publicKey` contains the decoded `Key.PublicKey`. Keep the DER input unchanged while using these views.
 
-`canSign` is true when the KeyUsage extension is absent or includes digitalSignature or nonRepudiation. Evaluate extended key usage, validity and issuer trust separately. Parsing does not verify the certificate signature or chain.
+## Inspect extensions
+
+`extensions` lists raw extensions with their OIDs and critical flags. Parsing preserves certificates with unhandled critical extensions. Reject them when evaluating trust if you cannot process every OID in `unhandledCritical`.
+
+- `canSign` is true when KeyUsage is absent or includes digitalSignature or nonRepudiation. Check `extendedKeyUsage` separately against purpose OIDs such as `X509.Purpose.serverAuth`.
+- `subjectAltName` and `issuerAltName` contain `GeneralName` entries. `subjectKeyId` and `authorityKeyId` help identify keys.
+- `basicConstraints`, `nameConstraints`, `policies` and `qcStatements` describe certificate restrictions and policy information.
+- `crlDistributionPoints` and `authorityInfoAccess` expose locations. Parsing does not fetch them.
+
+## Verify a signature
+
+```ts
+import { X509 } from "@modus.ts/pki";
+
+async function signedBy(leaf: X509.Certificate, issuer: X509.Certificate) {
+  const result = await X509.verify(leaf, issuer);
+  if (!result.ok) return result.error.reason._tag;
+  return result.value; // false means the signature did not match
+}
+```
+
+Pass the issuer certificate or a `Key.PublicKey`. Verification checks `signature` over `tbs`, using Web Crypto for RSA PKCS#1 v1.5 and RSA-PSS, and `Sync.Signature` for ECDSA and Ed25519. Pass `{ provider }` to supply a Web Crypto provider. SHA-1 returns `UnsupportedAlgorithm` unless you opt into legacy RSA verification with `{ allowSha1: true }`. ECDSA with SHA-1 is always refused.
+
+A valid signature does not establish a trusted chain. Use `Chain.validate` for path building, CA permissions and validity. Pass `revocation` to enable CRL and OCSP checks. Check intended usage and identity separately.
+
+## Create a certificate
+
+`X509.create(options, issuer)` signs a new v3 certificate and returns its DER. Omit `issuer.certificate` to self-sign.
+
+```ts
+import { Key, X509 } from "@modus.ts/pki";
+
+async function smallCa(now: number) {
+  const rootKey = (await Key.generate({ type: "EC", curve: "P-384" })).getOrThrow();
+  const rootDer = (await X509.create({
+    subject: [{ type: "O", value: "Example" }, { type: "CN", value: "Example Root" }],
+    notBefore: now, notAfter: now + 10 * 365 * 86400,
+    basicConstraints: { ca: true, pathLength: 0 }, keyUsage: ["keyCertSign", "cRLSign"],
+  }, { key: rootKey })).getOrThrow();
+  const root = X509.parse(rootDer).getOrThrow();
+
+  const leafKey = (await Key.generate({ type: "Ed25519" })).getOrThrow();
+  const leafDer = (await X509.create({
+    subject: [{ type: "CN", value: "api.example.com" }], publicKey: leafKey.publicKey,
+    notBefore: now, notAfter: now + 90 * 86400,
+    keyUsage: ["digitalSignature"], extendedKeyUsage: [X509.Purpose.serverAuth],
+    subjectAltName: [{ type: "dns", value: "api.example.com" }],
+  }, { key: rootKey, certificate: root })).getOrThrow();
+  return { root, leafDer, leafKey };
+}
+```
+
+Validity is inclusive Unix seconds, written as UTCTime through 2049 and GeneralizedTime after. The serial number defaults to 159 random bits; pass a positive `bigint` up to 20 bytes to choose one. `subjectKeyId` defaults to the SHA-1 of the subject key bits, and `authorityKeyIdentifier` uses the issuer's key identifier.
+
+Extensions are written when present: `basicConstraints`, `keyUsage` and `nameConstraints` are critical, and `subjectAltName` is critical when the subject is empty. `extendedKeyUsage`, `crlDistributionPoints`, `authorityInfoAccess` and `policies` are not critical. They take the same shapes `X509.parse` returns. IP addresses in `nameConstraints` use prefixes such as `"10.0.0.0/8"`. Use `extra` for any other extension as DER; duplicates fail.
+
+The issuer certificate must belong to the signing key, be a CA, allow `keyCertSign` when KeyUsage is present, and not have path length 0 when issuing another CA. Otherwise the result is `InvalidKey` or `InvalidCertificate`. Invalid fields return `InvalidArgument`. Signature defaults and `signature: { hash, pss, provider }` work as in `Csr.create`. The new certificate is parsed and its signature verified before it is returned. `X509.create` does not check that the validity fits inside the issuer's, and it does not verify requests: check them with `Csr.verify` first.
+
+## Faster verification
+
+`X509.verify` and every verifier built on it (`Chain`, `Crl`, `Ocsp`, `Cms`, `Tsp`) accept two options:
+- `ecdsa: "web"` moves ECDSA from the TypeScript implementation to Web Crypto. Both accept high-S signatures and reject malformed DER the same way. In local workerd, a P-256 verification dropped from about 1.5 ms to 0.16 ms.
+- `cache: X509.signatureCache({ maxEntries })` remembers valid signatures across calls in a bounded LRU. A hit skips the public-key operation and nothing else. Clear it with `cache.clear()`.

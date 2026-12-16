@@ -1,20 +1,23 @@
 import { ten } from "../Num/_arithmetic.ts";
 import { Temporal } from "./Temporal.ts";
 
-const units = new Map<string, bigint>();
-for (const [short, name, nanos] of [
-  ["w", "week", 604_800_000_000_000n],
-  ["d", "day", 86_400_000_000_000n],
-  ["h", "hour", 3_600_000_000_000n],
-  ["m", "minute", 60_000_000_000n],
-  ["s", "second", 1_000_000_000n],
-  ["ms", "millisecond", 1_000_000n],
-  ["us", "microsecond", 1_000n],
-  ["ns", "nanosecond", 1n],
-] as const) {
-  units.set(short, nanos).set(name, nanos).set(name + "s", nanos);
-}
-units.set("µs", 1_000n);
+const units = /* @__PURE__ */ (() => {
+  const units = new Map<string, bigint>();
+  for (const [short, name, nanos] of [
+    ["w", "week", 604_800_000_000_000n],
+    ["d", "day", 86_400_000_000_000n],
+    ["h", "hour", 3_600_000_000_000n],
+    ["m", "minute", 60_000_000_000n],
+    ["s", "second", 1_000_000_000n],
+    ["ms", "millisecond", 1_000_000n],
+    ["us", "microsecond", 1_000n],
+    ["ns", "nanosecond", 1n],
+  ] as const) {
+    units.set(short, nanos).set(name, nanos).set(name + "s", nanos);
+  }
+  units.set("µs", 1_000n);
+  return units;
+})();
 
 export function parseDurationText(input: string): Temporal.Duration {
   const text = input.trim();

@@ -34,7 +34,7 @@ import type { StandardSchemaV1 } from "../Schema/Schema.ts";
  *
  * @category errors
  */
-export class JsonError extends TaggedError("Json.JsonError")<{
+export class JsonError extends /* @__PURE__ */ TaggedError("Json.JsonError")<{
   cause: unknown;
   message: string;
 }> {}

@@ -549,7 +549,7 @@ export const takeLeft = (v: string, n: number) => v.slice(0, Math.max(0, n));
 export const takeRight = (v: string, n: number) =>
   n >= 1 ? v.slice(-Math.floor(n)) : "";
 
-export class InvalidLength extends TaggedError("Str.InvalidLength")<{
+export class InvalidLength extends /* @__PURE__ */ TaggedError("Str.InvalidLength")<{
   length: number;
   message: string;
   cause?: unknown;

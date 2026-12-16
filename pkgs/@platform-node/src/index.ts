@@ -6,7 +6,7 @@
  * ```ts
  * import { FileSystem, Path, Crypto } from "@modus.ts/node";
  * const file = await FileSystem.readFile(Path.join("data", "invoice.xml"));
- * const fingerprint = file.map(bytes => Crypto.Hash.digest("SHA-256", bytes)).map(d => d.map(b => b.toHex()));
+ * const fingerprint = file.flatMap(bytes => Crypto.Hash.digest("SHA-256", bytes)).map(hash => hash.toHex());
  * ```
  * @module
  */

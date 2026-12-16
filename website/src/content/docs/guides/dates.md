@@ -1,114 +1,116 @@
 ---
 title: Dates and time zones
-description: Show one moment in several cities, schedule a local time, and handle daylight-saving changes.
+description: Parse dates and times with typed errors, show one moment in several cities, schedule a local time and handle daylight-saving changes.
 ---
 
-Time handling gets easier once you separate two ideas:
+Use these recipes when you need to read dates from text, convert between time zones or pin a local time to a real moment. Everything comes from the core package:
 
-- **An instant** is a moment that happens at the same time everywhere, such as a product launch at 16:00 UTC.
-- **A local date and time** is what a clock on the wall shows, such as "9:00 on 14 March". It only becomes a moment once you say *which* wall: Tokyo, Paris or Mexico City.
+```ts
+import { DateTime, Result, Temporal } from "modus.ts";
+```
 
-Modus has one module for each piece. [Instant](/api/instant/) holds moments. [Date](/api/date/), [Time](/api/time/) and [DateTime](/api/datetime/) hold local values. All four are built on [Temporal](https://tc39.es/proposal-temporal/docs/). Modus uses the native implementation when the runtime has one and a bundled polyfill otherwise, and never modifies the global object.
+Modus does not wrap date arithmetic. `Temporal` is the standard [Temporal API](https://tc39.es/proposal-temporal/docs/), re-exported from a vendored copy of `temporal-polyfill` without touching the global object. `DateTime` adds parsers that return a `Result` instead of throwing: `parseDate`, `parseTime`, `parseDateTime`, `parseZonedDateTime`, `parseInstant` and `parseDuration`. Once you have a Temporal value, use its own methods.
+
+Two ideas keep time handling straight:
+
+- An instant is one moment everywhere, such as a launch at 16:00 UTC (`Temporal.Instant`).
+- A local date and time is what a wall clock shows, such as 9:00 on 14 March (`Temporal.PlainDateTime`). It only becomes a moment once you say which wall.
+
+## Parse a date from user input
+
+```ts
+const due = DateTime.parseDate("2024-02-29");
+// Result<Temporal.PlainDate, DateTime.DateError>
+
+if (due.ok) due.value.add({ days: 1 }).toString(); // "2024-03-01"
+
+DateTime.parseDate("2024-02-30").ok; // false
+```
+
+Each parser has its own error class (`DateTime.DateError`, `DateTime.TimeError`, `DateTime.InstantError` and so on), with the original `input` and the underlying `cause`.
 
 ## Show one moment in several cities
 
-A launch is scheduled for 16:00 UTC on 15 June 2025. Here is what the clocks in three offices show at that moment:
+A launch happens at 16:00 UTC on 15 June 2025. What do the clocks in three offices show?
 
 ```ts
-import { Instant } from "modus.ts";
-
-const launch = Instant.fromEpochMilliseconds(Date.UTC(2025, 5, 15, 16, 0)).unwrap();
-
-Instant.format(launch, { timeZone: "Asia/Tokyo", smallestUnit: "minute" });
-// Ok("2025-06-16T01:00+09:00")
-Instant.format(launch, { timeZone: "Europe/Paris", smallestUnit: "minute" });
-// Ok("2025-06-15T18:00+02:00")
-Instant.format(launch, { timeZone: "America/Mexico_City", smallestUnit: "minute" });
-// Ok("2025-06-15T10:00-06:00")
+const offices = DateTime.parseInstant("2025-06-15T16:00:00Z").map(launch => ({
+  tokyo: launch.toZonedDateTimeISO("Asia/Tokyo").toPlainDateTime().toString(),
+  paris: launch.toZonedDateTimeISO("Europe/Paris").toPlainDateTime().toString(),
+  mexicoCity: launch.toZonedDateTimeISO("America/Mexico_City").toPlainDateTime().toString(),
+}));
+// Ok({
+//   tokyo:      "2025-06-16T01:00:00",
+//   paris:      "2025-06-15T18:00:00",
+//   mexicoCity: "2025-06-15T10:00:00",
+// })
 ```
 
-The moment is the same, but in Tokyo it already falls on the next day. When the calendar date is all you need, ask for it directly:
+In Tokyo the launch already falls on the next day. Call `.toPlainDate()` on the zoned value when the calendar date is all you need.
 
-```ts
-Instant.toDate(launch, "Asia/Tokyo").unwrap().toString();   // "2025-06-16"
-Instant.toDate(launch, "Europe/Paris").unwrap().toString(); // "2025-06-15"
-```
-
-Without a `timeZone`, `Instant.format` writes UTC: `"2025-06-15T16:00:00Z"`.
+`toZonedDateTimeISO` throws a `RangeError` for an unknown zone name. If the zone comes from user input, wrap the call in `Result.try`.
 
 ## Schedule a meeting in local time
 
-The Mexico City team holds its weekly call at 9:00 local time. Where does that land for colleagues in Paris and Tokyo? Build the local time, pin it to Mexico City to get an instant, then read that instant on the other clocks:
+The Mexico City team meets at 9:00 local time. Where does that land in Paris and Tokyo? Parse the local values, pin them to Mexico City, then read the same moment in the other zones:
 
 ```ts
-import { Date as CalendarDate, DateTime, Result, Time } from "modus.ts";
-
 const call = Result.gen(function* () {
-  const day = yield* CalendarDate.parse("2025-03-14");
-  const clock = yield* Time.parse("09:00");
-  const local = DateTime.combine(day, clock);
+  const day = yield* DateTime.parseDate("2025-03-14");
+  const time = yield* DateTime.parseTime("09:00");
+  const meeting = yield* Result.try(() => day.toZonedDateTime({ timeZone: "America/Mexico_City", plainTime: time }));
 
-  const instant = yield* DateTime.toInstant(local, "America/Mexico_City");
-  const paris = yield* DateTime.fromInstant(instant, "Europe/Paris");
-  const tokyo = yield* DateTime.fromInstant(instant, "Asia/Tokyo");
-
-  return Result.ok({ utc: instant.toString(), paris: paris.toString(), tokyo: tokyo.toString() });
+  return {
+    utc: meeting.toInstant().toString(),
+    paris: meeting.withTimeZone("Europe/Paris").toPlainDateTime().toString(),
+    tokyo: meeting.withTimeZone("Asia/Tokyo").toPlainDateTime().toString(),
+  };
 });
-
-call.unwrap();
-// {
+// Ok({
 //   utc:   "2025-03-14T15:00:00Z",
 //   paris: "2025-03-14T16:00:00",
 //   tokyo: "2025-03-15T00:00:00",   (midnight, the next day)
-// }
+// })
 ```
-
-Import `Date` under another name, such as `CalendarDate`, so it doesn't shadow JavaScript's global `Date`.
-
-Parsing can fail, and so can `toInstant` and `fromInstant` (for example, given an unknown time zone), so those calls return Results. `DateTime.combine`, `DateTime.toDate` and `DateTime.toTime` cannot fail and return Temporal values directly.
 
 ## Handle daylight-saving changes
 
-Paris moves its clocks twice a year, which makes some local times tricky:
+Paris moves its clocks twice a year:
 
-- On **30 March 2025** clocks jump from 02:00 to 03:00, so **02:30 never happens**.
-- On **26 October 2025** clocks fall back from 03:00 to 02:00, so **02:30 happens twice**.
+- On 30 March 2025 clocks jump from 02:00 to 03:00, so 02:30 never happens.
+- On 26 October 2025 clocks fall back from 03:00 to 02:00, so 02:30 happens twice.
 
-By default, Temporal quietly picks an answer: it moves a missing time forward and takes the first of two repeated times. When a guess could cause harm, such as for an alarm or a billing cut-off, pass `disambiguation: "reject"` to get an error instead:
+By default Temporal picks an answer: it moves a missing time forward and takes the first of two repeated times. When a guess could cause harm, such as for a billing cut-off, pass `disambiguation: "reject"`. Temporal then throws, and `Result.try` turns that into an error value:
 
 ```ts
-import { DateTime, Result } from "modus.ts";
-
 const reminder = Result.gen(function* () {
-  const local = yield* DateTime.parse("2025-10-26T02:30");
-  const instant = yield* DateTime.toInstant(local, "Europe/Paris", {
-    disambiguation: "reject",
-  });
-  return Result.ok(instant);
+  const local = yield* DateTime.parseDateTime("2025-10-26T02:30");
+  return yield* Result.try(() => local.toZonedDateTime("Europe/Paris", { disambiguation: "reject" }));
 });
 
-reminder.isErr(); // true: 02:30 happens twice that night
+reminder.ok; // false: 02:30 happens twice that night
 ```
 
-Once you know which occurrence you mean, ask for it explicitly:
+Once you know which occurrence you mean, ask for it:
 
 ```ts
-const local = DateTime.parse("2025-10-26T02:30").unwrap();
+const local = DateTime.parseDateTime("2025-10-26T02:30").getOrThrow();
 
-DateTime.toInstant(local, "Europe/Paris", { disambiguation: "earlier" }); // Ok(2025-10-26T00:30:00Z)
-DateTime.toInstant(local, "Europe/Paris", { disambiguation: "later" });   // Ok(2025-10-26T01:30:00Z)
+local.toZonedDateTime("Europe/Paris", { disambiguation: "earlier" }).toInstant().toString(); // "2025-10-26T00:30:00Z"
+local.toZonedDateTime("Europe/Paris", { disambiguation: "later" }).toInstant().toString();   // "2025-10-26T01:30:00Z"
 ```
 
-Not every zone has these changes. Mexico City abolished daylight saving time in 2022, so every local time there maps to exactly one instant. Don't rely on that in your code, though: always pass an IANA zone name such as `"America/Mexico_City"` instead of a fixed offset like `"-06:00"`. Time zone rules change, and the zone database keeps track of those changes for you.
+Always pass an IANA zone name such as `"America/Mexico_City"` rather than a fixed offset like `"-06:00"`. Zone rules change (Mexico dropped daylight saving time in 2022), and the zone database tracks those changes for you.
 
-## Which function do I need?
+## Which call do I need?
 
 | You have | You want | Use |
 | --- | --- | --- |
-| Milliseconds since 1970 | A moment | [Instant.fromEpochMilliseconds](/api/instant/#fromepochmilliseconds) |
-| A moment | A timestamp for one city | [Instant.format](/api/instant/#format) with `timeZone` |
-| A moment | The calendar date in one city | [Instant.toDate](/api/instant/#todate) or [Date.fromInstant](/api/date/#frominstant) |
-| A moment | The wall-clock time in one city | [DateTime.fromInstant](/api/datetime/#frominstant) |
-| A date and a time | One local value | [DateTime.combine](/api/datetime/#combine) |
-| A local value and a city | A moment | [DateTime.toInstant](/api/datetime/#toinstant) |
-| A local value and a city | A value that keeps its zone | [DateTime.toZoned](/api/datetime/#tozoned) |
+| ISO text | A typed value or an error | `DateTime.parseDate`, `parseTime`, `parseDateTime`, `parseZonedDateTime`, `parseInstant`, `parseDuration` |
+| Milliseconds since 1970 | A moment | `Temporal.Instant.fromEpochMilliseconds(ms)` |
+| A moment | The wall clock in one city | `instant.toZonedDateTimeISO(zone)` |
+| A date and a time | A moment in one city | `date.toZonedDateTime({ timeZone, plainTime })` |
+| A local date-time | A moment in one city | `dateTime.toZonedDateTime(zone, { disambiguation })` |
+| A zoned value | The same moment in another city | `zoned.withTimeZone(zone)` |
+
+For time-driven work rather than date values, see the `Clock` (system and manual time), `Cron` (calendar recurrence), `Alarm` (one-shot timers) and `Schedule` (retry policies) modules in the core package.

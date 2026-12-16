@@ -3,7 +3,14 @@ title: Making HTTP requests
 description: Fetch JSON with typed failures, validate responses, define named routes and handle cookies.
 ---
 
-[HttpClient](/api/httpclient/) is a thin layer over the native `fetch`. Instead of throwing, it returns a `Result` with a distinct error for each problem: network failure, cancellation, timeout, an error status or invalid JSON.
+Use these recipes to call HTTP APIs, read request bodies and handle cookies without `try`/`catch`. Install `@modus.ts/http` next to `modus.ts`:
+
+```ts
+import { Cookies, FormData, HttpBody, HttpClient, HttpStatus, Url } from "@modus.ts/http";
+import * as MediaType from "@modus.ts/http/MediaType";
+```
+
+`HttpClient` is a thin layer over the native `fetch`. Instead of throwing, it returns an `AsyncResult` with a distinct error for each problem: network failure, cancellation, timeout, an error status or invalid JSON. Await it to get a `Result`, or `yield*` it inside an async `Result.gen`.
 
 ## Fetch and validate JSON
 
@@ -20,34 +27,34 @@ const result = await HttpClient.fetch("https://example.com/users/1", {
   timeoutMs: 5000,
 });
 
-result.match({
-  ok: user => console.log(user.name),
-  err: error => console.error(error._tag, error.message),
-});
+result.fold(
+  user => console.log(user.name),
+  error => console.error(error._tag, error.message),
+);
 ```
 
 A plain object or array passed as `body` is sent as JSON, with `Content-Type: application/json` unless you set another. Native bodies such as `FormData` or `Blob` pass through unchanged.
 
-## Media types
+## Check a Content-Type
 
 Use `MediaType` constants with native headers and framework response builders.
 The helpers inspect a single Content-Type value and leave the body unread.
 
 ```ts
-import { MediaType } from "@modus.ts/http";
+import * as MediaType from "@modus.ts/http/MediaType";
 
 const headers = new Headers({ "Content-Type": MediaType.xml });
 const contentType = headers.get("content-type");
 MediaType.isXml(contentType); // true
 MediaType.isJson("application/problem+json"); // true
-MediaType.parse("text/csv; charset=UTF-8").unwrap().parameters.charset; // "UTF-8"
+MediaType.parse("text/csv; charset=UTF-8").getOrThrow().parameters.charset; // "UTF-8"
 ```
 
 Missing or malformed values return `Err(MediaType.ParseError)` from `parse` and
 `false` from the predicates. For XML, request `as: "text"` and pass the resulting
 string to `Xml.parse` from `@modus.ts/encoding`.
 
-## Forms and uploads
+## Send and read forms
 
 Pass a native form as the request body. Fetch sets the multipart boundary, so
 leave the Content-Type header unset.
@@ -72,7 +79,7 @@ schema for this upload is `z.object({ title: z.array(z.string()).length(1), atta
 `set`, `append` and `remove` return copies. `merge` concatenates forms in order and
 keeps duplicate names.
 
-## Query parameters, authentication and retries
+## Add query parameters, authentication and retries
 
 Use the same options on a single fetch or a client. A route's query schema checks the
 caller's fields before dispatch. Its transformed values override client defaults.
@@ -124,7 +131,7 @@ const search = (token: string) => searchClient(async () => token).search({
   when available. Raw response mode treats every status as success.
   Route parameter and input validation failures return before these hooks run.
 
-## Choose how the body is read
+## Read the body as text or bytes
 
 The `as` option chooses how the body is read, and defaults to `"json"`. Every mode except `"response"` also checks the status, so a 404 arrives as a `NotFoundError` rather than a body you have to inspect. Status codes without their own error type become a `StatusError`.
 
@@ -141,7 +148,7 @@ const page = await HttpClient.fetch("https://example.com/", { as: "text" });
 
 ## Keep the response
 
-With `as: "response"`, every HTTP status counts as `Ok`, and only transport failures are errors. Add [checkStatus](/api/httpclient/#checkstatus) when you want to accept only 2xx. Status errors keep the response, so you can still read the error body.
+With `as: "response"`, every HTTP status counts as `Ok`, and only transport failures are errors. Add `HttpClient.checkStatus` when you want to accept only 2xx. Status errors keep the response, so you can still read the error body.
 
 ```ts
 import { Result } from "modus.ts";
@@ -149,7 +156,7 @@ import { HttpBody, HttpClient } from "@modus.ts/http";
 
 const readText = (url: URL) =>
   Result.gen(async function* () {
-    const response = yield* Result.await(HttpClient.fetch(url, { as: "response", timeoutMs: 5000 }));
+    const response = yield* HttpClient.fetch(url, { as: "response", timeoutMs: 5000 });
     const ok = yield* HttpClient.checkStatus(response);
     return HttpBody.text(ok);
   });
@@ -159,7 +166,7 @@ The timeout covers reading the body too. A body can only be read once. To read i
 
 ## Define named routes
 
-[create](/api/httpclient/#create) builds a typed client whose routes share a base URL and default options. Write `:name` for a path parameter. Parameter values are URL-encoded, and empty values, `.` and `..` are rejected.
+`HttpClient.make` builds a typed client whose routes share a base URL and default options. Write `:name` for a path parameter. Parameter values are URL-encoded, and empty values, `.` and `..` are rejected.
 
 ```ts
 const api = HttpClient.make({
@@ -184,7 +191,7 @@ Each route gets its own argument and result types. An `input` schema validates `
 
 ## Read and write cookies
 
-[Cookies](/api/cookies/) reads and writes cookie header values. It does not keep a cookie jar between requests.
+`Cookies` reads and writes cookie header values. It does not keep a cookie jar between requests.
 
 | Task | Helper | Header |
 | --- | --- | --- |
@@ -214,7 +221,7 @@ cookies.city;  // "New York"
 
 ### Set and expire cookies in one response
 
-This handler saves a theme for one hour and clears an outdated cookie. `Result.all` combines both cookies into one Result, so a single `match` decides the response. Use `headers.append` for each cookie, because `set` would replace the earlier one. To expire a cookie, use the same path and domain it was set with.
+This handler saves a theme for one hour and clears an outdated cookie. `Result.all` combines both cookies into one Result, so a single `fold` decides the response. Use `headers.append` for each cookie, because `set` would replace the earlier one. To expire a cookie, use the same path and domain it was set with.
 
 ```ts
 import { Result } from "modus.ts";
@@ -222,19 +229,19 @@ import { Cookies } from "@modus.ts/http";
 
 function saveTheme(theme: "dark" | "light") {
   const scope = { path: "/" };
-  const cookies = Result.all([
+  const cookies = Result.all(
     Cookies.serialize("theme", theme, { ...scope, maxAge: 3600, sameSite: "lax" }),
     Cookies.remove("oldTheme", scope),
-  ]);
+  );
 
-  return cookies.match({
-    ok: values => {
+  return cookies.fold(
+    values => {
       const headers = new Headers();
       for (const value of values) headers.append("Set-Cookie", value);
       return new Response(null, { status: 204, headers });
     },
-    err: error => new Response(`Could not save theme: ${error.reason._tag}`, { status: 500 }),
-  });
+    error => new Response(`Could not save theme: ${error.reason._tag}`, { status: 500 }),
+  );
 }
 ```
 
@@ -248,7 +255,7 @@ import { Cookies, HttpClient } from "@modus.ts/http";
 
 const response = await Result.gen(async function* () {
   const cookie = yield* Cookies.stringify({ city: "New York", theme: "dark" });
-  return HttpClient.fetch("https://example.com/preferences", {
+  return yield* HttpClient.fetch("https://example.com/preferences", {
     as: "response",
     headers: { Cookie: cookie }, // city=New%20York; theme=dark
   });

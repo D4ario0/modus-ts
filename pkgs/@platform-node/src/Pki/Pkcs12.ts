@@ -9,7 +9,7 @@ import { pbkdf2 } from "../Crypto/Kdf.ts";
 export type { Bag, Contents } from "@modus.ts/pki/internal/pkcs12";
 
 // Native 3DES for old keystores only. Not exported: new code has no reason to choose 3DES.
-const tripleDesCbc = cbc("Pkcs12.tripleDesCbc", n => ({ 16: "des-ede-cbc", 24: "des-ede3-cbc" })[n], 8);
+const tripleDesCbc = /* @__PURE__ */ cbc("Pkcs12.tripleDesCbc", n => ({ 16: "des-ede-cbc", 24: "des-ede3-cbc" })[n], 8);
 
 // Some Workers runtimes expose node:crypto without OpenSSL's legacy ciphers.
 // Choose the implementation before decryption, never retry on a padding error.
@@ -28,12 +28,12 @@ function hasCiphers(...names: string[]) {
  * bag attributes and works on runtimes without Node 26.10's `parsePKCS12`.
  * RC2 and unavailable 3DES use the portable implementation.
  */
-export const parse = reader({
+export const parse = /* @__PURE__ */ (() => reader({
   aes: aesCbc.decrypt,
   // Without native 3DES the shared reader falls back to its portable implementation.
   tripleDes: hasCiphers("des-ede-cbc", "des-ede3-cbc") ? tripleDesCbc.decrypt : undefined,
   pbkdf2,
-});
+}))();
 
 export type { IdentityOptions } from "./internalIdentity.ts";
 export { selectIdentity, type Identity } from "@modus.ts/pki/internal/pkcs12";
@@ -44,4 +44,4 @@ export { selectIdentity, type Identity } from "@modus.ts/pki/internal/pkcs12";
  * costs, opt into Node's first-key parser when available. Never retry failures.
  * Certificate trust and revocation checks are the caller's responsibility.
  */
-export const identity = makeIdentity(parse, (crypto as { parsePKCS12?: NativeParser }).parsePKCS12);
+export const identity = /* @__PURE__ */ (() => makeIdentity(parse, (crypto as { parsePKCS12?: NativeParser }).parsePKCS12))();

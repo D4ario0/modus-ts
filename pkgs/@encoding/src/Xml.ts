@@ -74,12 +74,12 @@ export interface ParseOptions {
 const NAME_START =
   "A-Z_a-z\\u00C0-\\u00D6\\u00D8-\\u00F6\\u00F8-\\u02FF\\u0370-\\u037D\\u037F-\\u1FFF\\u200C-\\u200D" +
   "\\u2070-\\u218F\\u2C00-\\u2FEF\\u3001-\\uD7FF\\uF900-\\uFDCF\\uFDF0-\\uFFFD\\u{10000}-\\u{EFFFF}";
-const NAME_CHAR = `${NAME_START}\\-.0-9\\u00B7\\u0300-\\u036F\\u203F-\\u2040`;
-const NCNAME_SOURCE = `[${NAME_START}][${NAME_CHAR}]*`;
+const NAME_CHAR = /* @__PURE__ */ (() => `${NAME_START}\\-.0-9\\u00B7\\u0300-\\u036F\\u203F-\\u2040`)();
+const NCNAME_SOURCE = /* @__PURE__ */ (() => `[${NAME_START}][${NAME_CHAR}]*`)();
 /** A name without a prefix: a namespace prefix or a local name. */
-const NCNAME = new RegExp(`^${NCNAME_SOURCE}$`, "u");
+const NCNAME = /* @__PURE__ */ (() => new RegExp(`^${NCNAME_SOURCE}$`, "u"))();
 /** An element or attribute name, `local` or `prefix:local`. */
-const QNAME = new RegExp(`^(?:${NCNAME_SOURCE}:)?${NCNAME_SOURCE}$`, "u");
+const QNAME = /* @__PURE__ */ (() => new RegExp(`^(?:${NCNAME_SOURCE}:)?${NCNAME_SOURCE}$`, "u"))();
 const NAME_END = /[ \t\n\r/>=<"'&]/;
 
 // XML 1.0 Char: TAB, LF, CR, U+0020–U+D7FF, U+E000–U+FFFD, U+10000–U+10FFFF. A lone surrogate
@@ -95,14 +95,20 @@ const findInvalid = (t: string): RegExpExecArray | null =>
 
 // ASCII name characters: bit 1 = may start a name, bit 2 = may continue one. ":" and everything
 // outside ASCII are left to the full QNAME check.
-const ASCII_NAME = new Uint8Array(128);
-for (let c = 0; c < 128; c++) {
-  if ((c >= 65 && c <= 90) || (c >= 97 && c <= 122) || c === 95) ASCII_NAME[c] = 3;
-  else if ((c >= 48 && c <= 57) || c === 45 || c === 46) ASCII_NAME[c] = 2;
-}
+const ASCII_NAME = /* @__PURE__ */ (() => {
+  const table = new Uint8Array(128);
+  for (let c = 0; c < 128; c++) {
+    if ((c >= 65 && c <= 90) || (c >= 97 && c <= 122) || c === 95) table[c] = 3;
+    else if ((c >= 48 && c <= 57) || c === 45 || c === 46) table[c] = 2;
+  }
+  return table;
+})();
 // Characters that end a name: space, TAB, LF, CR, / > = < " ' &
-const NAME_STOP = new Uint8Array(128);
-for (const c of [32, 9, 10, 13, 47, 62, 61, 60, 34, 39, 38]) NAME_STOP[c] = 1;
+const NAME_STOP = /* @__PURE__ */ (() => {
+  const table = new Uint8Array(128);
+  for (const c of [32, 9, 10, 13, 47, 62, 61, 60, 34, 39, 38]) table[c] = 1;
+  return table;
+})();
 
 const isChar = (code: number) =>
   code === 0x9 ||

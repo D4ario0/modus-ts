@@ -52,7 +52,7 @@ import type { StandardSchemaV1 } from "modus.ts/Schema";
 
 type Table = Record<string, unknown>
 
-const hasOwn = Object.prototype.hasOwnProperty
+const hasOwn = /* @__PURE__ */ (() => Object.prototype.hasOwnProperty)();
 const makeTable = (): Table => Object.create(null)
 const isTable = (value: unknown): value is Table =>
   typeof value === "object" && value !== null && !Array.isArray(value) && !(value instanceof Date)

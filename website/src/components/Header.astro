@@ -8,7 +8,7 @@ const path = Astro.url.pathname.slice(base.length);
 <div class="bar">
   <a href={`${base}/`} class="brand"><img src={`${base}/favicon.svg`} width="34" height="34" alt=""/>Modus</a>
   <nav aria-label="Documentation">
-    <a href={`${base}/docs/guides/`} aria-current={/^\/(docs\/)?guides(\/|$)/.test(path) ? 'location' : undefined}>Guides</a>
+    <a href={`${base}/guides/start/`} aria-current={/^\/(docs\/)?guides(\/|$)/.test(path) ? 'location' : undefined}>Guides</a>
     <a href={`${base}/docs/references/`} aria-current={/^\/(docs\/references|api)(\/|$)/.test(path) ? 'location' : undefined}>References</a>
   </nav>
   <div class="search"><Search /></div>
