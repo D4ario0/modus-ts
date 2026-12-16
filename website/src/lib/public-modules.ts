@@ -65,13 +65,13 @@ const statements: Record<string, string> = {
   'crypto/Sync': 'import * as Sync from "@modus.ts/crypto/Sync";',
   'http/HttpError': 'import { isHttpError, type HttpError } from "@modus.ts/http";',
   'http/HttpSessions': 'import * as HttpSessions from "@modus.ts/http/HttpSessions";',
-  'persistence/KeyValueStore': 'import { KeyValueStore, MemoryKeyValueStore } from "@modus.ts/persistence";',
+  'persistence/KeyValueStore': 'import { type KeyValueStore, MemoryKeyValueStore } from "@modus.ts/persistence";',
   'persistence/CacheAside': 'import { cacheAside, SingleFlight } from "@modus.ts/persistence";',
   'persistence/CacheCodec': 'import { jsonCodec, schemaCodec } from "@modus.ts/persistence";',
   'persistence/TypedCache': 'import { TypedCache } from "@modus.ts/persistence";',
   'persistence/Key': 'import { defineKey, TupleKeyring } from "@modus.ts/persistence";',
-  'persistence/BlobStorage': 'import { BlobStorage, MemoryBlobStorage } from "@modus.ts/persistence";',
-  'persistence/RateLimiter': 'import { RateLimiter, MemoryRateLimiter } from "@modus.ts/persistence";',
+  'persistence/BlobStorage': 'import { type BlobStorage, MemoryBlobStorage } from "@modus.ts/persistence";',
+  'persistence/RateLimiter': 'import { type RateLimiter, MemoryRateLimiter } from "@modus.ts/persistence";',
   'persistence/PersistenceError': 'import { isPersistenceError } from "@modus.ts/persistence";',
 };
 

@@ -3,7 +3,7 @@ title: Caching and storage ports
 description: Implement key-value, blob and rate-limit adapters, build typed keys and cache loaders with cache-aside.
 ---
 
-`@modus.ts/persistence` defines small base classes for storage backends and caching helpers that work with any of them.
+`@modus.ts/persistence` defines interfaces for storage backends and caching helpers that work with any of them.
 
 ```sh
 pnpm add modus.ts @modus.ts/persistence
@@ -11,13 +11,13 @@ pnpm add modus.ts @modus.ts/persistence
 
 ## Write an adapter
 
-Extend `KeyValueStore` and implement `get`, `set` and `delete`. TTLs are in seconds. Adapter methods return plain promises; the caching helpers turn rejections into typed errors. Add backend-specific operations such as atomic counters on your subclass.
+Implement `KeyValueStore` with `get`, `set` and `delete`. TTLs are in seconds. Adapter methods return plain promises; the caching helpers turn rejections into typed errors. Add backend-specific operations such as atomic counters on your adapter.
 
 ```ts
-import { KeyValueStore } from "@modus.ts/persistence";
+import type { KeyValueStore } from "@modus.ts/persistence";
 
-class KvStore extends KeyValueStore<string> {
-  constructor(private readonly kv: KVNamespace) { super(); }
+class KvStore implements KeyValueStore<string> {
+  constructor(private readonly kv: KVNamespace) {}
   async get(key: string) { return (await this.kv.get(key)) ?? undefined; }
   async set(key: string, value: string, ttlSeconds?: number) {
     await this.kv.put(key, value, ttlSeconds === undefined ? {} : { expirationTtl: ttlSeconds });
@@ -26,7 +26,7 @@ class KvStore extends KeyValueStore<string> {
 }
 ```
 
-`BlobStorage` and `RateLimiter` follow the same pattern. `MemoryKeyValueStore`, `MemoryBlobStorage` and `MemoryRateLimiter` cover tests and single-process servers.
+`BlobStorage` and `RateLimiter` follow the same pattern. Use `exists(storage, key)` to check for a blob without fetching its body. `MemoryKeyValueStore`, `MemoryBlobStorage` and `MemoryRateLimiter` cover tests and single-process servers.
 
 ## Cache a loader
 

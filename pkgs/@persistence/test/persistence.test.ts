@@ -7,7 +7,8 @@ import {
   CacheStoreError,
   DuplicateKeyError,
   KeyRegistry,
-  KeyValueStore,
+  type KeyValueStore,
+  exists,
   MemoryBlobStorage,
   MemoryKeyValueStore,
   MemoryRateLimiter,
@@ -23,7 +24,7 @@ import {
   type KeySpec,
 } from "@modus.ts/persistence";
 
-class BetterAuthSecondaryStorage extends KeyValueStore<string> {
+class BetterAuthSecondaryStorage implements KeyValueStore<string> {
   readonly #map = new Map<string, string>();
   async get(key: string) {
     return this.#map.get(key);
@@ -36,7 +37,7 @@ class BetterAuthSecondaryStorage extends KeyValueStore<string> {
   }
 }
 
-test("a subclass implementing get/set/delete works with cacheAside", async () => {
+test("an adapter implementing get/set/delete works with cacheAside", async () => {
   const store = new BetterAuthSecondaryStorage();
   const first = await cacheAside(store, "k", async () => "v", { codec: jsonCodec });
   assert.equal(first.ok && first.value, "v");
@@ -212,7 +213,7 @@ test("MemoryBlobStorage stores copies and pages by key", async () => {
   const got = await blobs.get("a/1");
   assert.deepEqual([...got!.body], [1, 2, 3]);
   assert.deepEqual(await blobs.head("a/1"), { key: "a/1", size: 3, contentType: "text/plain", metadata: { m: "1" }, uploadedAt: 5 });
-  assert.equal(await blobs.exists("nope"), false);
+  assert.equal(await exists(blobs, "a/1"), true);
 
   const page1 = await blobs.list({ prefix: "a/", limit: 1 });
   assert.deepEqual(page1.objects.map(o => o.key), ["a/1"]);
@@ -220,6 +221,7 @@ test("MemoryBlobStorage stores copies and pages by key", async () => {
   assert.deepEqual(page2.objects.map(o => o.key), ["a/2"]);
   assert.equal(page2.cursor, undefined);
   await blobs.delete("a/1");
+  assert.equal(await exists(blobs, "a/1"), false);
   assert.equal(await blobs.get("a/1"), undefined);
 });
 

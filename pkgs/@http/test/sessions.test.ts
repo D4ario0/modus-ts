@@ -5,11 +5,11 @@ import * as z from "zod";
 import * as v from "valibot";
 import { isHttpError, type Cookies } from "@modus.ts/http";
 import * as HttpSessions from "@modus.ts/http/HttpSessions";
-import { KeyValueStore } from "@modus.ts/persistence";
+import type { KeyValueStore } from "@modus.ts/persistence";
 
 function fixture(incoming?: string) {
   const data = new Map<string, unknown>();
-  class Store extends KeyValueStore {
+  class Store implements KeyValueStore {
     async get(key: string) { return data.get(key); }
     async set(key: string, value: unknown, ttl?: number) {
       assert.equal(ttl, 900);

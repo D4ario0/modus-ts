@@ -1,5 +1,5 @@
 /**
- * Check and consume per-key quotas. Extend {@link RateLimiter} to adapt Cloudflare's
+ * Check and consume per-key quotas. Implement {@link RateLimiter} to adapt Cloudflare's
  * rate limiting binding, Redis or an API gateway. {@link MemoryRateLimiter} is a
  * fixed-window, in-process reference adapter.
  *
@@ -35,16 +35,12 @@ export interface RateLimitOptions {
   readonly cost?: number;
 }
 
-/**
- * Base class for rate limiter adapters. Subclasses implement `limit`.
- *
- * @category construction
- */
-export abstract class RateLimiter {
+/** Check and consume a quota by key. */
+export interface RateLimiter {
   /**
    * Consume `cost` units for `key` when enough remain. A denied call consumes nothing.
    */
-  abstract limit(key: string, options?: RateLimitOptions): Promise<RateLimitDecision>;
+  limit(key: string, options?: RateLimitOptions): Promise<RateLimitDecision>;
 }
 
 /**
@@ -66,13 +62,12 @@ export interface MemoryRateLimiterOptions {
  *
  * @category construction
  */
-export class MemoryRateLimiter extends RateLimiter {
+export class MemoryRateLimiter implements RateLimiter {
   readonly #windows = new Map<string, { used: number; resetAt: number }>();
   readonly #options: MemoryRateLimiterOptions;
   readonly #now: () => number;
 
   constructor(options: MemoryRateLimiterOptions) {
-    super();
     this.#options = options;
     this.#now = options.now ?? Date.now;
   }

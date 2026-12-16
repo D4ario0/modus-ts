@@ -1,5 +1,5 @@
 /**
- * Store binary objects by key with content type and metadata. Extend {@link BlobStorage}
+ * Store binary objects by key with content type and metadata. Implement {@link BlobStorage}
  * to adapt S3, Cloudflare R2 or a filesystem. {@link MemoryBlobStorage} is the in-process
  * reference adapter. Adapter methods return plain promises and may reject.
  *
@@ -66,28 +66,26 @@ export interface BlobListPage {
   readonly cursor?: string;
 }
 
-/**
- * Base class for object storage adapters. Subclasses implement `put`, `get`, `head`,
- * `delete` and `list`. `exists` defaults to a `head` call.
- *
- * @category construction
- */
-export abstract class BlobStorage {
+/** Store and retrieve binary objects by key. */
+export interface BlobStorage {
   /** Store an object, replacing any previous one, and resolve its attributes. */
-  abstract put(key: string, body: Uint8Array, options?: BlobPutOptions): Promise<BlobHead>;
+  put(key: string, body: Uint8Array, options?: BlobPutOptions): Promise<BlobHead>;
   /** Resolve the object with its body, or `undefined` when missing. */
-  abstract get(key: string): Promise<BlobObject | undefined>;
+  get(key: string): Promise<BlobObject | undefined>;
   /** Resolve the object's attributes without its body, or `undefined` when missing. */
-  abstract head(key: string): Promise<BlobHead | undefined>;
+  head(key: string): Promise<BlobHead | undefined>;
   /** Remove the object. Deleting a missing key succeeds. */
-  abstract delete(key: string): Promise<void>;
+  delete(key: string): Promise<void>;
   /** Resolve one page of objects ordered by key. */
-  abstract list(options?: BlobListOptions): Promise<BlobListPage>;
+  list(options?: BlobListOptions): Promise<BlobListPage>;
+}
 
-  /** Resolve whether the key exists. The default calls `head`. */
-  async exists(key: string): Promise<boolean> {
-    return (await this.head(key)) !== undefined;
-  }
+/**
+ * Check whether a key exists without fetching its body.
+ * @category inspection
+ */
+export async function exists(storage: BlobStorage, key: string): Promise<boolean> {
+  return (await storage.head(key)) !== undefined;
 }
 
 /**
@@ -105,12 +103,11 @@ export interface MemoryBlobStorageOptions {
  *
  * @category construction
  */
-export class MemoryBlobStorage extends BlobStorage {
+export class MemoryBlobStorage implements BlobStorage {
   readonly #objects = new Map<string, BlobObject>();
   readonly #now: () => number;
 
   constructor(options: MemoryBlobStorageOptions = {}) {
-    super();
     this.#now = options.now ?? Date.now;
   }
 
