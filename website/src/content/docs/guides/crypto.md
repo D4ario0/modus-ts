@@ -6,7 +6,7 @@ description: Choose a crypto module, encrypt a message, verify a signature and s
 Install `@modus.ts/crypto` alongside `modus.ts`. Import directly from `@modus.ts/crypto` in browsers, Workers and Node. Web Crypto operations return `Promise<Result<…, CryptoError>>`. The shared `SecureRandom` module is synchronous.
 
 - Use `@modus.ts/crypto/Sync` for synchronous primitives, incremental hashing, BLAKE3, ChaCha or scrypt. For example, `Hash.sha256("hello")` returns bytes immediately.
-- Use `@modus.ts/node/Crypto` for X.509 or when you require OpenSSL. Its API differs from the browser’s `Crypto`, which aliases the Web Crypto modules.
+- Use `X509.parse` from `@modus.ts/crypto/Sync` to read certificate fields. Use `@modus.ts/node/Crypto` for certificate signature checks or when you require OpenSSL. Its API differs from the browser’s `Crypto`, which aliases the Web Crypto modules.
 
 Start with the task you have:
 

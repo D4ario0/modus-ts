@@ -2,7 +2,8 @@
 
 Node capabilities for Modus: `Crypto` on `node:crypto`, `FileSystem` and `Path`. An optional `Logger` entry (`@modus.ts/node/Logger`) adds terminal and file sinks for `@modus.ts/log`.
 
-Every operation returns a `Result`; throws are bugs.
+> **Cloudflare Workers compatibility**
+> Workers' [Node.js compatibility layer](https://developers.cloudflare.com/workers/runtime-apis/nodejs/crypto/) can expose `node:crypto` before it supports every Node API or algorithm. Check support for the operation you need. For portable synchronous code, import `@modus.ts/crypto/Sync` directly.
 
 ```ts
 import { Crypto, FileSystem } from "@modus.ts/node";
@@ -13,7 +14,38 @@ const tag = Crypto.Mac.hmac("SHA-256", key, "payload"); // Result<Uint8Array, Cr
 
 ## Crypto
 
-Start with `@modus.ts/crypto` for portable Web Crypto or `@modus.ts/crypto/Sync` for incremental hashing. Use `@modus.ts/node/Crypto` for X.509 or when you require OpenSSL. Its operations take Node-specific arguments and return synchronous results.
+Start with `@modus.ts/crypto` for portable Web Crypto. Use `@modus.ts/node/Crypto` for Node key objects, certificate signature checks and native crypto operations. Fallible operations return a synchronous `Result`.
+
+### Native support and fallbacks
+
+The adapter can use native APIs or share TypeScript code with `@modus.ts/crypto/Sync`. Fallbacks are specific to each operation. There is no automatic retry through Sync when a native call fails. A wrong password, failed integrity check or invalid key remains an error.
+
+| Task | What runs |
+| --- | --- |
+| Read certificate fields across runtimes | Import `X509.parse` from `@modus.ts/crypto/Sync` for the TypeScript reader. |
+| Work with a native certificate | The Node adapter's `X509.parse` requires `node:crypto.X509Certificate` and returns that native type. |
+| Read all PKCS#12 bags and attributes | The Node adapter's `Pkcs12.parse` uses the shared TypeScript reader with native PBKDF2 and AES decryption. It uses portable RC2 and prefers native 3DES when advertised by the runtime. It works without `crypto.parsePKCS12` when those primitives are available. |
+| Read PKCS#12 files without Node APIs | Import `Pkcs12.parse` from `@modus.ts/crypto/Sync`. This reader supports AES, 3DES, RC2-40 and RC2-128. |
+
+[Node's `crypto.parsePKCS12`](https://nodejs.org/api/crypto.html#cryptoparsepkcs12bundle-options) became available in Node 26.10.0. It selects the first private key. `Pkcs12.parse` keeps the shared reader even on newer Node versions so callers receive every key and certificate bag, including `friendlyName` and `localKeyId` when present.
+
+### Selecting an RSA signer
+
+```ts
+import { Pkcs12 } from "@modus.ts/node/Crypto";
+
+const now = Date.now() / 1000;
+const uploaded = Pkcs12.identity(file, password, now);
+const provisioned = Pkcs12.identity(knownSingleKeyFile, password, now, { trustedSingleKey: true });
+```
+
+Use the default for uploads. It inspects all bags and bounds derivation work. For a trusted file provisioned with exactly one private key and known derivation costs, `trustedSingleKey` enables native parsing when available. The native path checks file size, MAC presence and outer iteration count. Node handles the inner derivations without Modus's aggregate work limit. Never derive this option from upload metadata.
+
+When the runtime lacks `parsePKCS12`, the adapter uses its shared reader. Native failures are returned directly. Both paths require a SHA-1 or SHA-256 MAC, match the RSA public components, check document-signing KeyUsage and certificate dates, and reject ambiguous matches. They do not verify chain trust or revocation.
+
+If you already have bags, use `Pkcs12.selectIdentity(contents, now)`. Clear the returned `privateKeyPkcs8` bytes after importing the key.
+
+### Modules
 
 | Module | Contents |
 | --- | --- |
@@ -22,7 +54,23 @@ Start with `@modus.ts/crypto` for portable Web Crypto or `@modus.ts/crypto/Sync`
 | `Kdf` | `hkdf`, `pbkdf2`, `scrypt` |
 | `Cipher` | `aesCbc`, `tripleDesCbc`, `aead` (AES-GCM, ChaCha20-Poly1305; interoperable with `Sync.Aead`) |
 | `Rsa` | PKCS#8 import, public JWK, PKCS#1/PSS sign + verify (SHA-1 or SHA-2), OAEP |
+| `Pkcs12` | `parse(bytes, password)` authenticates a PFX and opens AES-CBC, 3DES-CBC and RC2-CBC bags |
 | `X509` | `parse`, `info`, `checkIssued`, `verifiedBy` |
 
-SHA-1, MD5, 3DES and CBC are for interoperability with existing systems only.
-Not covered: PKCS#12 parsing and RC2 (OpenSSL 3 legacy provider).
+SHA-1, MD5, 3DES, RC2 and CBC are for interoperability with existing systems only.
+For RC2 files use `parse` or the default `identity` path. The optional `trustedSingleKey` path delegates to Node when available, where RC2 support depends on the OpenSSL provider. Native failures do not trigger a retry.
+
+## Logging
+
+`@modus.ts/node/Logger` adds terminal and file sinks for `@modus.ts/log`. Install `@modus.ts/log` alongside this package.
+
+```ts
+import { Logger } from "@modus.ts/log";
+import { terminal, toFile } from "@modus.ts/node/Logger";
+
+const file = toFile("app.jsonl");
+Logger.create({ sinks: [terminal(), file] }).info("ready");
+const result = await file.close();
+```
+
+`toFile` appends UTF-8 lines in batches. It writes JSON lines by default and creates the file with owner-only permissions. Await `close()` to drain pending writes and check for a `FileError`.

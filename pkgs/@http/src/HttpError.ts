@@ -67,7 +67,6 @@ export class CookiesError extends TaggedError("CookiesError")<{
  * @category errors
  */
 export class ReadError extends TaggedError("HttpBody.ReadError")<{
-  /** The underlying exception. */
   cause: unknown;
   message: string;
 }> {}
@@ -79,7 +78,6 @@ export class ReadError extends TaggedError("HttpBody.ReadError")<{
  * @category errors
  */
 export class FetchError extends TaggedError("HttpClient.FetchError")<{
-  /** The underlying exception. */
   cause: unknown;
   message: string;
 }> {}
@@ -90,7 +88,6 @@ export class FetchError extends TaggedError("HttpClient.FetchError")<{
  * @category errors
  */
 export class TimeoutError extends TaggedError("HttpClient.TimeoutError")<{
-  /** The underlying exception. */
   cause: unknown;
   message: string;
 }> {}
@@ -102,7 +99,6 @@ export class TimeoutError extends TaggedError("HttpClient.TimeoutError")<{
  * @category errors
  */
 export class AbortError extends TaggedError("HttpClient.AbortError")<{
-  /** The underlying exception. */
   cause: unknown;
   message: string;
 }> {}
@@ -278,7 +274,6 @@ export type ResponseError =
  * @category errors
  */
 export class UrlParseError extends TaggedError("Url.ParseError")<{
-  /** The underlying exception. */
   cause: unknown;
   message: string;
 }> {}

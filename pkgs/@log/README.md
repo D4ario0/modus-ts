@@ -74,6 +74,6 @@ subpath, for example `import * as Sink from "@modus.ts/log/Sink"`.
 | `Logger.combine(a, b)` | `Sink.combine(a, b)` or `sinks: [a, b]` |
 | `Logger.batched(Logger.formatJson, options)` | `Sink.batched(Formatter.json, options)` |
 | `app.child({ requestId })` | `app.with({ requestId })` |
-| `Logger.toFile(Logger.formatJson, path)` | [`toFile(path)` from `@modus.ts/platform-node/Logger`](../platform-node/README.md#logging) |
+| `Logger.toFile(Logger.formatJson, path)` | [`toFile(path)` from `@modus.ts/node/Logger`](../@platform-node/README.md#logging) |
 
 For direct CLI output, groups and timers, use `import * as Console from "modus.ts/console"`.

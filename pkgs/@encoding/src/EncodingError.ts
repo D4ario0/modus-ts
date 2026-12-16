@@ -14,7 +14,6 @@ import { TaggedError } from "modus.ts/Result";
 export class Base45DecodeError extends TaggedError("Base45.DecodeError")<{
   /** Position of the offending group in the input, when known. */
   position?: number;
-  /** The underlying exception, for UTF-8 failures. */
   cause?: unknown;
   message: string;
 }> {}
@@ -26,7 +25,6 @@ export class Base45DecodeError extends TaggedError("Base45.DecodeError")<{
  * @category errors
  */
 export class Base64DecodeError extends TaggedError("Base64.DecodeError")<{
-  /** The underlying exception. */
   cause: unknown;
   message: string;
 }> {}
@@ -61,7 +59,6 @@ export class CsvStringifyError extends TaggedError("Csv.StringifyError")<{
  * @category errors
  */
 export class HexDecodeError extends TaggedError("Hex.DecodeError")<{
-  /** The underlying exception. */
   cause: unknown;
   message: string;
 }> {}
@@ -72,7 +69,6 @@ export class HexDecodeError extends TaggedError("Hex.DecodeError")<{
  * @category errors
  */
 export class JsonError extends TaggedError("Json.JsonError")<{
-  /** The underlying exception. */
   cause: unknown;
   message: string;
 }> {}
@@ -93,7 +89,6 @@ export class TomlParseError extends TaggedError("Toml.ParseError")<{
  * @category errors
  */
 export class Utf8DecodeError extends TaggedError("Utf8.DecodeError")<{
-  /** The underlying exception. */
   cause: unknown;
   message: string;
 }> {}
@@ -127,12 +122,11 @@ export class XmlShapeError extends TaggedError("Xml.ShapeError")<{
 }> {}
 
 /**
- * The input was not valid YAML.
+ * The input was not valid YAML. `cause` holds the parser's error.
  *
  * @category errors
  */
 export class YamlParseError extends TaggedError("Yaml.ParseError")<{
-  /** The underlying parser error. */
   cause: unknown;
   message: string;
 }> {}
@@ -143,7 +137,6 @@ export class YamlParseError extends TaggedError("Yaml.ParseError")<{
  * @category errors
  */
 export class YamlStringifyError extends TaggedError("Yaml.StringifyError")<{
-  /** The underlying exception. */
   cause: unknown;
   message: string;
 }> {}

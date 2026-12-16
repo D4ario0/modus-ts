@@ -1,9 +1,9 @@
 /**
- * Cryptography on `node:crypto`. Use this entry for Node-specific features
- * such as X.509 or an explicit OpenSSL requirement. For portable operations
- * start with `@modus.ts/crypto`.
+ * Node crypto with shared TypeScript readers. Cloudflare Workers may support
+ * only some native APIs. Fallbacks are operation-specific. Import
+ * `@modus.ts/crypto/Sync` directly to avoid Node built-ins.
  *
- * Every operation returns a `Result` with a `CryptoError`. Text is UTF-8; binary results are plain
+ * Fallible operations return a `Result` with a `CryptoError`. Text is UTF-8. Binary results are plain
  * `Uint8Array`s.
  *
  * @example
@@ -23,3 +23,4 @@ export * as Rsa from "./Crypto/Rsa.ts";
 export * as X509 from "./Crypto/X509.ts";
 export * as SecureRandom from "@modus.ts/crypto/SecureRandom";
 export { CryptoError, isCryptoError } from "@modus.ts/crypto/CryptoError";
+export * as Pkcs12 from "./Crypto/Pkcs12.ts";

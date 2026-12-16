@@ -43,9 +43,11 @@ function toResult(result: StandardSchemaV1.Result<unknown>): Result<unknown, Sch
   return Result.error(new SchemaError({ issues, message: issues.map(formatIssue).join("; ") }));
 }
 
-/** The validator threw or rejected instead of reporting validation issues. */
+/**
+ * The validator threw or rejected instead of reporting validation issues. `cause` holds the
+ * thrown value or rejection reason, which may not be an Error.
+ */
 export class ValidatorError extends /* @__PURE__ */ TaggedError("ValidatorError")<{
-  /** The original thrown value or rejection reason, including non-Error values. */
   cause: unknown;
   message: string;
 }> {}

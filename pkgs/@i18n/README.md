@@ -42,7 +42,7 @@ i18n.for("es-EC").welcome; // runtime tag; unmatched or invalid ones use the def
 ## Reactive locale
 
 `i18n.store(tag?)` returns a store for the active locale. It is built on core's
-[`Ref`](../modus/src/Ref.ts):
+[`Ref`](../core/src/Ref/Ref.ts):
 
 ```ts
 const locale = i18n.store("es");

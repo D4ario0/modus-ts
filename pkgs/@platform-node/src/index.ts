@@ -1,5 +1,7 @@
 /**
  * Node-specific capabilities. Import only from a Node-compatible application.
+ * Cloudflare Workers support varies by operation. For portable synchronous
+ * crypto without Node built-ins, import `@modus.ts/crypto/Sync` directly.
  * @example
  * ```ts
  * import { FileSystem, Path, Crypto } from "@modus.ts/node";
