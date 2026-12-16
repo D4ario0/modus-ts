@@ -1,0 +1,30 @@
+{
+  "name": "@modus.ts/pki",
+  "version": "0.1.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./Der": "./src/Der.ts",
+    "./X509": "./src/X509.ts",
+    "./Pkcs12": "./src/Pkcs12.ts",
+    "./internal/pkcs12": "./src/internal/pkcs12.ts",
+    "./Key": "./src/Key.ts"
+  },
+  "scripts": {
+    "test": "node --test test/",
+    "typecheck": "tsc -p . && tsc -p tsconfig.browser.json"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "modus.ts": "workspace:*",
+    "@modus.ts/crypto": "workspace:*",
+    "typescript": "^7.0.2"
+  },
+  "peerDependencies": {
+    "modus.ts": "workspace:^",
+    "@modus.ts/crypto": "workspace:^"
+  },
+  "files": [
+    "src"
+  ]
+}

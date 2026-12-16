@@ -1,0 +1,19 @@
+---
+title: Pem
+---
+
+`Pem.decode(text, label)` returns the bytes of the one block with that label. Blocks with other labels and any text outside the blocks are ignored, so it reads the certificate from a file that also holds the key, or from `openssl x509 -text` output.
+
+```ts
+import { Pem, X509 } from "@modus.ts/pki";
+
+const certificate = Pem.decode(text, "CERTIFICATE").flatMap(X509.parse);
+const chain = Pem.decodeAll(bundle).map(blocks => blocks.filter(block => block.label === "CERTIFICATE"));
+const pem = Pem.encode("CERTIFICATE", der); // Result<string, Pem.InvalidPem>
+```
+
+- `decode` fails when there are zero or several blocks with the label. Use `decodeAll` for bundles; it keeps the order of the text.
+- Lines may end in LF or CRLF, and spaces or tabs inside the body are ignored. The base64 must be padded.
+- Blocks with headers, such as OpenSSL's old `Proc-Type: 4,ENCRYPTED` keys, are rejected. Convert them to encrypted PKCS#8 (`ENCRYPTED PRIVATE KEY`).
+- `encode` writes 64-character lines, LF endings and a final newline, the same as OpenSSL and Node.
+- Failures return `Pem.InvalidPem` with the 1-based `line` of the problem when there is one.

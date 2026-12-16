@@ -1,0 +1,46 @@
+---
+title: Der
+---
+
+## Reading
+
+Use `Der.parse` for one complete element. This example reads an encoded object identifier.
+
+```ts
+import { Der } from "@modus.ts/pki";
+
+const bytes = Uint8Array.of(0x06, 0x03, 0x55, 0x04, 0x03);
+const oid = Der.parse(bytes).flatMap(Der.oid); // Ok("2.5.4.3")
+```
+
+- `children` lists direct children. Check the tag and number of fields before indexing them. `explicit(element, 0)` unwraps a single value in a context-specific `[0]` field.
+- `integer` returns a signed bigint. `unsigned` returns nonnegative magnitude bytes. `bitString` returns the payload and unused-bit count.
+- `octets` reads an OCTET STRING. Pass `{ encoding: "ber" }` to `parse` to allow constructed OCTET STRINGs, indefinite constructed lengths and non-minimal lengths.
+- Failures return `Der.MalformedDer` with a byte offset relative to the supplied view. Keep the input unchanged while reading it. Element `raw` and `content` are borrowed views.
+
+The reader supports single-byte tags, up to 32 nested levels and 65,536 elements. OIDs are limited to 4,096 bytes and 128 bytes per component. Bigint conversion accepts up to 16,384 bytes. The reader checks framing and common primitive encodings. Callers must check schema rules, string and time formats, SET ordering and certificate trust.
+
+## Writing
+
+Describe the value with `Asn1`, then call `Der.encode`. Building values never fails. `encode` checks the whole tree and returns one `Result`, so a bad OID or an out-of-range date deep inside a structure is reported once, with its path.
+
+```ts
+import { Result } from "modus.ts/Result";
+import { Asn1, Der } from "@modus.ts/pki";
+
+// An RSA SubjectPublicKeyInfo from its modulus and exponent.
+function spki(modulus: Uint8Array, exponent: Uint8Array) {
+  return Result.gen(function* () {
+    const key = yield* Der.encode(Asn1.sequence(Asn1.integer(modulus), Asn1.integer(exponent)));
+    return Der.encode(Asn1.sequence(
+      Asn1.sequence(Asn1.oid("1.2.840.113549.1.1.1"), Asn1.null()),
+      Asn1.bitString(key),
+    ));
+  });
+}
+```
+
+- Output is canonical DER: minimal lengths and integers, `ff` for true, sorted SETs, and times in whole seconds ending in `Z`.
+- Failures return `Der.InvalidValue` with a `path` such as `$[1][0].value`: the root's second item, its first item, then the value inside a tag.
+- `Asn1.raw(element.raw)` embeds an element you parsed earlier. It must be one DER element and is copied unchanged, which keeps signed bytes such as a TBSCertificate intact.
+- Nesting is limited to 32 levels, the same as `parse`, so everything `encode` writes can be read back.

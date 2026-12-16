@@ -1,0 +1,127 @@
+/**
+ * Read and write PEM text (RFC 7468): base64 DER between `-----BEGIN LABEL-----` and
+ * `-----END LABEL-----` lines. Text outside the blocks, such as OpenSSL's certificate summaries,
+ * is ignored. Blocks with RFC 1421 headers, which OpenSSL uses for its old encrypted key format,
+ * are rejected. Use encrypted PKCS#8 (`ENCRYPTED PRIVATE KEY`) instead.
+ *
+ * @example
+ * ```ts
+ * import { Pem } from "@modus.ts/pki";
+ *
+ * const der = Pem.decode(text, "CERTIFICATE");      // Result<Uint8Array, InvalidPem>
+ * const chain = Pem.decodeAll(bundle);              // every block, in order
+ * const pem = Pem.encode("CERTIFICATE", der.getOrThrow()).getOrThrow();
+ * ```
+ * @module
+ */
+import { Result, TaggedError } from "modus.ts/Result";
+import * as Base64 from "modus.ts/Base64";
+
+/** The text is not valid PEM, or does not hold the expected block. */
+export class InvalidPem extends TaggedError("Pem.InvalidPem")<{
+  message: string;
+  /** 1-based line of the problem, when it is tied to one line. */
+  line?: number;
+}> {}
+
+/** One decoded block. */
+export interface Block {
+  /** The label between `BEGIN` and the dashes, such as `CERTIFICATE` or `PRIVATE KEY`. */
+  readonly label: string;
+  /** The decoded DER bytes. */
+  readonly bytes: Uint8Array<ArrayBuffer>;
+}
+
+// RFC 7468 section 3: printable ASCII except "-", with single hyphens or spaces between.
+const labelPattern = /^[\x21-\x2c\x2e-\x7e](?:[- ]?[\x21-\x2c\x2e-\x7e])*$/;
+const boundary = /^-----(BEGIN|END) (.*)-----$/;
+const base64Line = /^[A-Za-z0-9+/=]*$/;
+const maxInput = 16 * 1024 * 1024;
+
+const invalid = (message: string, line?: number) => Result.error(new InvalidPem({ message, line }));
+
+/**
+ * Decode every PEM block in the text, in order.
+ *
+ * @param text - PEM text with LF or CRLF line endings, up to 16 Mi characters.
+ * @returns The blocks, or an InvalidPem for an unterminated block, mismatched labels, headers or
+ *   invalid base64. Text without any block gives an empty list.
+ * @example
+ * ```ts
+ * const certificates = Pem.decodeAll(bundle)
+ *   .map(blocks => blocks.filter(block => block.label === "CERTIFICATE"));
+ * ```
+ */
+export function decodeAll(text: string): Result<readonly Block[], InvalidPem> {
+  if (text.length > maxInput) return invalid("PEM text too large");
+  const blocks: Block[] = [];
+  let open: { label: string; line: number; body: string[] } | undefined;
+  const lines = text.split(/\r?\n/);
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i].trim();
+    const number = i + 1;
+    const marker = boundary.exec(line);
+    if (!open) {
+      if (marker?.[1] === "BEGIN") {
+        if (!labelPattern.test(marker[2])) return invalid("Invalid PEM label", number);
+        open = { label: marker[2], line: number, body: [] };
+      } else if (marker) {
+        return invalid("END line without a BEGIN line", number);
+      }
+      continue;
+    }
+    if (marker?.[1] === "BEGIN") return invalid("BEGIN line inside another block", number);
+    if (marker) {
+      if (marker[2] !== open.label) return invalid(`Expected END ${open.label}`, number);
+      const bytes = Base64.decode(open.body.join(""));
+      if (!bytes.ok) return invalid("Invalid base64 in PEM block", open.line);
+      blocks.push({ label: open.label, bytes: bytes.value });
+      open = undefined;
+      continue;
+    }
+    if (line.includes(":")) return invalid("PEM headers are not supported", number);
+    const data = line.replace(/[ \t]/g, "");
+    if (!base64Line.test(data)) return invalid("Invalid character in PEM block", number);
+    open.body.push(data);
+  }
+  return open ? invalid(`Missing END ${open.label}`, open.line) : Result.ok(blocks);
+}
+
+/**
+ * Decode the single block with the given label. Blocks with other labels are ignored, so this
+ * reads the certificate from a file that also holds its key.
+ *
+ * @param text - PEM text.
+ * @param label - The expected label, such as `CERTIFICATE`.
+ * @returns The DER bytes, or an InvalidPem when the text is invalid or holds zero or several
+ *   blocks with that label. Use {@link decodeAll} for bundles.
+ * @example
+ * ```ts
+ * Pem.decode(text, "PRIVATE KEY").flatMap(RsaKey.fromPkcs8);
+ * ```
+ */
+export function decode(text: string, label: string): Result<Uint8Array<ArrayBuffer>, InvalidPem> {
+  return decodeAll(text).flatMap(blocks => {
+    const matches = blocks.filter(block => block.label === label);
+    return matches.length === 1
+      ? Result.ok(matches[0].bytes)
+      : invalid(`Expected one ${label} block, found ${matches.length}`);
+  });
+}
+
+/**
+ * Encode bytes as one PEM block with 64-character lines, LF line endings and a final newline.
+ *
+ * @param label - Such as `CERTIFICATE`, `PUBLIC KEY` or `CERTIFICATE REQUEST`.
+ * @param bytes - The DER bytes.
+ * @returns The PEM text, or an InvalidPem for a label RFC 7468 does not allow.
+ * @example
+ * ```ts
+ * Pem.encode("PUBLIC KEY", spki).getOrThrow(); // "-----BEGIN PUBLIC KEY-----\nMIIB...\n-----END PUBLIC KEY-----\n"
+ * ```
+ */
+export function encode(label: string, bytes: Uint8Array): Result<string, InvalidPem> {
+  if (!labelPattern.test(label)) return invalid("Invalid PEM label");
+  const body = Base64.encode(bytes).match(/.{1,64}/g) ?? [];
+  return Result.ok([`-----BEGIN ${label}-----`, ...body, `-----END ${label}-----`, ""].join("\n"));
+}

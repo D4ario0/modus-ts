@@ -1,0 +1,29 @@
+---
+title: Asn1
+---
+
+`Asn1` values are plain readonly data describing what to encode. Pass them to `Der.encode`.
+
+| Function | Encodes |
+|---|---|
+| `boolean`, `null`, `integer`, `enumerated` | Basic types. `integer` takes a safe `number`, a `bigint`, or unsigned magnitude bytes such as an RSA modulus |
+| `oid` | Dotted decimal, such as `"2.5.4.3"` |
+| `octetString`, `bitString` | Bytes. `bitString` takes the count of unused bits in the last byte, which must be zero bits |
+| `utf8String`, `printableString`, `ia5String`, `numericString`, `bmpString` | Text, checked against each type's character set |
+| `utcTime`, `generalizedTime`, `time` | A `Date` or Unix seconds. `time` picks UTCTime through 2049 and GeneralizedTime from 2050, as RFC 5280 requires |
+| `sequence`, `set` | Constructed values. `set` items are sorted by their encoding |
+| `explicit`, `implicit` | Context-specific tags `[0]` to `[30]` |
+| `raw` | One element that is already DER encoded |
+
+```ts
+import { Asn1, Der } from "@modus.ts/pki";
+
+// A distinguished name: CN=Test Signer, C=US.
+const name = Asn1.sequence(
+  Asn1.set(Asn1.sequence(Asn1.oid("2.5.4.6"), Asn1.printableString("US"))),
+  Asn1.set(Asn1.sequence(Asn1.oid("2.5.4.3"), Asn1.utf8String("Test Signer"))),
+);
+const der = Der.encode(name); // Result<Uint8Array, Der.InvalidValue>
+```
+
+Characters are checked when you encode, not when you build: `printableString("a@b")` is accepted by `Asn1` and rejected by `Der.encode`. Use `utf8String` for free-form text.

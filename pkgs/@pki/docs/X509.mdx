@@ -1,0 +1,22 @@
+---
+title: X509
+---
+
+`X509.parse` accepts one PEM certificate string or a DER byte array. A malformed certificate returns a `CryptoError` with reason `InvalidCertificate`.
+
+```ts
+import { X509 } from "@modus.ts/pki";
+
+function inspect(certificate: Uint8Array | string, nowSeconds: number) {
+  return X509.parse(certificate).map(cert => ({
+    issuer: cert.issuer,
+    serial: cert.serialNumber,
+    inDate: cert.notBefore <= nowSeconds && nowSeconds <= cert.notAfter,
+    signingAllowedByKeyUsage: cert.canSign,
+  }));
+}
+```
+
+Names use RFC 2253 order. Serial numbers are decimal strings and validity times are Unix seconds. `spki` holds the encoded SubjectPublicKeyInfo for `KeyFormat.decode` from `@modus.ts/crypto`. For rsaEncryption keys, `rsa.modulus` and `rsa.exponent` are unsigned big-endian bytes. Keep the DER input unchanged while using these views.
+
+`canSign` is true when the KeyUsage extension is absent or includes digitalSignature or nonRepudiation. Evaluate extended key usage, validity and issuer trust separately. Parsing does not verify the certificate signature or chain.

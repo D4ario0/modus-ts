@@ -1,0 +1,89 @@
+import { Result } from "modus.ts/Result";
+import * as Hex from "modus.ts/Hex";
+import type { CryptoError } from "@modus.ts/crypto/CryptoError";
+import { fail } from "@modus.ts/crypto/internal";
+import * as Key from "../Key.ts";
+import * as X509 from "../X509.ts";
+import type { Contents } from "./pkcs12.ts";
+
+export interface Identity {
+  /** Unencrypted PKCS#8. Zero it when done. */
+  readonly privateKeyPkcs8: Uint8Array;
+  readonly certificateDer: Uint8Array;
+  /** RSA, RSA-PSS, EC or Ed25519. */
+  readonly publicKey: Key.PublicKey;
+  readonly issuerName: string;
+  readonly serialNumber: string;
+  readonly notBefore: number;
+  readonly notAfter: number;
+}
+
+const operation = "Pkcs12.identity";
+const invalidTime = () => fail(operation, "InvalidArgument", "Expected finite Unix seconds");
+
+/** One string per key pair. RSA and RSA-PSS keys with the same modulus are the same pair. */
+function identifier(key: Key.PublicKey) {
+  switch (key.type) {
+    case "RSA":
+    case "RSA-PSS": return "RSA:" + Hex.encode(key.modulus) + ":" + Hex.encode(key.exponent);
+    case "EC": return "EC:" + key.curve + ":" + Hex.encode(key.point);
+    case "Ed25519": return "Ed25519:" + Hex.encode(key.key);
+    default: return undefined; // X25519 cannot sign.
+  }
+}
+
+/** Select a unique document signer. Returned bytes are independent of the supplied bags. */
+export function selectIdentity(contents: Contents, now: number): Result<Identity, CryptoError> {
+  if (!Number.isFinite(now)) return invalidTime();
+  const keys = new Map<string, Uint8Array>();
+  for (const bag of contents.keys) {
+    const read = Key.readPrivate(bag.value);
+    if (!read.ok) {
+      if (read.error.reason._tag === "UnsupportedAlgorithm") continue;
+      return read;
+    }
+    read.value.secret.fill(0);
+    const id = identifier(read.value.publicKey);
+    if (!id) continue;
+    if (keys.has(id)) return fail(operation, "InvalidKey", "Duplicate private key");
+    keys.set(id, bag.value);
+  }
+  if (!keys.size) return fail(operation, "InvalidKey", "No supported signing key");
+  let match: Identity | undefined;
+  for (const bag of contents.certificates) {
+    const parsed = X509.parse(bag.value);
+    if (!parsed.ok) return parsed;
+    const cert = parsed.value;
+    if (!cert.publicKey || !cert.canSign || cert.unhandledCritical.length) continue;
+    const id = identifier(cert.publicKey);
+    const key = id && keys.get(id);
+    if (!key) continue;
+    if (match) return fail(operation, "InvalidCertificate", "Ambiguous signing identity");
+    match = {
+      privateKeyPkcs8: key, certificateDer: bag.value, publicKey: cert.publicKey,
+      issuerName: cert.issuer, serialNumber: cert.serialNumber,
+      notBefore: cert.notBefore, notAfter: cert.notAfter,
+    };
+  }
+  if (!match) return fail(operation, "InvalidCertificate", "No matching signing certificate");
+  if (now < match.notBefore) return fail(operation, "InvalidCertificate", "Certificate is not yet valid");
+  if (now > match.notAfter) return fail(operation, "InvalidCertificate", "Certificate expired");
+  return Result.ok({
+    ...match,
+    privateKeyPkcs8: new Uint8Array(match.privateKeyPkcs8),
+    certificateDer: new Uint8Array(match.certificateDer),
+  });
+}
+
+export function identityReader(read: (bytes: Uint8Array, password: string) => Result<Contents, CryptoError>) {
+  return (bytes: Uint8Array, password: string, now: number): Result<Identity, CryptoError> => {
+    if (!Number.isFinite(now)) return invalidTime();
+    return read(bytes, password).flatMap(contents => {
+      try {
+        return selectIdentity(contents, now);
+      } finally {
+        for (const key of contents.keys) key.value.fill(0);
+      }
+    });
+  };
+}

@@ -1,0 +1,27 @@
+---
+title: Pkcs12
+---
+
+## Selecting a signing identity
+
+```ts
+import { Pkcs12 } from "@modus.ts/pki";
+
+const signer = Pkcs12.identity(file, password, Date.now() / 1000);
+```
+
+Use `Pkcs12.selectIdentity(contents, now)` if you already called `parse`. Both return a `Result` with one RSA signing identity, including PKCS#8 and certificate DER, public components, issuer name, decimal serial number and validity bounds. Selection requires a unique matching pair allowed by KeyUsage, then checks validity at the given Unix second. The caller handles trust and revocation and owns the returned private key bytes.
+
+## Reading every bag
+
+`Pkcs12.parse(file, password)` requires a MAC, verifies it before decrypting, and returns `keys` and `certificates`. Each bag has a `value` (PKCS#8 or X.509 DER) and optional `friendlyName` and `localKeyId`. Bag order and names alone cannot establish a match.
+
+The TypeScript reader accepts SHA-1 and SHA-256 MACs, PBKDF2 with HMAC-SHA1 or HMAC-SHA256, and AES-128/192/256-CBC. The portable reader also handles PBES2 with 3DES-CBC and PKCS#12 SHA-1 PBE with two-key or three-key 3DES, RC2-40 or RC2-128. PBMAC1 remains unsupported.
+
+Parsing is synchronous. The TypeScript reader limits files to 16 MiB, individual iteration counts to two million and total hash block iterations to eight million. A MAC mismatch returns `IntegrityFailed` for either an incorrect password or damaged contents. Keep returned private bytes out of logs and clear them when finished.
+
+3DES and RC2 decryption is built in for old files and is not exported separately. These TypeScript implementations use data-dependent table lookups and do not guarantee constant-time execution.
+
+## Key derivation
+
+`Pkcs12.deriveKey(hash, password, { salt, purpose, iterations, length })` is the RFC 7292 password KDF. It accepts `Legacy.Hash.sha1` or `Hash.sha256` from `@modus.ts/crypto/Sync`. Choose `"key"`, `"iv"` or `"mac"` as the purpose. The length is 1 to 64 bytes. For this derivation, an empty string includes a two-byte terminator and `null` omits it.
