@@ -167,37 +167,6 @@ export class AsyncResult<Value, Err> extends Promise<OuterResult<Value, Err>> {
   }
 
   /**
-   * @returns the result in a tuple format where the first element is the value and the second element is the error.
-   * If the result is successful, the error will be `null`. If the result is a failure, the value will be `null`.
-   *
-   * This method is especially useful when you want to destructure the result into a tuple and use TypeScript's narrowing capabilities.
-   *
-   * @example Narrowing down the result type using destructuring
-   * ```ts
-   * declare const result: AsyncResult<number, ErrorA>;
-   *
-   * const [value, error] = await result.toTuple();
-   *
-   * if (error) {
-   *   // error is ErrorA
-   *   return;
-   * }
-   *
-   * // value must be a number
-   * ```
-   */
-  async toTuple<This extends AnyAsyncResult, V = InferValue<This>, E = InferError<This>>(
-    this: This,
-  ) {
-    const result = (await this) as Result<Value, Err>;
-    return result.toTuple() as [E] extends [never]
-      ? [value: V, error: never]
-      : [V] extends [never]
-        ? [value: never, error: E]
-        : [value: V, error: null] | [value: null, error: E];
-  }
-
-  /**
    * @returns the encapsulated error if the result is a failure, otherwise `null`.
    */
   async errorOrNull(): Promise<ErrorOr<Value, Err, null>> {
@@ -884,33 +853,6 @@ export class Result<Value, Err> {
   }
 
   /**
-   * @returns the result in a tuple format where the first element is the value and the second element is the error.
-   * If the result is successful, the error will be `null`. If the result is a failure, the value will be `null`.
-   *
-   * This method is especially useful when you want to destructure the result into a tuple and use TypeScript's narrowing capabilities.
-   *
-   * @example Narrowing down the result type using destructuring
-   * ```ts
-   * declare const result: Result<number, ErrorA>;
-   *
-   * const [value, error] = result.toTuple();
-   *
-   * if (error) {
-   *   // error is ErrorA
-   *   return;
-   * }
-   *
-   * // value must be a number
-   * ```
-   */
-  toTuple<T extends AnyResult, V = InferValue<T>, E = InferError<T>>(this: T) {
-    return [this._value ?? null, this._error ?? null] as [E] extends [never]
-      ? [value: V, error: never]
-      : [V] extends [never]
-        ? [value: never, error: E]
-        : [value: V, error: null] | [value: null, error: E];
-  }
-
   /**
    * @returns the encapsulated error if the result is a failure, otherwise `null`.
    */

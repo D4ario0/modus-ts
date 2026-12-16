@@ -58,6 +58,7 @@ const categories = [
 
 const packageGroups = [
   { id: 'crypto', label: 'Crypto', icon: 'M7 11V8a5 5 0 0 1 10 0v3M5 11h14v10H5z' },
+  { id: 'pki', label: 'PKI', icon: 'M4 4h16v12H4zM8 8h8M8 12h5M14 16l2 5 2-5' },
   { id: 'math', label: 'Math', icon: 'M3 8h18M3 16h18M10 3L6 21M18 3l-4 18' },
   { id: 'i18n', label: 'i18n', icon: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM2 12h20M12 2c3 3 4 6.5 4 10s-1 7-4 10c-3-3-4-6.5-4-10s1-7 4-10z' },
   { id: 'node', label: 'Node', icon: 'M12 2l9 5v10l-9 5-9-5V7zM12 22V12M3 7l9 5 9-5' },

@@ -30,7 +30,7 @@
  * @module
  */
 import { Result, isPanic, type AsyncResult } from "modus.ts/Result";
-import { stringify } from "@modus.ts/encoding/Json";
+import { stringify } from "modus.ts/Json";
 import { FetchError, TimeoutError, AbortError, type RequestError, type JsonRequestError } from "./HttpError.ts";
 export { FetchError, TimeoutError, AbortError, type RequestError, type JsonRequestError };
 import { authorize, retryPolicy, withQuery, type Auth, type TransportHooks, type Query, type Retry } from "./internal/request.ts";

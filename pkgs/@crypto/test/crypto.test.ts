@@ -1,17 +1,15 @@
 import assert from "node:assert/strict";
 import { createHash, createHmac } from "node:crypto";
 import { test } from "node:test";
-import { Hex } from "@modus.ts/encoding";
+import { Hex } from "modus.ts";
 import * as group from "@modus.ts/crypto";
 import * as secure from "@modus.ts/crypto/SecureRandom";
 import { CryptoError, SecureRandom } from "@modus.ts/crypto";
 import * as Sync from "@modus.ts/crypto/Sync";
-import * as Web from "@modus.ts/crypto/Web";
+import * as Web from "../src/Web.ts";
 import { uniformInt } from "../src/uniformInt.ts";
 
 test("public exports and SHA-256 known answers", async () => {
-  assert.equal(group.Web, Web);
-  assert.equal(group.Sync, Sync);
   for (const name of Object.keys(Web) as (keyof typeof Web)[]) {
     assert.equal(group[name], Web[name]);
   }
@@ -30,14 +28,12 @@ test("public exports and SHA-256 known answers", async () => {
   ]);
   assert.deepEqual(Object.keys(Sync).sort(), [
     "Aead",
-    "Der",
     "Hash",
     "Kdf",
+    "KeyAgreement",
     "Legacy",
     "Mac",
-    "Pkcs12",
-    "Rsa",
-    "X509",
+    "Signature",
   ]);
   assert.equal(group.SecureRandom, secure);
   assert.equal(group.CryptoError, CryptoError);

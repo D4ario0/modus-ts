@@ -2,8 +2,9 @@
 
 Install `@modus.ts/crypto` alongside `modus.ts`. Import directly from `@modus.ts/crypto` in browsers, Workers and Node. Web Crypto operations return `Promise<Result<…, CryptoError>>`. The shared `SecureRandom` module is synchronous.
 
-- Use `@modus.ts/crypto/Sync` for synchronous primitives, incremental hashing, BLAKE3, ChaCha or scrypt. For example, `Hash.sha256("hello")` returns bytes immediately.
-- Use `X509.parse` from `@modus.ts/crypto/Sync` to read certificate fields. Use `@modus.ts/node/Crypto` for certificate signature checks or when you require OpenSSL. Its API differs from the browser’s `Crypto`, which aliases the Web Crypto modules.
+- Use `@modus.ts/crypto/Sync` for synchronous primitives with byte keys: incremental hashing, BLAKE3, ChaCha, scrypt, Ed25519 and ECDSA signatures, X25519 and ECDH. For example, `Hash.sha256("hello")` returns bytes immediately.
+- Use `@modus.ts/pki` for certificates, PKCS#12 keystores, RSA key containers and DER, for example `X509.parse(pem)`. Use `@modus.ts/node/Pki` for certificate signature checks or when you require OpenSSL.
+- `@modus.ts/node/Crypto` is a separate native adapter with its own signatures. For example, its `Hash.digest` returns a synchronous `Result`.
 
 | Task | Module |
 |---|---|
@@ -23,7 +24,7 @@ Install `@modus.ts/crypto` alongside `modus.ts`. Import directly from `@modus.ts
 
 ```ts
 import { Aead } from "@modus.ts/crypto";
-import { Base64, Utf8 } from "@modus.ts/encoding";
+import { Base64, Utf8 } from "modus.ts";
 import { Result } from "modus.ts";
 
 const seal = (message: string, key: CryptoKey) =>

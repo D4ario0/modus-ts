@@ -19,7 +19,7 @@
  */
 import * as fs from "node:fs/promises";
 import { Result, TaggedError } from "modus.ts/Result";
-import * as Utf8 from "@modus.ts/encoding/Utf8";
+import * as Utf8 from "modus.ts/Utf8";
 
 /** Host I/O failure. `code` is the Node error code, such as `"ENOENT"`. */
 export class FileSystemError extends TaggedError("FileSystem.Error")<{

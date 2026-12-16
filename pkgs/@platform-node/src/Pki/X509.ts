@@ -3,7 +3,7 @@
  * @module
  */
 import { X509Certificate, createPublicKey, webcrypto } from "node:crypto";
-import { node } from "./internal.ts";
+import { node } from "../Crypto/internal.ts";
 
 export { X509Certificate };
 

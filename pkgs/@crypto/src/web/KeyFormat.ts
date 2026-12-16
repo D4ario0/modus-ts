@@ -10,7 +10,7 @@
  * ```
  * @module
  */
-import * as Base64 from "@modus.ts/encoding/Base64";
+import * as Base64 from "modus.ts/Base64";
 import { Result } from "modus.ts/Result";
 import { CryptoError } from "../CryptoError.ts";
 import { fail, input, native, provide, type KeyOptions } from "../internal.ts";

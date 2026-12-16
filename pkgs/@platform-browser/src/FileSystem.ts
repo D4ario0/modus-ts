@@ -16,7 +16,7 @@
  * @module
  */
 import { Result, TaggedError } from "modus.ts/Result";
-import * as Utf8 from "@modus.ts/encoding/Utf8";
+import * as Utf8 from "modus.ts/Utf8";
 
 /** Host I/O failure. `code` is the DOMException name. */
 export class FileSystemError extends TaggedError("FileSystem.Error")<{

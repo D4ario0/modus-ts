@@ -18,6 +18,13 @@ test("length checks narrow readonly arrays", () => {
   assert.equal(Arr.hasAtLeast(xs, -1), false);
 });
 
+test("range builds items from an index", () => {
+  assert.deepEqual(Arr.range(3, i => i * i), [0, 1, 4]);
+  assert.deepEqual(Arr.range(0, i => i), []);
+  assert.deepEqual(Arr.range(-1, i => i), []);
+  assert.throws(() => Arr.range(1, fail), /Arr\.range threw/);
+});
+
 test("partitions and groups retain union variants", () => {
   type A = { kind: "a"; x: number };
   type B = { kind: "b"; y: string };

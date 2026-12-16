@@ -62,18 +62,8 @@ receives an array and can return a `Result` or a promise of one. Await
 `sink.close()` at shutdown and check its result. The first failed delivery
 stops later batches. Memory sinks retain all records until you clear their array.
 
-## Migrating from core
+## Related
 
-Import `Logger` and `LogLevel` from `@modus.ts/log`. Each module also has a
-subpath, for example `import * as Sink from "@modus.ts/log/Sink"`.
-
-| Previous API | Current API |
-| --- | --- |
-| `Logger.create({ logger: Logger.consoleJson })` | `Logger.create({ sinks: [Sink.console({ formatter: Formatter.json })] })` |
-| `Logger.formatJson.log(event)` | `Formatter.json(event)` |
-| `Logger.combine(a, b)` | `Sink.combine(a, b)` or `sinks: [a, b]` |
-| `Logger.batched(Logger.formatJson, options)` | `Sink.batched(Formatter.json, options)` |
-| `app.child({ requestId })` | `app.with({ requestId })` |
-| `Logger.toFile(Logger.formatJson, path)` | [`toFile(path)` from `@modus.ts/node/Logger`](../@platform-node/README.md#logging) |
-
+Each module also has a subpath, for example `import * as Sink from "@modus.ts/log/Sink"`.
+For terminal and file sinks, use [`@modus.ts/node/Logger`](../@platform-node/README.md#logging).
 For direct CLI output, groups and timers, use `import * as Console from "modus.ts/console"`.

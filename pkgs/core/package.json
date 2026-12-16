@@ -10,7 +10,12 @@
   "sideEffects": false,
   "exports": {
     ".": "./src/index.ts",
+    "./Base64": "./src/Base64/Base64.ts",
+    "./Hex": "./src/Hex/Hex.ts",
+    "./Utf8": "./src/Utf8/Utf8.ts",
+    "./Json": "./src/Json/Json.ts",
     "./Result": "./src/Result/Result.ts",
+    "./testing": "./src/Testing/Testing.ts",
     "./Service": "./src/Service/Service.ts",
     "./Function": "./src/Function/Function.ts",
     "./Deferred": "./src/Deferred/Deferred.ts",

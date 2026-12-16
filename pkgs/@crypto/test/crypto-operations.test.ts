@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { pbkdf2Sync, createCipheriv } from "node:crypto";
 import { Result } from "modus.ts";
 import { CryptoError, isCryptoError } from "@modus.ts/crypto";
-import * as Web from "@modus.ts/crypto/Web";
+import * as Web from "../src/Web.ts";
 import * as WebCrypto from "@modus.ts/crypto/WebCrypto";
 import type { Reason } from "@modus.ts/crypto/CryptoError";
 

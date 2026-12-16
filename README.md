@@ -22,22 +22,17 @@ const quantity = Result.gen(function* () {
 
 | Package | Use it for | Docs |
 |---|---|---|
-| [`modus.ts`](./pkgs/core) | Results, numbers, dates, streams, console helpers, concurrency, retries and caching. Runs on any modern JavaScript host and imports no Node built-ins. | [README](./pkgs/core/README.md) |
-| [`@modus/platform-node`](./pkgs/platform-node) | Node-only capabilities: file system, paths, synchronous SHA-2 and HMAC, terminal and file logging. | [README](./pkgs/platform-node/README.md) |
-| [`@modus/platform-browser`](./pkgs/platform-browser) | Browser-only capabilities: reading and writing user-provided files, typed `localStorage`. | [README](./pkgs/platform-browser/README.md) |
+| [`modus.ts`](./pkgs/core) | Results, numbers, dates, Base64, Hex, Utf8, Json, streams, console helpers, concurrency, retries and caching. Runs on any modern JavaScript host and imports no Node built-ins. | [README](./pkgs/core/README.md) |
+| [`@modus.ts/node`](./pkgs/@platform-node) | Node-only capabilities: file system, paths, native crypto, native X.509 and PKCS#12, terminal and file logging. | [README](./pkgs/@platform-node/README.md) |
+| [`@modus.ts/browser`](./pkgs/@platform-browser) | Browser-only capabilities: reading and writing user-provided files, typed `localStorage`. | [README](./pkgs/@platform-browser/README.md) |
 | [`@modus.ts/data-structures`](./pkgs/@data-structures) | Immutable maps, sets, typed tuples, asynchronous FIFO queues, priority queues, graphs and tries. | [README](./pkgs/@data-structures/README.md) |
 | [`@modus.ts/crypto`](./pkgs/@crypto) | Web Crypto by default, plus synchronous primitives and incremental hashing via `/Sync`. | [README](./pkgs/@crypto/README.md) |
+| [`@modus.ts/pki`](./pkgs/@pki) | X.509 certificates, PKCS#12 keystores, RSA key containers and DER, in pure TypeScript. | [README](./pkgs/@pki/README.md) |
 | [`@modus.ts/log`](./pkgs/@log) | Structured logging, filters and batching. | [README](./pkgs/@log/README.md) |
 | [`@modus.ts/i18n`](./pkgs/@i18n) | Message catalogs with named-tuple parameters, plurals, locale matching and Intl formatting. | [README](./pkgs/@i18n/README.md) |
 | [`@modus.ts/http`](./pkgs/@http) | HTTP clients, bodies, status codes, cookies, URLs and query parameters. | [README](./pkgs/@http/README.md) |
-| [`@modus.ts/encoding`](./pkgs/@encoding) | Base45, Base64, Hex, UTF-8, CSV, JSON, TOML, XML and YAML. | [README](./pkgs/@encoding/README.md) |
-| [`@modus/extras`](./pkgs/extras) | Specialized helpers for integer math, checksums, fixed-point numbers, casing and slugs. | [README](./pkgs/extras/README.md) |
-
-During migration, `@modus.ts/http` and `@modus.ts/encoding` use `modus.ts` 0.2 from `pkgs/core`.
-Packages that still require 0.1 use the private `@modus.ts/legacy` workspace
-through a development alias. Migrate each package by switching its development
-dependency to `"modus.ts": "workspace:*"` and its peer to `"modus.ts": "workspace:^"`
-when its code and tests are ready.
+| [`@modus.ts/encoding`](./pkgs/@encoding) | Base45, CSV, TOML, XML and YAML. | [README](./pkgs/@encoding/README.md) |
+| [`@modus.ts/math`](./pkgs/@math) | Exact numerics: arbitrary-precision decimals, rationals, statistics and integer math. | [README](./pkgs/@math/README.md) |
 
 ## Where to start
 

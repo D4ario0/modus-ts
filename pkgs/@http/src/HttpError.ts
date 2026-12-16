@@ -7,7 +7,7 @@
 import type { InvalidPolicy } from "modus.ts/Schedule";
 import { TaggedError } from "modus.ts/Result";
 
-import { JsonError } from "@modus.ts/encoding/Json";
+import { JsonError } from "modus.ts/Json";
 export { JsonError };
 
 /**

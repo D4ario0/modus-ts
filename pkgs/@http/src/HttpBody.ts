@@ -18,7 +18,7 @@
 import { Result } from "modus.ts/Result";
 import { JsonError, ReadError } from "./HttpError.ts";
 export { JsonError, ReadError };
-import * as Json from "@modus.ts/encoding/Json";
+import * as Json from "modus.ts/Json";
 import type { StandardSchemaV1 } from "modus.ts/Schema";
 
 const failure = (cause: unknown) => new ReadError({ cause, message: "Could not read HTTP body" });

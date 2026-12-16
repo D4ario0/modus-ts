@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import * as Schema from "modus.ts/Schema";
 import type { StandardSchemaV1 } from "modus.ts/Schema";
-import * as Json from "@modus.ts/encoding/Json";
+import * as Json from "modus.ts/Json";
 import { LocalStorage } from "../src/index.ts";
 import * as direct from "../src/LocalStorage.ts";
 

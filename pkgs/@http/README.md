@@ -259,7 +259,7 @@ duplicates and how to convert strings into numbers or booleans.
 Import `isHttpError` and the `HttpError` union type from `@modus.ts/http`.
 The guard recognizes HTTP-specific errors. JSON, schedule and schema failures
 keep their own tags. Import `JsonError` from `@modus.ts/http` for constructor
-checks. It shares the `Json.JsonError` constructor with `@modus.ts/encoding`.
+checks. It shares the `Json.JsonError` constructor with `modus.ts/Json`.
 
 The shared constructors in `@modus.ts/http/HttpError` are also available through
 their original modules. For example, `HttpStatus.NotFoundError` retains its original `_tag`.

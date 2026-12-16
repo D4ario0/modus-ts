@@ -5,4 +5,3 @@
  */
 export * as Hash from "./legacy/Hash.ts";
 export * as Cipher from "./legacy/Cipher.ts";
-export * as Kdf from "./legacy/Kdf.ts";

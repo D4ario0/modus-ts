@@ -33,12 +33,10 @@ test("HKDF, PBKDF2 and scrypt match the pure implementations", () => {
   assert.equal(Kdf.scrypt("pw", { salt: "s", length: 16, N: 1024 }).getOrThrow().length, 16);
 });
 
-test("AES-CBC and 3DES-CBC round-trip and reject bad keys, IVs and padding", () => {
+test("AES-CBC round-trips and rejects bad keys, IVs and padding", () => {
   const iv16 = new Uint8Array(16), iv8 = new Uint8Array(8);
   const sealed = Cipher.aesCbc.encrypt(key, iv16, "hello").getOrThrow();
   assert.equal(new TextDecoder().decode(Cipher.aesCbc.decrypt(key, iv16, sealed).getOrThrow()), "hello");
-  const des = Cipher.tripleDesCbc.encrypt(new Uint8Array(24).fill(3), iv8, "legacy").getOrThrow();
-  assert.equal(new TextDecoder().decode(Cipher.tripleDesCbc.decrypt(new Uint8Array(24).fill(3), iv8, des).getOrThrow()), "legacy");
   assert.equal(Cipher.aesCbc.encrypt(new Uint8Array(5), iv16, "x").errorOrNull()?.reason._tag, "InvalidKey");
   assert.equal(Cipher.aesCbc.encrypt(key, iv8, "x").errorOrNull()?.reason._tag, "InvalidArgument");
   assert.equal(Cipher.aesCbc.decrypt(new Uint8Array(32).fill(1), iv16, sealed).errorOrNull()?.reason._tag, "DecryptionFailed");

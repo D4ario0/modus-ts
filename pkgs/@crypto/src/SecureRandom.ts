@@ -5,7 +5,7 @@
  *
  * @example
  * ```ts
- * import { Base64 } from "@modus.ts/encoding";
+ * import { Base64 } from "modus.ts";
  * import { SecureRandom } from "@modus.ts/crypto";
  * const token = SecureRandom.randomBytes(32).map(Base64.encodeUrl).getOrThrow();
  * ```

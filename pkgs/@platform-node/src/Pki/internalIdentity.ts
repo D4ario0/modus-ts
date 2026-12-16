@@ -1,8 +1,8 @@
 import type { KeyObject, X509Certificate } from "node:crypto";
 import { Result } from "modus.ts/Result";
 import { CryptoError } from "@modus.ts/crypto/CryptoError";
-import { checkEnvelope, identityReader, type Contents } from "@modus.ts/crypto/internal/pkcs12";
-import { fail } from "./internal.ts";
+import { checkEnvelope, identityReader, type Contents } from "@modus.ts/pki/internal/pkcs12";
+import { fail } from "../Crypto/internal.ts";
 
 // Optional in Node before 26.10 and in Workers. Older @types/node omit the binding.
 export type NativeParser = (bytes: Uint8Array, options: { passphrase: string }) => {
@@ -26,8 +26,8 @@ function readSingle(parse: NativeParser, bytes: Uint8Array, password: string): R
     yield* checkEnvelope(bytes, password);
     const bundle = yield* Result.try(() => parse(bytes, { passphrase: password }), nativeError);
     const { privateKey, certificate, additionalCertificates } = bundle;
-    if (!privateKey || privateKey.asymmetricKeyType !== "rsa")
-      return fail("Pkcs12.identity", "InvalidKey", "Expected an RSA private key");
+    if (!privateKey || !["rsa", "rsa-pss", "ec", "ed25519"].includes(privateKey.asymmetricKeyType ?? ""))
+      return fail("Pkcs12.identity", "InvalidKey", "Expected an RSA, EC or Ed25519 private key");
     if (!certificate)
       return fail("Pkcs12.identity", "InvalidCertificate", "Missing matching certificate");
     return Result.try(() => {

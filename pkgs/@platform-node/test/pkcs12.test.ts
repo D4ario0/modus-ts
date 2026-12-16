@@ -1,12 +1,13 @@
-import { makeIdentity } from "../src/Crypto/internalIdentity.ts";
+import { makeIdentity } from "../src/Pki/internalIdentity.ts";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { Pkcs12 as portable } from "@modus.ts/crypto/Sync";
-import { Pkcs12, Rsa, X509 } from "@modus.ts/node/Crypto";
+import { Pkcs12 as portable } from "@modus.ts/pki";
+import { Rsa } from "@modus.ts/node/Crypto";
+import { Pkcs12, X509 } from "@modus.ts/node/Pki";
 
 const fixture = (name: string) =>
-  readFileSync(new URL(`../../@crypto/test/fixtures/${name}.p12`, import.meta.url));
+  readFileSync(new URL(`../../@pki/test/fixtures/${name}.p12`, import.meta.url));
 
 test("Node PFX returns the same keys, certificates and attributes as Sync", () => {
   for (const name of ["aes128-sha1", "aes256-sha256", "signer/aes256", "legacy-rc2-3des", "signer/legacy"]) {

@@ -1,15 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { spawnSync } from "node:child_process";
-import { Utf8 } from "@modus.ts/encoding";
+import { Utf8 } from "modus.ts";
 import * as BrowserFS from "../src/FileSystem.ts";
-import { Crypto, FileSystem, LocalStorage } from "../src/index.ts";
+import { FileSystem, LocalStorage } from "../src/index.ts";
 
-test("entry exports Web Crypto, files and storage", async () => {
+test("entry exports files and storage", () => {
   assert.equal(FileSystem, BrowserFS);
   assert.ok(LocalStorage.make);
-  const digest = await Crypto.Hash.digest("abc", "SHA-256");
-  assert.equal(digest.getOrThrow().toHex().slice(0, 8), "ba7816bf");
 });
 
 test("the browser entry imports without Node-only modules", () => {

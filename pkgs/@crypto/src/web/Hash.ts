@@ -4,7 +4,7 @@
  *
  * @example
  * ```ts
- * import { Hex } from "@modus.ts/encoding";
+ * import { Hex } from "modus.ts";
  * import { Hash } from "@modus.ts/crypto";
  * const hex = (await Hash.digest("abc")).map(Hex.encode).getOrThrow();
  * ```

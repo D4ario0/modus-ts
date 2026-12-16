@@ -30,15 +30,17 @@ export const companionPackages = [
   { id: 'http', name: '@modus.ts/http', root: join(pkgs, '@http/'),
     files: ['HttpClient', 'HttpError', 'HttpBody', 'MediaType', 'FormData', 'HttpStatus', 'Cookies', 'Url'] },
   { id: 'encoding', name: '@modus.ts/encoding', root: join(pkgs, '@encoding/'),
-    files: ['EncodingError', 'Base45', 'Base64', 'Hex', 'Utf8', 'Csv', 'Json', 'Xml', 'Toml', 'Yaml'] },
+    files: ['EncodingError', 'Base45', 'Csv', 'Xml', 'Toml', 'Yaml'] },
   { id: 'crypto', name: '@modus.ts/crypto', label: 'Crypto', root: join(pkgs, '@crypto/'),
     files: ['Web', 'Sync', 'SecureRandom', 'CryptoError'] },
+  { id: 'pki', name: '@modus.ts/pki', label: 'PKI', root: join(pkgs, '@pki/'),
+    files: ['Pkcs12', 'X509', 'Key', 'Pem', 'Der', 'Asn1'] },
   { id: 'math', name: '@modus.ts/math', label: 'Math', root: join(pkgs, '@math/'),
     files: ['BigDecimal', 'Rational', 'Stats', 'IntegerMath', 'MathError'] },
   { id: 'i18n', name: '@modus.ts/i18n', label: 'i18n', root: join(pkgs, '@i18n/'),
     files: ['Locale', 'Translations', 'Format'] },
   { id: 'node', name: '@modus.ts/node', label: 'Node', root: join(pkgs, '@platform-node/'),
-    files: ['Crypto', 'FileSystem', 'Logger', 'Path'] },
+    files: ['Crypto', 'Pki', 'FileSystem', 'Logger', 'Path'] },
   { id: 'browser', name: '@modus.ts/browser', label: 'Browser', root: join(pkgs, '@platform-browser/'),
     files: ['FileSystem', 'LocalStorage'] },
 ];
@@ -49,6 +51,13 @@ type Companion = (typeof companionPackages)[number];
 const shared = ['data-structures', 'log', 'http', 'encoding'];
 /** Packages whose modules are imported by subpath, because the root only re-exports some of them. */
 const subpath = ['encoding', 'math', 'i18n'];
+
+/** Import lines for modules that are not a root export of their package. */
+const statements: Record<string, string> = {
+  'node/Logger': 'import * as Logger from "@modus.ts/node/Logger";',
+  'crypto/Web': 'import { Hash, Mac, Aead, Signature } from "@modus.ts/crypto";',
+  'crypto/Sync': 'import * as Sync from "@modus.ts/crypto/Sync";',
+};
 
 /** A `.mdx` file's frontmatter and body. Plain Markdown only: it is rendered like the generated pages. */
 function mdx(path: string) {
@@ -81,11 +90,9 @@ export function packageModules(pkg: Companion) {
       id: shared.includes(pkg.id) ? `api/${title.toLowerCase()}` : `api/${pkg.id}/${title.toLowerCase()}`,
       summary: typeof summary === 'string' ? summary.split('\n\n')[0]!.replace(/\s+/g, ' ') : undefined,
       narrative: mdx(join(pkg.root, 'docs', title + '.mdx'))?.body,
-      statement: pkg.id === 'node' && title === 'Logger'
-        ? 'import * as Logger from "@modus.ts/node/Logger";'
-        : subpath.includes(pkg.id)
+      statement: statements[`${pkg.id}/${title}`] ?? (subpath.includes(pkg.id)
         ? `import * as ${title} from "${pkg.name}/${title}";`
-        : `import { ${title} } from "${pkg.name}";`,
+        : `import { ${title} } from "${pkg.name}";`),
     });
   }
   return modules;

@@ -5,6 +5,14 @@
  * @packageDocumentation
  */
 export * from "./Result/Result.ts";
+/** Base64, standard and URL-safe alphabets. */
+export * as Base64 from "./Base64/Base64.ts";
+/** Hexadecimal. */
+export * as Hex from "./Hex/Hex.ts";
+/** UTF-8: strings to bytes and back, strictly. */
+export * as Utf8 from "./Utf8/Utf8.ts";
+/** JSON. */
+export * as Json from "./Json/Json.ts";
 export { Service } from "./Service/Service.ts";
 export * from "./Errors/TaggedError.ts";
 /** Readonly data classes and native domain errors. */

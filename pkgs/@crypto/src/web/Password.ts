@@ -9,7 +9,7 @@
  * ```
  * @module
  */
-import * as Base64 from "@modus.ts/encoding/Base64";
+import * as Base64 from "modus.ts/Base64";
 import { Result } from "modus.ts/Result";
 import { fail, provide } from "../internal.ts";
 import { pbkdf2 } from "./Kdf.ts";

@@ -4,7 +4,7 @@ import { createCipheriv, createHash, createHmac, hkdfSync, pbkdf2Sync, scryptSyn
 import { Result } from "modus.ts/Result";
 import { isCryptoError, SecureRandom } from "@modus.ts/crypto";
 import * as Sync from "@modus.ts/crypto/Sync";
-import * as Web from "@modus.ts/crypto/Web";
+import * as Web from "../src/Web.ts";
 const key32 = new Uint8Array(32).map((_, i) => i);
 const messages = ["", "abc", "café ☕", "x".repeat(1000)];
 

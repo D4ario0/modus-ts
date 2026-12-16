@@ -5,7 +5,7 @@
  * @example
  * ```ts
  * import { Result } from "modus.ts";
- * import { Base64 } from "@modus.ts/encoding";
+ * import { Base64 } from "modus.ts";
  * import { Mac } from "@modus.ts/crypto";
  *
  * const signed = await Result.gen(async function* () {

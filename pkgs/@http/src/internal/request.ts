@@ -1,4 +1,4 @@
-import { encode } from "@modus.ts/encoding/Base64";
+import { encode } from "modus.ts/Base64";
 import type { Result } from "modus.ts/Result";
 import { exponential, whileError, type Schedule, type InvalidPolicy } from "modus.ts/Schedule";
 

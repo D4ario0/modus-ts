@@ -1,3 +1,4 @@
+import { createCipheriv, createDecipheriv } from "node:crypto";
 import { Result } from "modus.ts/Result";
 import { CryptoError, type Reason } from "@modus.ts/crypto/CryptoError";
 
@@ -23,3 +24,33 @@ export const fail = (operation: string, kind: Reason, detail: string): Result<ne
 
 /** Plain `Uint8Array` copy of a Node `Buffer`, so results never expose Buffer's pooled memory. */
 export const plain = (buffer: Uint8Array): Uint8Array<ArrayBuffer> => new Uint8Array(buffer);
+
+export const bytes = (v: Input) => (typeof v === "string" ? new TextEncoder().encode(v) : v);
+
+/** Encrypt and decrypt with a CBC-mode block cipher. */
+export interface Cbc {
+  encrypt(key: Uint8Array, iv: Uint8Array, data: Input): Result<Uint8Array<ArrayBuffer>, CryptoError>;
+  decrypt(key: Uint8Array, iv: Uint8Array, data: Uint8Array): Result<Uint8Array<ArrayBuffer>, CryptoError>;
+}
+
+/** A PKCS#7-padded CBC cipher whose OpenSSL name depends on the key length. */
+export const cbc = (operation: string, name: (keyLength: number) => string | undefined, ivLength: number): Cbc => {
+  const make = (key: Uint8Array, iv: Uint8Array) => {
+    const algorithm = name(key.length);
+    return !algorithm ? fail(operation, "InvalidKey", `Unsupported key length ${key.length}`)
+      : iv.length !== ivLength ? fail(operation, "InvalidArgument", `IV must be ${ivLength} bytes`)
+      : Result.ok(algorithm);
+  };
+  return {
+    encrypt: (key, iv, data) => make(key, iv).map(algorithm =>
+      node(`${operation}.encrypt`, () => {
+        const c = createCipheriv(algorithm, key, iv);
+        return plain(Buffer.concat([c.update(bytes(data)), c.final()]));
+      })),
+    decrypt: (key, iv, data) => make(key, iv).map(algorithm =>
+      node(`${operation}.decrypt`, () => {
+        const d = createDecipheriv(algorithm, key, iv);
+        return plain(Buffer.concat([d.update(data), d.final()]));
+      }, "DecryptionFailed")),
+  };
+};

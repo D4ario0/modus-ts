@@ -17,7 +17,7 @@ signature instead of guessing (see "Looking things up").
 
 1. Check `package.json` for `modus` and which companions are installed. Pick imports to match:
    - `modus`: runs on any JavaScript host, imports no Node built-ins.
-   - `@modus.ts/node` provides files (`FileSystem`), `Path`, Node-specific crypto such as X.509, and optional logging.
+   - `@modus.ts/node` provides files (`FileSystem`), `Path`, native crypto, native X.509 and PKCS#12 (`@modus.ts/node/Pki`), and optional logging.
    - `@modus/platform-browser`: reading/writing user-provided files, typed `LocalStorage`.
    - `@modus/extras`: integer math, checksums, fixed-point, casing/slugs. Subpath imports only, e.g. `import * as Case from "@modus/extras/Case"`.
    Companions have `modus` as a peer dependency, so install `modus` alongside them.
@@ -111,6 +111,7 @@ const respond = (body: string) =>
 | HTTP requests, bodies, status, cookies, URLs | `HttpClient`, `HttpBody`, `HttpStatus`, `Cookies`, `Url`, `Url.UrlParams`. See `references/http.md` |
 | Dates, times, zones, durations | `Date`, `Time`, `DateTime`, `Instant`, `Duration`. See `references/dates.md` |
 | Hashing, HMAC, encryption, signatures, passwords | `@modus.ts/crypto` exports `Hash`, `Mac`, `Aead`, `Signature`, `Password`, `Kdf`, `SecureRandom`. See `references/crypto.md` |
+| Certificates, PKCS#12 keystores, DER | `@modus.ts/pki` exports `X509`, `Pkcs12`, `RsaKey`, `Der`. See `references/crypto.md` |
 | Concurrency limits, retries, caching | `Semaphore`, `Deferred`, `Schedule`, `Cache`. See `references/collections-concurrency.md` |
 | Console | `Console` |
 | Logging (`@modus.ts/log`) | `Logger`, `LogLevel`, `LogRecord`, `Sink`, `Filter`, `Formatter` |

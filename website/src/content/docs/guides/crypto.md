@@ -5,8 +5,9 @@ description: Choose a crypto module, encrypt a message, verify a signature and s
 
 Install `@modus.ts/crypto` alongside `modus.ts`. Import directly from `@modus.ts/crypto` in browsers, Workers and Node. Web Crypto operations return `Promise<Result<…, CryptoError>>`. The shared `SecureRandom` module is synchronous.
 
-- Use `@modus.ts/crypto/Sync` for synchronous primitives, incremental hashing, BLAKE3, ChaCha or scrypt. For example, `Hash.sha256("hello")` returns bytes immediately.
-- Use `X509.parse` from `@modus.ts/crypto/Sync` to read certificate fields. Use `@modus.ts/node/Crypto` for certificate signature checks or when you require OpenSSL. Its API differs from the browser’s `Crypto`, which aliases the Web Crypto modules.
+- Use `@modus.ts/crypto/Sync` for synchronous primitives with byte keys: incremental hashing, BLAKE3, ChaCha, scrypt, Ed25519 and ECDSA signatures, X25519 and ECDH. For example, `Hash.sha256("hello")` returns bytes immediately.
+- Use `@modus.ts/pki` for certificates, PKCS#12 keystores, RSA key containers and DER, for example `X509.parse(pem)`. Use `@modus.ts/node/Pki` for certificate signature checks or when you require OpenSSL.
+- `@modus.ts/node/Crypto` is a separate native adapter with its own signatures. For example, its `Hash.digest` returns a synchronous `Result`.
 
 Start with the task you have:
 
@@ -30,7 +31,7 @@ Start with the task you have:
 
 ```ts
 import { Result } from "modus.ts";
-import { Base64 } from "@modus.ts/encoding";
+import { Base64 } from "modus.ts";
 import { Aead } from "@modus.ts/crypto";
 
 function seal(message: string, key: CryptoKey) {
@@ -47,7 +48,7 @@ function seal(message: string, key: CryptoKey) {
 Create a key with `await Aead.generateKey()`, or import existing key bytes with `await Aead.key(bytes)`, and store it apart from the data. Each call picks a fresh random 12-byte IV, which you store next to the ciphertext. The authentication tag is part of the ciphertext.
 
 ```ts
-import { Utf8 } from "@modus.ts/encoding";
+import { Utf8 } from "modus.ts";
 
 function open(record: { iv: string; ciphertext: string }, key: CryptoKey) {
   return Result.gen(async function* () {

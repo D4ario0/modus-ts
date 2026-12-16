@@ -12,16 +12,14 @@
     "typecheck": "tsc -p . && tsc -p tsconfig.browser.json"
   },
   "devDependencies": {
-    "@modus.ts/crypto": "workspace:*",
-    "@modus.ts/encoding": "workspace:*",
     "@types/node": "^26.6.12",
     "modus.ts": "workspace:*",
     "typescript": "^7.0.2"
   },
   "peerDependencies": {
-    "@modus.ts/crypto": "workspace:^",
-    "@modus.ts/encoding": "workspace:^",
     "modus.ts": "workspace:^"
   },
-  "files": ["src"]
+  "files": [
+    "src"
+  ]
 }

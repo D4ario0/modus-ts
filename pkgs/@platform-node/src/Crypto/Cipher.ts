@@ -1,5 +1,5 @@
 /**
- * Block and authenticated ciphers on `node:crypto`: AES-CBC and 3DES-CBC (legacy, PKCS#7 padding),
+ * Block and authenticated ciphers on `node:crypto`: AES-CBC (PKCS#7 padding)
  * and AES-GCM / ChaCha20-Poly1305 AEAD whose output matches `@modus.ts/crypto/Sync` `Aead`.
  *
  * @example
@@ -11,42 +11,13 @@
 import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
 import { Result } from "modus.ts/Result";
 import type { CryptoError } from "@modus.ts/crypto/CryptoError";
-import { fail, node, plain, type Input } from "./internal.ts";
+import { bytes, cbc, fail, node, plain, type Cbc, type Input } from "./internal.ts";
 
-const bytes = (v: Input) => (typeof v === "string" ? new TextEncoder().encode(v) : v);
-
-/** Encrypt and decrypt with a CBC-mode block cipher. */
-export interface Cbc {
-  encrypt(key: Uint8Array, iv: Uint8Array, data: Input): Result<Uint8Array<ArrayBuffer>, CryptoError>;
-  decrypt(key: Uint8Array, iv: Uint8Array, data: Uint8Array): Result<Uint8Array<ArrayBuffer>, CryptoError>;
-}
-
-const cbc = (operation: string, name: (keyLength: number) => string | undefined, ivLength: number): Cbc => {
-  const make = (key: Uint8Array, iv: Uint8Array) => {
-    const algorithm = name(key.length);
-    return !algorithm ? fail(operation, "InvalidKey", `Unsupported key length ${key.length}`)
-      : iv.length !== ivLength ? fail(operation, "InvalidArgument", `IV must be ${ivLength} bytes`)
-      : Result.ok(algorithm);
-  };
-  return {
-    encrypt: (key, iv, data) => make(key, iv).map(algorithm =>
-      node(`${operation}.encrypt`, () => {
-        const c = createCipheriv(algorithm, key, iv);
-        return plain(Buffer.concat([c.update(bytes(data)), c.final()]));
-      })),
-    decrypt: (key, iv, data) => make(key, iv).map(algorithm =>
-      node(`${operation}.decrypt`, () => {
-        const d = createDecipheriv(algorithm, key, iv);
-        return plain(Buffer.concat([d.update(data), d.final()]));
-      }, "DecryptionFailed")),
-  };
-};
+export type { Cbc };
 
 /** AES-CBC with a 16, 24 or 32 byte key and a 16 byte IV. Unauthenticated: add a MAC. */
 export const aesCbc: Cbc = cbc("aesCbc", n => ({ 16: "aes-128-cbc", 24: "aes-192-cbc", 32: "aes-256-cbc" })[n], 16);
 
-/** Triple DES (EDE) in CBC mode with a 16 or 24 byte key and an 8 byte IV. Legacy. */
-export const tripleDesCbc: Cbc = cbc("tripleDesCbc", n => ({ 16: "des-ede-cbc", 24: "des-ede3-cbc" })[n], 8);
 
 /** Nonce and ciphertext with the tag appended. */
 export interface Sealed { readonly iv: Uint8Array; readonly ciphertext: Uint8Array }

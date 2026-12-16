@@ -17,9 +17,6 @@
     "test": "node --test test/",
     "typecheck": "tsc -p . && tsc -p tsconfig.browser.json"
   },
-  "dependencies": {
-    "@modus.ts/encoding": "workspace:^"
-  },
   "devDependencies": {
     "modus.ts": "workspace:*",
     "@types/node": "^26.6.12",

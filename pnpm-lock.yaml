@@ -13,10 +13,10 @@ importers:
 
   pkgs/@crypto:
     dependencies:
-      '@modus.ts/encoding':
-        specifier: workspace:^
-        version: link:../@encoding
       '@noble/ciphers':
+        specifier: ^2.5.0
+        version: 2.5.0
+      '@noble/curves':
         specifier: ^2.5.0
         version: 2.5.0
       '@noble/hashes':
@@ -64,10 +64,6 @@ importers:
         version: 4.6.7
 
   pkgs/@http:
-    dependencies:
-      '@modus.ts/encoding':
-        specifier: workspace:^
-        version: link:../@encoding
     devDependencies:
       '@types/node':
         specifier: ^26.6.12
@@ -124,14 +120,23 @@ importers:
         specifier: ^7.0.2
         version: 7.0.2
 
-  pkgs/@platform-browser:
+  pkgs/@pki:
     devDependencies:
       '@modus.ts/crypto':
         specifier: workspace:*
         version: link:../@crypto
-      '@modus.ts/encoding':
+      '@types/node':
+        specifier: ^26.6.12
+        version: 26.6.12
+      modus.ts:
         specifier: workspace:*
-        version: link:../@encoding
+        version: link:../core
+      typescript:
+        specifier: ^7.0.2
+        version: 7.0.2
+
+  pkgs/@platform-browser:
+    devDependencies:
       '@types/node':
         specifier: ^26.6.12
         version: 26.6.12
@@ -147,12 +152,12 @@ importers:
       '@modus.ts/crypto':
         specifier: workspace:*
         version: link:../@crypto
-      '@modus.ts/encoding':
-        specifier: workspace:*
-        version: link:../@encoding
       '@modus.ts/log':
         specifier: workspace:*
         version: link:../@log
+      '@modus.ts/pki':
+        specifier: workspace:*
+        version: link:../@pki
       '@types/node':
         specifier: ^26.6.12
         version: 26.6.12
@@ -878,6 +883,10 @@ packages:
 
   '@noble/ciphers@2.5.0':
     resolution: {integrity: sha512-8GB6VZwFrAex77/Mu3UBHhoTKxod8lc0yXxoGyhhyp9uXDLBVE4LoIQCJyOcQInmU7s7GcT0jqa3Vm7aTu7Xww==}
+    engines: {node: '>= 20.19.0'}
+
+  '@noble/curves@2.5.0':
+    resolution: {integrity: sha512-5PmvPl+TYtKIANX9oGbLxmwjRI2LDwO4jtu5KdHZxm+jVKpRcs8BGlBj3kZjIPkYnVMyEzEzdSXHtsuhcMuidQ==}
     engines: {node: '>= 20.19.0'}
 
   '@noble/hashes@2.5.0':
@@ -2969,6 +2978,10 @@ snapshots:
     optional: true
 
   '@noble/ciphers@2.5.0': {}
+
+  '@noble/curves@2.5.0':
+    dependencies:
+      '@noble/hashes': 2.5.0
 
   '@noble/hashes@2.5.0': {}
 

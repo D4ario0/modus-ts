@@ -5,6 +5,7 @@
     "publish:core": "pnpm --filter modus.ts --fail-if-no-match publish --access public",
     "publish:encoding": "pnpm --filter @modus.ts/encoding --fail-if-no-match publish --access public",
     "publish:crypto": "pnpm --filter @modus.ts/crypto --fail-if-no-match publish --access public",
+    "publish:pki": "pnpm --filter @modus.ts/pki --fail-if-no-match publish --access public",
     "publish:math": "pnpm --filter @modus.ts/math --fail-if-no-match publish --access public",
     "publish:data-structures": "pnpm --filter @modus.ts/data-structures --fail-if-no-match publish --access public",
     "publish:log": "pnpm --filter @modus.ts/log --fail-if-no-match publish --access public",
@@ -12,6 +13,6 @@
     "publish:i18n": "pnpm --filter @modus.ts/i18n --fail-if-no-match publish --access public",
     "publish:node": "pnpm --filter @modus.ts/node --fail-if-no-match publish --access public",
     "publish:browser": "pnpm --filter @modus.ts/browser --fail-if-no-match publish --access public",
-    "publish:all": "pnpm publish:core && pnpm publish:encoding && pnpm publish:crypto && pnpm publish:math && pnpm publish:data-structures && pnpm publish:log && pnpm publish:http && pnpm publish:i18n && pnpm publish:node && pnpm publish:browser"
+    "publish:all": "pnpm publish:core && pnpm publish:encoding && pnpm publish:crypto && pnpm publish:pki && pnpm publish:math && pnpm publish:data-structures && pnpm publish:log && pnpm publish:http && pnpm publish:i18n && pnpm publish:node && pnpm publish:browser"
   }
 }

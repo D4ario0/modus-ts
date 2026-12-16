@@ -34,7 +34,7 @@ const status = file.match({
 - `exists` → `Ok(false)` for a missing path, but permission errors stay `Err` ("can't tell" is not "no").
 - Also `readDirectory` and `stat`.
 
-Use `@modus.ts/crypto` for portable Web Crypto. Node’s `Crypto` is a separate OpenSSL adapter for features such as X.509. Its hash operations return synchronous results.
+Use `@modus.ts/crypto` for portable Web Crypto. Node’s `Crypto` is a separate OpenSSL adapter, and `Pki` adds native X.509 and PKCS#12 on top of `@modus.ts/pki`. Its hash operations return synchronous results.
 
 ```ts
 import { Hash } from "@modus.ts/node/Crypto";
@@ -44,7 +44,7 @@ const fingerprint = Hash.digest("SHA-256", "invoice");
 
 ## @modus.ts/browser
 
-Exports `FileSystem`, `LocalStorage`, and a compatibility alias for Web Crypto. Importing it never opens pickers or touches storage, so it is SSR-safe.
+Exports `FileSystem` and `LocalStorage`. Importing it never opens pickers or touches storage, so it is SSR-safe. Import Web Crypto from `@modus.ts/crypto`.
 
 - `FileSystem.readFile(fileOrBlobOrHandle)` / `readTextFile` read a `File` from an `<input>`, a dropped `Blob`, or a File System Access handle. There are no paths.
 - `FileSystem.writeFile(handle, data)` writes through a handle with `createWritable()` and aborts on failure so a half-written file is never committed. Handles are structural (`ReadHandle`, `WriteHandle`), so tests can pass doubles.

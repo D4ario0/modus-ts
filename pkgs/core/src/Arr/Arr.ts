@@ -83,6 +83,22 @@ export function hasAtLeast(v: readonly unknown[], minimum: number): boolean {
  */
 export const only = <T>(v: readonly T[]): T | undefined => v.length === 1 ? v[0] : undefined;
 
+/**
+ * Build an array by calling `f` once per index, from `0` up to (not including) `length`.
+ *
+ * @param length - How many items to produce. Negative or non-integer lengths yield `[]`, same as `Array.from({ length })`.
+ * @param f - Produces the item for each index.
+ * @returns The produced items, in index order.
+ * @example
+ * ```ts
+ * Arr.range(3, i => i * i); // [0, 1, 4]
+ * Arr.range(0, i => i); // []
+ * ```
+ * @category building
+ */
+export const range = <T>(length: number, f: (index: number) => T): T[] =>
+  Array.from({ length }, (_, i) => guard("Arr.range", () => f(i)));
+
 type Selector<T, R> = (item: T, index: number) => R;
 
 /**

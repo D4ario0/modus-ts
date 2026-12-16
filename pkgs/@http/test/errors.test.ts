@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { HttpClient, HttpStatus, isHttpError, type HttpError } from "@modus.ts/http";
 import * as Errors from "@modus.ts/http/HttpError";
-import { JsonError } from "@modus.ts/encoding/Json";
+import { JsonError } from "modus.ts/Json";
 
 test("shared HTTP errors preserve constructors, status tags and unread responses", () => {
   assert.equal(Errors.JsonError, JsonError);

@@ -19,7 +19,7 @@
 import { Result, TaggedError } from "modus.ts/Result";
 import * as Schema from "modus.ts/Schema";
 import type { StandardSchemaV1 } from "modus.ts/Schema";
-import * as Json from "@modus.ts/encoding/Json";
+import * as Json from "modus.ts/Json";
 
 type Backend = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 

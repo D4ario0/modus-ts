@@ -7,7 +7,8 @@
     "./Crypto": "./src/Crypto.ts",
     "./FileSystem": "./src/FileSystem.ts",
     "./Logger": "./src/Logger.ts",
-    "./Path": "./src/Path.ts"
+    "./Path": "./src/Path.ts",
+    "./Pki": "./src/Pki.ts"
   },
   "scripts": {
     "test": "node --test test/",
@@ -18,17 +19,24 @@
     "modus.ts": "workspace:*",
     "typescript": "^7.0.2",
     "@modus.ts/crypto": "workspace:*",
-    "@modus.ts/encoding": "workspace:*",
-    "@modus.ts/log": "workspace:*"
+    "@modus.ts/log": "workspace:*",
+    "@modus.ts/pki": "workspace:*"
   },
   "peerDependencies": {
     "modus.ts": "workspace:^",
     "@modus.ts/crypto": "workspace:^",
-    "@modus.ts/encoding": "workspace:^",
-    "@modus.ts/log": "workspace:^"
+    "@modus.ts/log": "workspace:^",
+    "@modus.ts/pki": "workspace:^"
   },
   "peerDependenciesMeta": {
-    "@modus.ts/log": { "optional": true }
+    "@modus.ts/log": {
+      "optional": true
+    },
+    "@modus.ts/pki": {
+      "optional": true
+    }
   },
-  "files": ["src"]
+  "files": [
+    "src"
+  ]
 }

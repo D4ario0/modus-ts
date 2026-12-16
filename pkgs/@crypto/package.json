@@ -4,14 +4,12 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./Web": "./src/Web.ts",
     "./Sync": "./src/Sync.ts",
-    "./Legacy": "./src/sync/Legacy.ts",
     "./SecureRandom": "./src/SecureRandom.ts",
     "./CryptoError": "./src/CryptoError.ts",
     "./WebCrypto": "./src/web/WebCrypto.ts",
     "./internal": "./src/internal.ts",
-    "./internal/pkcs12": "./src/sync/internal/pkcs12.ts"
+    "./internal/curves": "./src/sync/internal/curves.ts"
   },
   "scripts": {
     "test": "node --test test/",
@@ -26,12 +24,11 @@
     "modus.ts": "workspace:^"
   },
   "dependencies": {
-    "@modus.ts/encoding": "workspace:^",
     "@noble/ciphers": "^2.5.0",
+    "@noble/curves": "^2.5.0",
     "@noble/hashes": "^2.5.0"
   },
   "files": [
-    "src",
-    "THIRD_PARTY.md"
+    "src"
   ]
 }

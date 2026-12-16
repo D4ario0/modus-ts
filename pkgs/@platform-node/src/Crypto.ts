@@ -1,7 +1,7 @@
 /**
- * Node crypto with shared TypeScript readers. Cloudflare Workers may support
- * only some native APIs. Fallbacks are operation-specific. Import
- * `@modus.ts/crypto/Sync` directly to avoid Node built-ins.
+ * Node crypto primitives on `node:crypto`. Cloudflare Workers may support
+ * only some native APIs. Import `@modus.ts/crypto/Sync` directly to avoid
+ * Node built-ins. Certificates and PKCS#12 keystores are in `@modus.ts/node/Pki`.
  *
  * Fallible operations return a `Result` with a `CryptoError`. Text is UTF-8. Binary results are plain
  * `Uint8Array`s.
@@ -20,7 +20,5 @@ export * as Mac from "./Crypto/Mac.ts";
 export * as Kdf from "./Crypto/Kdf.ts";
 export * as Cipher from "./Crypto/Cipher.ts";
 export * as Rsa from "./Crypto/Rsa.ts";
-export * as X509 from "./Crypto/X509.ts";
 export * as SecureRandom from "@modus.ts/crypto/SecureRandom";
 export { CryptoError, isCryptoError } from "@modus.ts/crypto/CryptoError";
-export * as Pkcs12 from "./Crypto/Pkcs12.ts";

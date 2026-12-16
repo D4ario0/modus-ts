@@ -10,11 +10,9 @@ Pure TypeScript, synchronous, with keys as plain bytes. Everything runs in your 
 | `Mac` | `hmac(hasher, key, data)` and a constant-time `verify`, over any `Hasher` |
 | `Kdf` | `hkdf`, `pbkdf2` and `scrypt` |
 | `Aead` | `make(algorithm, key)` returns a `Result` containing `{ seal, open }` for AES-GCM, ChaCha20-Poly1305 and XChaCha20-Poly1305 |
-| `Rsa` | Read public components from PKCS#1, PKCS#8 or SPKI DER and compare keys |
-| `Pkcs12` | Authenticate a PFX, decrypt AES, 3DES or RC2 and extract keys, certificates and bag attributes |
-| `X509` | Read a PEM or DER certificate, including distinguished names, validity, key usage, SPKI and RSA components |
-| `Der` | Read ASN.1 elements from certificates and key files, with optional BER support for older containers |
-| `Legacy` | `Legacy.Hash` (SHA-1, MD5, RIPEMD-160), `Legacy.Kdf.pkcs12` and `Legacy.Cipher` (AES, 3DES and RC2 in CBC mode), for existing data only |
+| `Signature` | `sign` and `verify` with Ed25519 and ECDSA on P-256, P-384 and P-521, in raw or DER format; `generateKey` and `publicKey` |
+| `KeyAgreement` | `derive` a shared secret with X25519 or ECDH on P-256, P-384 and P-521; `generateKey` and `publicKey` |
+| `Legacy` | `Legacy.Hash` (SHA-1, MD5, RIPEMD-160) and `Legacy.Cipher.aesCbc`, for existing data only |
 
 HMAC, HKDF and PBKDF2 over SHA-1 work through `Mac` and `Kdf` by passing a `Legacy.Hash` hasher.
 
@@ -32,93 +30,37 @@ function encrypt(key: Uint8Array, message: string) {
 }
 ```
 
-## Reading ASN.1 data
+## Signatures and key agreement
 
-Use `Der.parse` for one complete element. This example reads an encoded object identifier.
-
-```ts
-import { Der } from "@modus.ts/crypto/Sync";
-
-const bytes = Uint8Array.of(0x06, 0x03, 0x55, 0x04, 0x03);
-const oid = Der.parse(bytes).flatMap(Der.oid); // Ok("2.5.4.3")
-```
-
-- `children` lists direct children. Check the tag and number of fields before indexing them. `explicit(element, 0)` unwraps a single value in a context-specific `[0]` field.
-- `integer` returns a signed bigint. `unsigned` returns nonnegative magnitude bytes. `bitString` returns the payload and unused-bit count.
-- `octets` reads an OCTET STRING. Pass `{ encoding: "ber" }` to `parse` to allow constructed OCTET STRINGs, indefinite constructed lengths and non-minimal lengths.
-- Failures return `Der.MalformedDer` with a byte offset relative to the supplied view. Keep the input unchanged while reading it. Element `raw` and `content` are borrowed views.
-
-The reader supports single-byte tags, up to 32 nested levels and 65,536 elements. OIDs are limited to 4,096 bytes and 128 bytes per component. Bigint conversion accepts up to 16,384 bytes. The reader checks framing and common primitive encodings. Callers must check schema rules, string and time formats, SET ordering and certificate trust.
-
-## Reading a certificate
-
-`X509.parse` accepts one PEM certificate string or a DER byte array. A malformed certificate returns a `CryptoError` with reason `InvalidCertificate`.
+`Signature` and `KeyAgreement` use `@noble/curves`. Keys are bytes: a private scalar or 32-byte seed, and a public point. RSA is not available synchronously; use the Web Crypto `Signature` for it.
 
 ```ts
-import { X509 } from "@modus.ts/crypto/Sync";
+import { Signature } from "@modus.ts/crypto/Sync";
 
-function inspect(certificate: Uint8Array | string, nowSeconds: number) {
-  return X509.parse(certificate).map(cert => ({
-    issuer: cert.issuer,
-    serial: cert.serialNumber,
-    inDate: cert.notBefore <= nowSeconds && nowSeconds <= cert.notAfter,
-    signingAllowedByKeyUsage: cert.canSign,
-  }));
-}
+const { privateKey, publicKey } = Signature.generateKey("ECDSA-P256").getOrThrow();
+const signature = Signature.sign("ECDSA-P256", privateKey, "invoice", { format: "der" });
+const valid = signature.flatMap(sig => Signature.verify("ECDSA-P256", publicKey, "invoice", sig, { format: "der" }));
 ```
 
-Names use RFC 2253 order. Serial numbers are decimal strings and validity times are Unix seconds. `spki` holds the encoded SubjectPublicKeyInfo for `KeyFormat.decode`. For rsaEncryption keys, `rsa.modulus` and `rsa.exponent` are unsigned big-endian bytes. Keep the DER input unchanged while using these views.
+- ECDSA hashes with the curve's own SHA-2 by default: SHA-256 for P-256, SHA-384 for P-384, SHA-512 for P-521. Pass `hash` to pair them differently, as some certificates do.
+- `format: "raw"` (default) is r ‖ s, as in Web Crypto and JOSE. `"der"` is the encoding used in X.509 and CMS.
+- Signing is deterministic and produces low-S ECDSA signatures. Verification accepts the high-S signatures that OpenSSL and Web Crypto produce, and checks Ed25519 strictly as RFC 8032 requires.
+- `verify` returns `Ok(false)` for any mismatch, including a malformed signature. A public key that is not on the curve is an `InvalidKey` error, as is a private scalar outside [1, n − 1].
+- Public keys are uncompressed SEC1 points by default. `publicKey(algorithm, privateKey, { compressed: true })` returns the compressed form, and both forms are accepted as input.
+- `KeyAgreement.derive` returns the X25519 output or the ECDH x-coordinate, the same bytes as Web Crypto `deriveBits` and Node `computeSecret`. It rejects X25519 peer keys that would give an all-zero secret. Run the secret through `Kdf.hkdf` before using it as a key.
 
-`canSign` is true when the KeyUsage extension is absent or includes digitalSignature or nonRepudiation. Evaluate extended key usage, validity and issuer trust separately. Parsing does not verify the certificate signature or chain.
+Certificates, PKCS#12 keystores, RSA key containers and DER parsing are in `@modus.ts/pki`.
 
-## Selecting a signing identity
+## Legacy algorithms
+
+`Legacy` holds SHA-1, MD5, RIPEMD-160 and AES-CBC because existing formats require them. A CBC instance allows one encryption. Bind a fresh IV for each message. Decryption remains reusable.
+
+Use CBC only for existing protocols with independently authenticated ciphertext. Prefer `Aead` for anything new.
 
 ```ts
-import { Pkcs12 } from "@modus.ts/crypto/Sync";
+import { Legacy } from "@modus.ts/crypto/Sync";
 
-const signer = Pkcs12.identity(file, password, Date.now() / 1000);
+const plaintext = Legacy.Cipher.aesCbc(key, iv).flatMap(box => box.decrypt(ciphertext));
 ```
 
-Use `Pkcs12.selectIdentity(contents, now)` if you already called `parse`. Both return a `Result` with one RSA signing identity, including PKCS#8 and certificate DER, public components, issuer name, decimal serial number and validity bounds. Selection requires a unique matching pair allowed by KeyUsage, then checks validity at the given Unix second. The caller handles trust and revocation and owns the returned private key bytes.
-
-## Matching RSA keys to certificates
-
-`Pkcs12.parse(file, password)` requires a MAC, verifies it before decrypting, and returns `keys` and `certificates`. Each bag has a `value` (PKCS#8 or X.509 DER) and optional `friendlyName` and `localKeyId`. Bag order and names alone cannot establish a match.
-
-```ts
-import { Result } from "modus.ts/Result";
-import { Rsa, X509 } from "@modus.ts/crypto/Sync";
-
-function matches(privateKey: Uint8Array, certificate: Uint8Array) {
-  return Result.gen(function* () {
-    const key = yield* Rsa.fromPkcs8(privateKey);
-    const cert = yield* X509.parse(certificate);
-    return Result.ok(cert.rsa !== undefined && Rsa.matches(key, cert.rsa));
-  });
-}
-```
-
-`Rsa.fromSpki` reads public keys. `Rsa.fromPkcs1` accepts public or two-prime private keys. These functions return independent copies of the public components only. A match compares modulus and exponent. Check key usage, validity and trust separately.
-
-The TypeScript reader accepts SHA-1 and SHA-256 MACs, PBKDF2 with HMAC-SHA1 or HMAC-SHA256, and AES-128/192/256-CBC. The portable reader also handles PBES2 with 3DES-CBC and PKCS#12 SHA-1 PBE with two-key or three-key 3DES, RC2-40 or RC2-128. PBMAC1 remains unsupported.
-
-Parsing is synchronous. The TypeScript reader limits files to 16 MiB, individual iteration counts to two million and total hash block iterations to eight million. A MAC mismatch returns `IntegrityFailed` for either an incorrect password or damaged contents. Keep returned private bytes out of logs and clear them when finished.
-
-## Legacy interoperability
-
-`import * as Legacy from "@modus.ts/crypto/Legacy"` gives the same module as `Sync.Legacy`. A CBC instance allows one encryption. Bind a fresh IV for each message. Decryption remains reusable.
-
-`Legacy.Kdf.pkcs12(hash, password, { salt, purpose, iterations, length })` accepts `Legacy.Hash.sha1` or `Hash.sha256`. Choose `"key"`, `"iv"` or `"mac"` as the purpose. The length is 1 to 64 bytes. For this derivation, an empty string includes a two-byte terminator and `null` omits it.
-
-Use `Pkcs12.parse` for a complete file so its MAC is checked before decryption. Use the low-level CBC operations only for existing protocols with independently authenticated ciphertext. These TypeScript implementations use data-dependent table lookups and do not guarantee constant-time execution.
-
-```ts
-import { Cipher } from "@modus.ts/crypto/Legacy";
-
-const plaintext = Cipher.rc2Cbc(key, iv, { effectiveKeyBits: 40 })
-  .flatMap(box => box.decrypt(ciphertext));
-```
-
-- `Cipher.tripleDesCbc(key, iv)` accepts a 16-byte or 24-byte key.
-- `Cipher.rc2Cbc(key, iv, options?)` accepts 1–128 key bytes. The effective bit count defaults to the key length in bits and can be set from 1 to 1,024.
-- Both use an 8-byte IV and PKCS#7 padding. Keep key and IV buffers unchanged while the cipher is in use.
+- `Legacy.Cipher.aesCbc(key, iv)` accepts a 16, 24 or 32-byte key and a 16-byte IV, with PKCS#7 padding.
