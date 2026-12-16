@@ -47,7 +47,7 @@ export const generateKey = (options: KeyOptions & { length?: AesSize } = {}) =>
 /**
  * Import 16, 24 or 32 raw key bytes.
  *
- * @returns A non-extractable key by default, or a `CryptoError` if the provider rejects the bytes.
+ * @returns A non-extractable key by default, or a `CryptoError` if the provider is unavailable or rejects the bytes.
  * @category keys
  */
 export const key = (bytes: Uint8Array, options: KeyOptions = {}) =>

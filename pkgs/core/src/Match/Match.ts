@@ -83,6 +83,7 @@ export function match<E extends Tagged, H extends Handlers<E>>(
 /**
  * Build a reusable matcher from typed handlers. Each handler's parameter
  * determines which payload fields callers must provide.
+ * @throws The returned matcher throws `Panic` if a handler throws synchronously or a tag has no handler.
  *
  * @example
  * ```ts
@@ -101,6 +102,7 @@ export function match<H extends HandlerMap>(handlers: H): (error: Input<H>) => O
  *
  * @typeParam E - The union of tagged values the matcher accepts.
  * @typeParam R - The return type required of every handler.
+ * @throws The returned matcher throws `Panic` if a handler throws synchronously or a tag has no handler.
  */
 export function match<E extends Tagged, R>(handlers: {
   [K in E["_tag"]]: (error: Extract<E, { _tag: K }>) => R;

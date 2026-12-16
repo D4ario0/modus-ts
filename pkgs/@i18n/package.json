@@ -1,6 +1,15 @@
 {
   "name": "@modus.ts/i18n",
-  "version": "0.2.0",
+  "version": "1.0.0",
+  "description": "Typed translations, locale matching and Intl formatting.",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/D4ario0/modus-ts.git",
+    "directory": "pkgs/@i18n"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
   "type": "module",
   "sideEffects": false,
   "exports": {

@@ -101,8 +101,8 @@ function failure(operation: SessionStoreError["operation"], key: string) {
  * cookies. A successful save refreshes the cookie and that field's expiry only.
  * Entries are stored under `session:<field>:<id>` with each segment percent-encoded.
  *
- * @returns The session, or `SessionConfigError` when `config.ttl` is not a positive whole number
- *   of seconds or `config.cookie` is empty.
+ * @returns The session, or `SessionConfigError` when `config.ttl` is not a positive safe integer
+ *   in seconds or `config.cookie` is empty.
  * @category construction
  */
 export function create<const S extends Schemas>(

@@ -1,6 +1,6 @@
 # @modus.ts/data-structures
 
-Install with `pnpm add modus.ts @modus.ts/data-structures`. This package targets `modus.ts` 0.2 and uses the
+Install with `pnpm add modus.ts @modus.ts/data-structures`. This package targets `modus.ts` 1.0.0 and uses the
 public core APIs for equality, callbacks and Results. Core works without this package.
 
 | Module | Use it for |

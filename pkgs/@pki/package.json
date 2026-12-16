@@ -1,6 +1,15 @@
 {
   "name": "@modus.ts/pki",
-  "version": "0.1.0",
+  "version": "1.0.0",
+  "description": "Read and write DER, PEM and keys. Parse, verify and create X.509 certificates, CSRs, PKCS#12 keystores, CMS signatures and RFC 3161 time-stamps.",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/D4ario0/modus-ts.git",
+    "directory": "pkgs/@pki"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
   "type": "module",
   "sideEffects": false,
   "exports": {

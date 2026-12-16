@@ -2,7 +2,7 @@
  * Build immutable weighted graphs for routes and dependencies. Traverse by hop count
  * with `bfs`, find the cheapest route with `shortestPath` or order tasks with `topologicalSort`.
  *
- * Graphs are directed by default. For two-way edges, pass `false` to {@link empty} or {@link from}.
+ * Graphs are directed by default. For two-way edges, pass `false` to {@link empty} or {@link fromIterable}.
  * Object vertices match by identity. Adding an edge creates missing vertices.
  * Inspect `GraphError.code` when an update, route or dependency ordering fails.
  *
@@ -30,7 +30,7 @@ import * as PriorityQueue from "./PriorityQueue.ts";
 
 const adjacency = /* @__PURE__ */ Symbol("Graph.adjacency");
 /**
- * An immutable graph. Create one with {@link make}, {@link from} or {@link empty}.
+ * An immutable graph. Create one with {@link make}, {@link fromIterable} or {@link empty}.
  *
  * Methods mirror the module functions of the same name, so `graph.addEdge("a", "b")` is
  * `Graph.addEdge(graph, "a", "b")`. Because {@link addEdge} returns a `Result`, chain several
@@ -125,22 +125,28 @@ export class GraphError extends /* @__PURE__ */ TaggedError("Graph.GraphError")<
 
 const create = /* @__PURE__ */ (() => Graph[adjacency])();
 /**
- * Create a graph with the given vertices and no edges. Pass `false` as the second argument for an
- * undirected graph. Repeated vertices are kept once.
+ * Create a graph with no edges, keeping each vertex once in first-seen order.
+ *
+ * @param directed - Defaults to `true`. Pass `false` for an undirected graph.
  *
  * @example
  * ```ts
- * const people = Graph.from(["ana", "bo", "cy"], false);
+ * const people = Graph.fromIterable(["ana", "bo", "cy"], false);
  * people.size;     // 3
  * people.directed; // false
  * ```
  * @category construction
  */
-export function from<V>(items: Iterable<V>, directed = true): Graph<V> {
+export function fromIterable<V>(items: Iterable<V>, directed = true): Graph<V> {
   const map = new Map<V, ReadonlyMap<V, number>>();
   for (const item of items) map.set(item, new Map());
   return create(directed, map);
 }
+/**
+ * Alias for {@link fromIterable}.
+ * @category construction
+ */
+export const from = fromIterable;
 /**
  * Create a directed graph with the given vertices and no edges.
  *
@@ -154,7 +160,7 @@ export function from<V>(items: Iterable<V>, directed = true): Graph<V> {
  * ```
  * @category construction
  */
-export const make = <V = never>(...items: V[]) => from(items);
+export const make = <V = never>(...items: V[]) => fromIterable(items);
 /**
  * Create a graph with no vertices. It is directed unless you pass `false`. Give the vertex type,
  * since there are no vertices to infer it from.
@@ -213,7 +219,7 @@ export function addVertex<V>(graph: Graph<V>, vertex: V): Graph<V> {
  *
  * @param weight - The edge's cost, used by {@link shortestPath}. A finite number of 0 or more;
  *   defaults to 1.
- * @returns The updated graph, or `InvalidWeight` for a negative or non-finite weight.
+ * @returns The updated graph, or `GraphError` with code `InvalidWeight` for a negative or non-finite weight.
  * @example
  * ```ts
  * const g = Graph.make("a").addEdge("a", "b", 4).getOrThrow();

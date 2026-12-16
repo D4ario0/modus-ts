@@ -16,7 +16,7 @@ function setup(): Record<string, Job> {
   const roots = fixtures.roots.map(parse);
   const anchors = [...roots, root];
   const store = Chain.trustStore(anchors);
-  const cache = X509.signatureCache({ maxEntries: 4096 });
+  const cache = X509.signatureCache({ maxEntries: 4096 }).getOrThrow();
   const now = fixtures.pkits.now;
   const pfx = b64(fixtures.pfx), legacy = b64(fixtures.legacy), encrypted = b64(fixtures.encrypted);
   const key = Key.readPrivate(b64(fixtures.ec.key)).getOrThrow();

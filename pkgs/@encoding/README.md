@@ -1,6 +1,6 @@
 # @modus.ts/encoding
 
-Install `@modus.ts/encoding` alongside `modus.ts` 0.2. Import a codec from the
+Install `@modus.ts/encoding` alongside `modus.ts` 1.0.0. Import a codec from the
 package root or a subpath such as `@modus.ts/encoding/Toml`. `Base64`, `Hex`, `Json` and `Utf8` now live in `modus.ts`.
 
 ## Results and streams

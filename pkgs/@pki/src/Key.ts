@@ -399,7 +399,8 @@ export interface ReadAsyncOptions extends ReadOptions {
  * Read a private key as in {@link readPrivate}, using Web Crypto for PBKDF2. Unencrypted keys and the PKCS#12 SHA-1 schemes
  * behave as in `readPrivate`. The 2,000,000-iteration limit still applies.
  *
- * @returns The result of {@link readPrivate}, or a `CryptoError` with reason `ProviderUnavailable` without Web Crypto.
+ * @returns The result of {@link readPrivate}, or a `CryptoError` with reason `ProviderUnavailable` if Web Crypto
+ *   is missing, or `ProviderError` if PBKDF2 fails.
  * @example
  * ```ts
  * async function unlock(pem: string, password: string) {
@@ -575,7 +576,8 @@ export interface EncryptAsyncOptions extends EncryptOptions {
 /**
  * Encrypt a key as in {@link encryptPkcs8}, using Web Crypto for PBKDF2.
  *
- * @returns The result of {@link encryptPkcs8}, or a `CryptoError` with reason `ProviderUnavailable` without Web Crypto.
+ * @returns The result of {@link encryptPkcs8}, or a `CryptoError` with reason `ProviderUnavailable` if Web Crypto
+ *   is missing, or `ProviderError` if PBKDF2 fails.
  * @example
  * ```ts
  * function protect(key: Key.PrivateKey, password: string) {

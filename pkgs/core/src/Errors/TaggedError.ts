@@ -37,7 +37,7 @@ class TaggedErrorBase<Tag extends string = string> extends ErrorBase {
    * every variant and narrows its argument to that variant.
    *
    * @returns The selected handler's return value.
-   * @throws {@link Panic} if the handler throws synchronously.
+   * @throws {@link Panic} if the handler throws synchronously or the tag has no handler.
    * @see {@link matchError}
    */
   match<E extends Tagged, H extends Handlers<E>>(this: E, handlers: H): Output<H> {

@@ -12,7 +12,10 @@ class TaggedValue<Tag extends string> extends Value {
     if (props) defineFields(this, props);
   }
 
-  /** Select the handler for this tag. The handler map must cover every variant. */
+  /**
+   * Select the handler for this tag. The handler map must cover every variant.
+   * @throws `Panic` if the handler throws synchronously or the tag has no handler.
+   */
   match<E extends Tagged, H extends Handlers<E>>(this: E, handlers: H): Output<H> {
     return match(this, handlers);
   }

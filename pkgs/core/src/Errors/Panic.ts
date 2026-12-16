@@ -1,5 +1,5 @@
 /**
- * A defect thrown by a callback, outside the expected failure channel.
+ * A defect outside the expected failure channel, such as a callback exception or a broken invariant.
  *
  * @category errors
  */

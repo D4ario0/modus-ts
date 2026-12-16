@@ -135,7 +135,8 @@ export interface AsyncOptions {
 /**
  * Write a PFX using Web Crypto for PBKDF2. The MAC still uses the RFC 7292 KDF in TypeScript.
  *
- * @returns The result of {@link create}, or a `CryptoError` with reason `ProviderUnavailable` without Web Crypto.
+ * @returns The result of {@link create}, or a `CryptoError` with reason `ProviderUnavailable` if Web Crypto
+ *   is missing, `ProviderError` if PBKDF2 fails or `InvalidArgument` if 16 derivations are reached.
  * @example
  * ```ts
  * function archive(leaf: Uint8Array, password: string) {
@@ -152,7 +153,8 @@ export function createAsync(options: CreateOptions & AsyncOptions, password: str
  * Read a PFX using Web Crypto for PBES2 derivation. The MAC and legacy SHA-1 schemes still
  * run in TypeScript, and the iteration limits still apply.
  *
- * @returns The result of {@link parse}, or a `CryptoError` with reason `ProviderUnavailable` without Web Crypto.
+ * @returns The result of {@link parse}, or a `CryptoError` with reason `ProviderUnavailable` if Web Crypto
+ *   is missing, `ProviderError` if PBKDF2 fails or `InvalidArgument` if 16 derivations are reached.
  * @example
  * ```ts
  * async function count(pfx: Uint8Array, password: string) {
@@ -168,7 +170,8 @@ export function parseAsync(bytes: Uint8Array, password: string | null, options: 
 /**
  * Select a signing identity using Web Crypto for PBKDF2. See {@link parseAsync} for what stays in TypeScript.
  *
- * @returns The result of {@link identity}, or a `CryptoError` with reason `ProviderUnavailable` without Web Crypto.
+ * @returns The result of {@link identity}, or a `CryptoError` with reason `ProviderUnavailable` if Web Crypto
+ *   is missing, `ProviderError` if PBKDF2 fails or `InvalidArgument` if 16 derivations are reached.
  * @example
  * ```ts
  * function signer(pfx: Uint8Array, password: string) {

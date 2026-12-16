@@ -113,8 +113,8 @@ export interface BatchOptions<O, E = never> {
  *
  * @returns A sink whose `flush()` and `close()` retain the first delivery failure, or
  * `InvalidWindow` unless `window` is an integer from 0 to 2,147,483,647 ms. A thrown or rejected
- * flush callback rejects the promise with `Panic`. Writing to the sink after closing it, or
- * throwing during formatting, raises `Panic`.
+ * flush callback rejects `flush()` and `close()` with `Panic`.
+ * @throws The returned sink throws `Panic` if called after closing or if formatting throws.
  *
  * @category construction
  */

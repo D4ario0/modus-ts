@@ -59,8 +59,8 @@ function decode(value: string) {
 /**
  * Check a password against a stored record.
  *
- * @returns `Ok(false)` for a mismatch or a `CryptoError`: `InvalidPasswordHash` for an invalid record,
- *   `InvalidArgument` for malformed Unicode in the password.
+ * @returns `Ok(true)` for a match, `Ok(false)` for a mismatch or a `CryptoError` for provider failure,
+ *   an invalid record (`InvalidPasswordHash`) or malformed Unicode in the password (`InvalidArgument`).
  * @category authentication
  */
 export const verify = (password: string, record: string, provider?: Crypto) =>

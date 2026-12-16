@@ -1,6 +1,15 @@
 {
   "name": "@modus.ts/net",
-  "version": "0.1.0",
+  "version": "1.0.0",
+  "description": "Network values without I/O. Parse, format and compare IPv4 and IPv6 addresses and CIDR networks.",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/D4ario0/modus-ts.git",
+    "directory": "pkgs/@net"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
   "type": "module",
   "sideEffects": false,
   "exports": {

@@ -1,6 +1,15 @@
 {
   "name": "@modus.ts/encoding",
-  "version": "0.2.0",
+  "version": "1.0.0",
+  "description": "CSV, XML, TOML, YAML and Base45 codecs that return typed errors.",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/D4ario0/modus-ts.git",
+    "directory": "pkgs/@encoding"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
   "type": "module",
   "sideEffects": false,
   "exports": {

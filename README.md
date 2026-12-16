@@ -71,6 +71,9 @@ This is a pnpm workspace (`pkgs/*` and `website`).
 pnpm install
 pnpm test           # Vite+ in core, node --test in companion packages
 pnpm -r typecheck   # tsc in every package
+pnpm check:examples # type-check documentation snippets
+pnpm check:exports  # import every package entry point
+pnpm build:website  # check exports, then build the documentation site
 ```
 
 Run the commands for one package with `pnpm --filter modus.ts test`. The documentation site has its
@@ -78,6 +81,15 @@ own instructions in [`website/README.md`](./website/README.md).
 
 The source needs a Node version with native TypeScript type stripping, so it avoids enums and
 parameter properties.
+
+## Publishing
+
+`pnpm publish:all` checks `sideEffects: false`, verifies that unused exports tree-shake
+to empty bundles, then prints the release plan without publishing. Vite+ rejects dependency
+cycles before running the graph. Packages run one at a time, including workspace peers,
+so core precedes companion packages and persistence precedes HTTP. Review the plan
+and package versions before running `MODUS_PUBLISH=1 pnpm publish:all` from a clean tree.
+Individual commands such as `pnpm publish:core` use the same opt-in and skip dependencies.
 
 ## Credits
 

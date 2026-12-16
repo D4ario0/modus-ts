@@ -153,7 +153,11 @@ function groupedMembers(mod: ContainerReflection, entry?: string) {
     ...[...groups].map(([label, items]) =>
       '| ' + label + ' | ' + items.map(i => `[${i.name}](#${slug(i.name)})`).sort((x, y) => x.localeCompare(y)).join(', ') + ' |'),
   ].join('\n');
-  return { sections, kinds, inventory, exports: children.length };
+  const outline = [...groups].map(([label, items]) => {
+    const names = items.flatMap(({ name }) => [name, ...(aliases.get(name) ?? [])]);
+    return `- ${label}: ${names.join(', ')}`;
+  }).join('\n');
+  return { sections, kinds, inventory, outline, exports: children.length };
 }
 
 async function convert(root: string, modules: ReturnType<typeof publicModules>) {
@@ -170,18 +174,20 @@ async function convert(root: string, modules: ReturnType<typeof publicModules>) 
   const mods = modules.size === 1 ? [project] : project.children ?? [];
   if (mods.length !== modules.size) throw new Error('Incomplete TypeDoc module list: ' + root);
   return mods.map(mod => {
-    const path = modules.size === 1 ? [...modules.keys()][0] : mod.sources?.[0]?.fullFileName;
+    const path = 'sources' in mod ? mod.sources?.[0]?.fullFileName : [...modules.keys()][0];
     const entry = path && modules.get(path);
     if (!entry) throw new Error('Unknown TypeDoc module: ' + mod.name);
     const { title, summary, id, statement } = entry;
     const description = summary || title + ' API';
     const intro = documentation(mod.comment) || summary || `${title} API.`;
-    const { sections, kinds, inventory, exports } = groupedMembers(mod, path);
-    const meta = `<p class="api-meta">${exports} export${exports === 1 ? '' : 's'} · ` +
+    const { sections, kinds, inventory, outline, exports } = groupedMembers(mod, path);
+    // External declarations such as node:path have no TypeDoc reflections.
+    const external = !exports && entry.externalExports?.length ? entry.externalExports : undefined;
+    const meta = external ? undefined : `<p class="api-meta">${exports} export${exports === 1 ? '' : 's'} · ` +
       `${sections.length} group${sections.length === 1 ? '' : 's'}</p>`;
     const importBlock = intro.includes(statement) ? undefined : code(statement);
     const body = [importBlock, entry.narrative, intro, meta, inventory, ...sections].filter(Boolean).join('\n\n');
-    return { id, title, description, body, kinds };
+    return { id, title, description, body, kinds, outline: code(statement) + '\n\n' + (external ? '- Re-exports: ' + external.join(', ') : outline) };
   });
 }
 
@@ -235,12 +241,12 @@ export function typedocLoader(guides: Loader): Loader {
     async load(context) {
       await guides.load(context);
       const pages = [
-        ...packageOverviews().map(page => ({ ...page, kinds: [] as [string, string][] })),
+        ...packageOverviews().map(page => ({ ...page, outline: undefined, kinds: [] as [string, string][] })),
         ...await reference(),
       ];
-      for (const { id, title, description, body, kinds } of pages) {
+      for (const { id, title, description, body, kinds, outline } of pages) {
         const filePath = `src/content/docs/${id}.md`;
-        const data = await context.parseData({ id, data: { title, description }, filePath });
+        const data = await context.parseData({ id, data: { title, description, outline }, filePath });
         const rendered = reslug(await context.renderMarkdown(body), kinds);
         context.store.set({ id, filePath, data, body, rendered });
       }

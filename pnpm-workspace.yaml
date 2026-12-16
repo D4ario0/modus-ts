@@ -8,3 +8,6 @@ patchedDependencies:
   astro-llms-md@3.0.4: patches/astro-llms-md@3.0.4.patch
 catalog:
   "vite-plus": ^1.10.0
+# Starlight 0.43 uses markdown-satteri 0.4. MDX 8.2 requires 0.5.
+overrides:
+  "@astrojs/starlight@0.43.3>@astrojs/mdx": 8.1.6

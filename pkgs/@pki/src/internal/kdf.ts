@@ -25,9 +25,10 @@ export interface DeriveOptions {
  *
  * @param hash - `Legacy.Hash.sha1` or `Hash.sha256` from `@modus.ts/crypto/Sync`. Other hashes fail
  *   with `UnsupportedAlgorithm`.
- * @param password - Up to 65,536 characters, or `null` for no password, which differs from `""`.
+ * @param password - Up to 65,536 UTF-16 code units, or `null` for no password, which differs from `""`.
  * @param options - Purpose, salt, iteration count and output length.
- * @returns The derived bytes, or a CryptoError with kind `InvalidArgument` for out-of-range options.
+ * @returns The derived bytes or a `CryptoError`: `InvalidArgument` for an oversized password or invalid
+ *   options, `UnsupportedAlgorithm` for another hash or `ProviderError` if derivation fails.
  * @example
  * ```ts
  * import { Legacy } from "@modus.ts/crypto/Sync";

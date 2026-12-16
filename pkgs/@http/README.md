@@ -1,12 +1,12 @@
 # @modus.ts/http
 
-`pnpm add modus.ts @modus.ts/http`
+`pnpm add modus.ts @modus.ts/http @modus.ts/persistence`
 
 Import from `@modus.ts/http` or one module such as `@modus.ts/http/HttpBody`. The client takes
 native Fetch inputs and options. To use a framework's `fetch` (for relative URLs or request context),
 pass it as the `fetch` option.
 
-This package uses `modus.ts` 0.2. Requests, named routes and body readers return
+This package uses `modus.ts` 1.0.0. Requests, named routes and body readers return
 `AsyncResult`. Chain `.map()` or `.flatMap()` directly, or await a `Result` and
 check `.ok`. A schema mismatch returns `SchemaError`. A validator that throws
 or rejects returns `ValidatorError` with its original cause.

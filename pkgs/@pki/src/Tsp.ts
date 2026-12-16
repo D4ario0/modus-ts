@@ -360,7 +360,8 @@ export function parseToken(bytes: Uint8Array): Result<Token, TspError> {
 /**
  * Read a TimeStampResp. A granted response carries a parsed token. Nothing is verified.
  *
- * @returns The response, or a TspError with reason `Malformed` or `Unsupported`.
+ * @returns The response, or a `TspError`: `InvalidArgument` above 16 MiB, `Malformed` for invalid
+ *   structure or `Unsupported` for unsupported features.
  * @example
  * ```ts
  * function inspect(bytes: Uint8Array) {
@@ -407,7 +408,8 @@ function tsaCertificate(cert: X509.Certificate, time: number) {
  * signingCertificateV2 or RFC 3161 v1), the TSA certificate's timeStamping usage and validity at
  * the stated time, and the message imprint against `data` or `digest`.
  *
- * @returns The time-stamp or a `TspError` for a bad signature, invalid TSA certificate or mismatched imprint.
+ * @returns The time-stamp or a `TspError` for an unsupported hash, invalid input, a mismatched imprint,
+ *   failed CMS verification or invalid TSA certificate.
  *   Validate `certificate` with `Chain.validate` separately.
  * @example
  * ```ts
@@ -479,9 +481,9 @@ export function verifyResponse(response: Response, sent: Request, options: Omit<
  * tests. It does not keep a clock source or serial number registry; the caller provides both.
  *
  * @param der - The DER TimeStampReq.
- * @returns The DER TimeStampResp. Fails with `Unsupported` for unsupported requests (the caller
- *   may answer those with a rejection), `Policy` for a policy other than the authority's,
- *   `TsaCertificate` for a certificate without timeStamping usage, and `InvalidArgument` otherwise.
+ * @returns The DER TimeStampResp or a `TspError`: `Malformed` or `Unsupported` for request errors,
+ *   `Policy` for a policy mismatch, `TsaCertificate` for invalid TSA usage or validity dates,
+ *   `InvalidArgument` for invalid settings or unavailable randomness, or `Signature` for a signing failure.
  * @example
  * ```ts
  * async function reply(request: Uint8Array, tsa: Tsp.Authority) {

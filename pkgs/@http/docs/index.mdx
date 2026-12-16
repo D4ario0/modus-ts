@@ -4,10 +4,10 @@ description: Typed fetch clients, body readers, URLs, cookies, media types and s
 ---
 
 ```sh
-pnpm add @modus.ts/http modus.ts
+pnpm add @modus.ts/http modus.ts @modus.ts/persistence
 ```
 
-Use **`@modus.ts/http`** to call HTTP services with the platform's own `fetch`, `Request`, `Response`, `URL` and `FormData`. Requests return an `AsyncResult`, so network failures and unexpected status codes appear in the type instead of a `try`/`catch`.
+Use **`@modus.ts/http`** to call HTTP services with the platform's own `fetch`, `Request`, `Response`, `URL` and `FormData`. Requests return an `AsyncResult`, so network failures appear in the type. JSON, text and byte modes also return an error for non-2xx statuses without reading the body. Use `as: "response"` to inspect the status and read the body yourself.
 
 ```ts
 import { Url } from "@modus.ts/http";
@@ -18,9 +18,11 @@ if (items.ok) Url.withQuery(items.value, { page: "2" });
 
 | Module | Use it for |
 |---|---|
-| `HttpClient` | Requests and named routes with typed failures and opt-in status checks |
-| `HttpBody` | Reading a request or response body once, as text, JSON, bytes or a stream |
-| `HttpStatus`, `HttpError` | Status constants and tagged errors for non-2xx responses |
+| `HttpClient` | Requests and named routes with typed failures and configurable response modes |
+| `HttpBody` | Reading a body once as text, bytes, form data or JSON, validating JSON, or streaming byte chunks |
+| `HttpStatus` | Status constants and tagged errors for non-2xx responses |
+| `HttpError` | Identifying request, body, cookie, URL and status errors |
+| `HttpSessions` | Storing schema-checked browser session fields in a key-value store via `@modus.ts/http/HttpSessions` |
 | `Url` | WHATWG URL parsing, path joining and immutable query edits |
 | `Cookies` | Reading `Cookie` headers and building `Set-Cookie` values |
 | `MediaType` | MIME constants and parsing a single `Content-Type` header |

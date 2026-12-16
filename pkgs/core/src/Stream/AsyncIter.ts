@@ -3,7 +3,8 @@
  * Generators pull on demand. Ending iteration early closes upstream iterators. Callback exceptions
  * and rejections become `Panic`; errors from the source propagate unchanged.
  *
- * Fallible streams end at the first `Err`. Use {@link partitionResult} to collect per-item failures.
+ * {@link collectResult} stops at the first `Err`; {@link partitionResult} collects all failures
+ * and {@link filterMap} skips failed items.
  *
  * @example
  * ```ts

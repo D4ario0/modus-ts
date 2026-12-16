@@ -1,24 +1,28 @@
 {
   "name": "modus-workspace",
-  "version": "0.1.3",
+  "version": "1.0.0",
+  "private": true,
   "devDependencies": {
     "vite-plus": "catalog:"
   },
   "scripts": {
     "test": "pnpm --filter './pkgs/*' run test",
-    "publish:core": "pnpm --filter modus.ts --fail-if-no-match publish --access public",
-    "publish:encoding": "pnpm --filter @modus.ts/encoding --fail-if-no-match publish --access public",
-    "publish:crypto": "pnpm --filter @modus.ts/crypto --fail-if-no-match publish --access public",
-    "publish:net": "pnpm --filter @modus.ts/net --fail-if-no-match publish --access public",
-    "publish:pki": "pnpm --filter @modus.ts/pki --fail-if-no-match publish --access public",
-    "publish:math": "pnpm --filter @modus.ts/math --fail-if-no-match publish --access public",
-    "publish:data-structures": "pnpm --filter @modus.ts/data-structures --fail-if-no-match publish --access public",
-    "publish:http": "pnpm --filter @modus.ts/http --fail-if-no-match publish --access public",
-    "publish:i18n": "pnpm --filter @modus.ts/i18n --fail-if-no-match publish --access public",
-    "publish:node": "pnpm --filter @modus.ts/node --fail-if-no-match publish --access public",
-    "publish:browser": "pnpm --filter @modus.ts/browser --fail-if-no-match publish --access public",
-    "publish:all": "pnpm publish:core && pnpm publish:encoding && pnpm publish:crypto && pnpm publish:net && pnpm publish:pki && pnpm publish:math && pnpm publish:data-structures && pnpm publish:http && pnpm publish:i18n && pnpm publish:node && pnpm publish:browser",
+    "publish:core": "vp run --ignore-depends-on release:modus.ts",
+    "publish:encoding": "vp run --ignore-depends-on release:@modus.ts/encoding",
+    "publish:crypto": "vp run --ignore-depends-on release:@modus.ts/crypto",
+    "publish:net": "vp run --ignore-depends-on release:@modus.ts/net",
+    "publish:pki": "vp run --ignore-depends-on release:@modus.ts/pki",
+    "publish:math": "vp run --ignore-depends-on release:@modus.ts/math",
+    "publish:data-structures": "vp run --ignore-depends-on release:@modus.ts/data-structures",
+    "publish:persistence": "vp run --ignore-depends-on release:@modus.ts/persistence",
+    "publish:http": "vp run --ignore-depends-on release:@modus.ts/http",
+    "publish:i18n": "vp run --ignore-depends-on release:@modus.ts/i18n",
+    "publish:node": "vp run --ignore-depends-on release:@modus.ts/node",
+    "publish:browser": "vp run --ignore-depends-on release:@modus.ts/browser",
+    "publish:all": "pnpm check:treeshake && vp run --concurrency-limit 1 release:all",
     "check:treeshake": "./scripts/treeshake.sh",
-    "check:examples": "node scripts/check-examples.mjs"
+    "check:examples": "node scripts/check-examples.mjs",
+    "check:exports": "node scripts/check-exports.mjs",
+    "build:website": "vp run website:build"
   }
 }

@@ -27,7 +27,7 @@ jobs:
           node-version: 26
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter website build
+      - run: pnpm run build:website
       - uses: actions/upload-pages-artifact@v3
         with:
           path: website/dist

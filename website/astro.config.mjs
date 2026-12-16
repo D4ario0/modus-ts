@@ -26,6 +26,7 @@ const modules = [
 const overviewIds = new Set(packageOverviews().map(({ id }) => id));
 const apiGroups = moduleGroups.map(({ id, label }) => {
   const entries = modules.filter(({ id: entryId, title }) => groupForId(entryId, title).id === id);
+  /** @param {{ id: string, title: string }} entry */
   const link = ({ id: slug, title }) => ({ label: overviewIds.has(slug) ? 'Overview' : title, slug });
   const items = id !== 'core'
     ? [...entries.filter(e => overviewIds.has(e.id)), ...entries.filter(e => !overviewIds.has(e.id))].map(link)
@@ -63,7 +64,7 @@ export default defineConfig({
   integrations: [
     llms(llmsOptions),
     baseLinks(base),
-    llmsDev(['', 'docs/references', ...guides, ...modules.map(m => m.id)], llmsOptions),
+    llmsDev(['', 'docs/references', ...guides, ...modules.map(m => m.id)], overviewIds, llmsOptions),
     // The sidebar and TypeDoc loader both read exports outside Vite's project root.
     {
       name: 'modus-public-exports',

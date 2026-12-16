@@ -349,13 +349,14 @@ const constructors = [
 ] as const;
 
 /**
- * HTTP-specific errors. JSON, schedule and schema errors retain their own types.
+ * HTTP-specific errors recognized by {@link isHttpError}. Session configuration, JSON, schedule
+ * and schema errors are not included.
  * @category types
  */
 export type HttpError = InstanceType<(typeof constructors)[number]>;
 
 /**
- * Narrow an unknown value to a package error without inspecting its message.
+ * Narrow an unknown value to {@link HttpError} by checking its constructor.
  * @category inspection
  */
 export const isHttpError = (value: unknown): value is HttpError =>

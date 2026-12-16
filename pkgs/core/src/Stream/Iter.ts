@@ -1,7 +1,7 @@
 /**
  * Batch, deduplicate and pair synchronous iterables or transform and collect streams of Results.
- * Callback exceptions become `Panic`. Fallible streams end at the first `Err`; use
- * {@link partitionResult} to collect per-item failures without stopping early.
+ * Callback exceptions become `Panic`. {@link collectResult} stops at the first `Err`;
+ * {@link partitionResult} collects all failures and {@link filterMap} skips failed items.
  *
  * @example
  * ```ts

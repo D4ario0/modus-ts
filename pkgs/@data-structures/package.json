@@ -1,6 +1,15 @@
 {
   "name": "@modus.ts/data-structures",
-  "version": "0.2.0",
+  "version": "1.0.0",
+  "description": "Immutable maps and sets, typed tuples, asynchronous queues, priority queues, graphs and tries.",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/D4ario0/modus-ts.git",
+    "directory": "pkgs/@data-structures"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
   "type": "module",
   "sideEffects": false,
   "exports": {

@@ -81,4 +81,4 @@ The issuer certificate must belong to the signing key, be a CA, allow `keyCertSi
 
 `X509.verify` and every verifier built on it (`Chain`, `Crl`, `Ocsp`, `Cms`, `Tsp`) accept two options:
 - `ecdsa: "web"` moves ECDSA from the TypeScript implementation to Web Crypto. Both accept high-S signatures and reject malformed DER the same way. In local workerd, a P-256 verification dropped from about 1.5 ms to 0.16 ms.
-- `cache: X509.signatureCache({ maxEntries })` remembers valid signatures across calls in a bounded LRU. A hit skips the public-key operation and nothing else. Clear it with `cache.clear()`.
+- `cache: X509.signatureCache()` remembers valid signatures across calls in a bounded LRU. A hit skips the public-key operation and nothing else. Clear it with `cache.clear()`. To customize the capacity, handle the `Result` from `X509.signatureCache({ maxEntries })` before passing the cache.

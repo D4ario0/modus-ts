@@ -1,7 +1,7 @@
 # @modus.ts/i18n
 
 Typed translations, a reactive locale, locale matching and Intl formatting. It builds on
-[`modus.ts`](../core) 0.2 and `@modus.ts/data-structures`, which are peer dependencies:
+[`modus.ts`](../core) 1.0.0 and `@modus.ts/data-structures`, which are peer dependencies:
 
 ```sh
 pnpm add @modus.ts/i18n modus.ts @modus.ts/data-structures

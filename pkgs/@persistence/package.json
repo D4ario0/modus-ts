@@ -1,6 +1,15 @@
 {
   "name": "@modus.ts/persistence",
-  "version": "0.2.0",
+  "version": "1.0.0",
+  "description": "Store keyed values and blobs, cache loader results and enforce request quotas.",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/D4ario0/modus-ts.git",
+    "directory": "pkgs/@persistence"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
   "type": "module",
   "sideEffects": false,
   "exports": {

@@ -1,6 +1,15 @@
 {
   "name": "@modus.ts/node",
-  "version": "0.2.0",
+  "version": "1.0.0",
+  "description": "Node file system, paths, DNS, native crypto, native X.509 and PKCS#12, and log sinks.",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/D4ario0/modus-ts.git",
+    "directory": "pkgs/@platform-node"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
   "type": "module",
   "sideEffects": false,
   "exports": {

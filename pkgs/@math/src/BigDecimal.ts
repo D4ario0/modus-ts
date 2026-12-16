@@ -42,9 +42,8 @@ export class BigDecimal extends Data.Class<{ coefficient: bigint; scale: number 
   }
 
   /**
-   * Multiply without rounding. The result scale is the sum of the operand scales.
-   * @returns The product, or `InvalidInput` if that scale leaves ±100000. Every value keeps its
-   *   scale in range, so `add`, `sub` and `neg` cannot fail and repeated products cannot grow a scale without bound.
+   * Multiply without rounding. Check the sum of the operand scales before normalization.
+   * @returns The product, or `InvalidInput` if that scale leaves ±100000. Normalization stops at scale -100000.
    */
   mul(other: BigDecimal): Result<BigDecimal, MathError> {
     const scale = this.scale + other.scale;
@@ -154,7 +153,7 @@ const validScale = (scale: number) => Number.isSafeInteger(scale) && Math.abs(sc
 /** Normalize without validating. Callers validate any scale a user supplied. */
 function build(coefficient: bigint, scale: number): BigDecimal {
   if (coefficient === 0n) return zero;
-  while (coefficient % 10n === 0n) {
+  while (scale > -MAX_EXPONENT && coefficient % 10n === 0n) {
     coefficient /= 10n;
     scale--;
   }
@@ -186,7 +185,7 @@ function align(a: BigDecimal, b: BigDecimal): [bigint, bigint, number] {
 }
 
 /**
- * Create `coefficient × 10^-scale`. Trailing zeros are removed, so `make(100n, 2)` equals `make(1n)`.
+ * Create `coefficient × 10^-scale`. Trailing zeros are removed down to scale -100000, so `make(100n, 2)` equals `make(1n)`.
  *
  * @returns The decimal, or `InvalidInput` if `scale` is not an integer within ±100000.
  * @example

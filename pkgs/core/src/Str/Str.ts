@@ -367,7 +367,7 @@ export const lastIndexOf = (v: string, part: string, position?: number) => found
  */
 export const search = (v: string, pattern: RegExp) => found(v.search(pattern));
 
-/** The same pattern with the `g` flag, so native `matchAll` and `replaceAll` never throw. */
+/** Add the `g` flag required by native `matchAll` and `replaceAll`, preserving `lastIndex`. */
 const withGlobal = (pattern: RegExp) => {
   if (pattern.global) return pattern;
   const copy = new RegExp(pattern.source, pattern.flags + "g");
@@ -376,7 +376,7 @@ const withGlobal = (pattern: RegExp) => {
 };
 
 /**
- * Run a regular expression once, or return the first match if the pattern is global.
+ * Return the first match with its captures, or all full matches without captures for a global pattern.
  *
  * @param v - The string to match.
  * @param pattern - The pattern to match.
@@ -622,7 +622,7 @@ export const padEnd = (v: string, size: number, fill?: string) => withLength(siz
 export const repeat = (v: string, n: number) => withLength(n, () => v.repeat(n));
 
 /**
- * Replace the first match of a string or pattern.
+ * Replace the first match, or every match for a global regular expression.
  *
  * @param v - The string to edit.
  * @param pattern - A literal string or a regular expression.
@@ -683,7 +683,7 @@ export const split = (v: string, separator: string | RegExp): [string, ...string
  * @param v - The string to shorten.
  * @param max - The maximum length in code units. Must be a non-negative safe integer.
  * @param suffix - Appended when truncation happens. Defaults to `"…"`.
- * @returns `v` unchanged when it already fits, otherwise a truncated string ending in `suffix`.
+ * @returns `v` unchanged when it already fits, otherwise the shortened text with as much of `suffix` as fits.
  * Invalid lengths or outputs beyond runtime string limits return `InvalidLength`.
  * @example
  * ```ts

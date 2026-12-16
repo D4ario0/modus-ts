@@ -3,6 +3,15 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import * as G from "@modus.ts/data-structures/Graph";
 
+test("fromIterable keeps vertices in first-seen order without adding edges", () => {
+  const graph = G.fromIterable(["b", "a", "b"].values());
+  assert.deepEqual([...graph], ["b", "a"]);
+  assert.deepEqual([...graph.neighbors("b")], []);
+  assert.equal(graph.directed, true);
+  assert.equal(G.fromIterable([], false).directed, false);
+  assert.equal(G.from, G.fromIterable);
+});
+
 test("weighted directed graphs traverse and find shortest paths", () => {
   let g = G.empty<string>();
   for (const [a, b, w] of [

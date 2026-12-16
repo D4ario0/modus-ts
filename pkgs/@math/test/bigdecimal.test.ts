@@ -102,6 +102,17 @@ test("round and toFixed", () => {
   assert.equal(squared.add(BigDecimal.fromInt(1n)).scale, 100_000);
 });
 
+test("normalization keeps the minimum scale without losing digits", () => {
+  const unit = d("1e100000");
+  const ten = BigDecimal.make(10n, -100_000).getOrThrow();
+  assert.equal(ten.scale, -100_000);
+  assert.equal(ten.coefficient, 10n);
+  assert.deepEqual(d("10e100000"), ten);
+  assert.deepEqual(unit.add(d("9e100000")), ten);
+  assert.deepEqual(d("2e100000").mul(d("5")).getOrThrow(), ten);
+  assert.equal(unwrapError(unit.mul(unit)).kind, "InvalidInput");
+});
+
 test("comparison, sign and conversions", () => {
   assert.equal(d("1.10").compare(d("1.1")), 0);
   assert.equal(d("-2").compare(d("1")), -1);

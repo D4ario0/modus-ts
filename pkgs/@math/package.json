@@ -1,6 +1,15 @@
 {
   "name": "@modus.ts/math",
-  "version": "0.1.0",
+  "version": "1.0.0",
+  "description": "Exact decimals, fractions and integer math, plus descriptive statistics.",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/D4ario0/modus-ts.git",
+    "directory": "pkgs/@math"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
   "type": "module",
   "sideEffects": false,
   "exports": {

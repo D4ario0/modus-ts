@@ -1,6 +1,15 @@
 {
   "name": "@modus.ts/http",
-  "version": "0.1.0",
+  "version": "1.0.0",
+  "description": "Typed fetch clients, body readers, URLs, cookies, media types and status errors for the native Fetch API.",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/D4ario0/modus-ts.git",
+    "directory": "pkgs/@http"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
   "type": "module",
   "sideEffects": false,
   "exports": {

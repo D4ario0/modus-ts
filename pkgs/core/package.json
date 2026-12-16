@@ -1,6 +1,15 @@
 {
   "name": "modus.ts",
-  "version": "0.2.0",
+  "version": "1.0.0",
+  "description": "TypeScript utilities for typed results, data, streams, scheduling and logging.",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/D4ario0/modus-ts.git",
+    "directory": "pkgs/core"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
   "files": [
     "src",
     "NOTICE",

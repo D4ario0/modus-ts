@@ -1,7 +1,7 @@
 # @modus.ts/math
 
 Exact numerics that `number` cannot give you. Install with `pnpm add modus.ts @modus.ts/math`;
-it targets `modus.ts` 0.2. Basic predicates, checked arithmetic, `average` and `median` stay in
+it targets `modus.ts` 1.0.0. Basic predicates, checked arithmetic, `average` and `median` stay in
 core's `Num`.
 
 | Module | Use it for |

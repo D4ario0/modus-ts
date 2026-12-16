@@ -22,6 +22,31 @@ Keep each answer readable without loading the next level.
   For modules with more than four exports the generator prints a Group / Operations
   table under the introduction, built from these categories. Name them for the task a reader has.
 
+## Naming vocabulary
+
+| Name | Use when |
+|---|---|
+| `make` | Build a value from its parts or options. |
+| `define` | Declare a schema, key or factory that captures a type for later calls. |
+| `from` / `fromX` | Convert an existing representation. Name the input when several conversions exist. |
+| `create` | Start a resource or session with its own lifecycle. Prefer `make` for plain values. |
+
+Choose the return type by failure mode, not by verb.
+
+Use the same name for the same operation across collections. Choose a more
+specific name when the input or behavior differs.
+
+| Task | Names |
+|---|---|
+| Construct | `empty` for no items, `make` for individual items, `fromIterable` for an iterable, `fromRecord` for an object |
+| Inspect | `size`, `isEmpty`, `has` for membership, `get` for lookup |
+| Update | `add` for membership, `set` for a key and value, `remove` for deletion |
+| Iterate | `keys`, `values`, `entries` |
+| Materialize | `toArray`, `toRecord` |
+
+Keep an existing `from` as an alias for `fromIterable` when both accept the same
+input. Put examples and behavior on the canonical operation and link to it from the alias.
+
 ## Functions and methods
 
 Start with a verb and the observable result. Mention the edge case a caller
@@ -44,7 +69,7 @@ for aliases. Check the actual implementation and tests before claiming a guarant
 
 ## Failure policy
 
-Public functions do not throw for failures that depend on the value you pass.
+For new APIs, do not throw for failures that depend on the value you pass.
 
 | Situation | Contract |
 |---|---|
@@ -57,6 +82,11 @@ Public functions do not throw for failures that depend on the value you pass.
 Keep plain values when nothing value-dependent can fail. For example, `BigDecimal.add` is total
 and `BigDecimal.fromInt(3n)` is plain, while `BigDecimal.round(scale)` returns a `Result`.
 Document each `Panic` with `@throws` and each typed failure with `@returns`.
+
+Preserve documented exceptions when editing existing APIs. For example, `Result.map`
+propagates callback exceptions, non-exhaustive matches can throw `NonExhaustiveError`,
+and reserved payload fields can throw `TypeError`. Changing these contracts requires
+an explicit migration, not a documentation edit.
 
 ## Verification
 

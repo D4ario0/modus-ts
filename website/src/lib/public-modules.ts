@@ -15,6 +15,8 @@ export interface ModuleEntry {
   root: string;
   /** Import line shown when the module summary does not already contain it. */
   statement: string;
+  /** Named external re-exports that TypeDoc omits, e.g. node:path. */
+  externalExports?: string[];
   /** Hand-written `docs/<Module>.mdx` of the package, shown before the generated API. */
   narrative?: string;
 }
@@ -61,6 +63,7 @@ const statements: Record<string, string> = {
   'node/Logger': 'import * as Logger from "@modus.ts/node/Logger";',
   'crypto/Web': 'import { Hash, Mac, Aead, Signature } from "@modus.ts/crypto";',
   'crypto/Sync': 'import * as Sync from "@modus.ts/crypto/Sync";',
+  'http/HttpError': 'import { isHttpError, type HttpError } from "@modus.ts/http";',
   'http/HttpSessions': 'import * as HttpSessions from "@modus.ts/http/HttpSessions";',
   'persistence/KeyValueStore': 'import { KeyValueStore, MemoryKeyValueStore } from "@modus.ts/persistence";',
   'persistence/CacheAside': 'import { cacheAside, SingleFlight } from "@modus.ts/persistence";',
@@ -103,6 +106,10 @@ export function packageModules(pkg: Companion) {
     const summary = ts.getTextOfJSDocComment(doc.statements[0]!.getChildren().find(ts.isJSDoc)?.comment);
     modules.set(path, {
       title, root: pkg.root,
+      externalExports: doc.statements.flatMap(s =>
+        ts.isExportDeclaration(s) && s.moduleSpecifier && ts.isStringLiteral(s.moduleSpecifier) &&
+        s.moduleSpecifier.text.startsWith('node:') && s.exportClause && ts.isNamedExports(s.exportClause)
+          ? s.exportClause.elements.map(e => e.name.text) : []),
       id: shared.includes(pkg.id) ? `api/${title.toLowerCase()}` : `api/${pkg.id}/${title.toLowerCase()}`,
       summary: summary?.split('\n\n')[0]!.replace(/\{@link ([^}]+)\}/g, '$1').replace(/\s+/g, ' '),
       narrative: mdx(join(pkg.root, 'docs', title + '.mdx'))?.body,

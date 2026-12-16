@@ -38,9 +38,9 @@ type ValidNames<N extends Names, Seen extends string = never> =
  * Define field names once and infer the value types on each call to `make`.
  *
  * @param names - Unique, nonblank, nonnumeric names. Array properties, `then` and `toJSON` are reserved.
- *   The compiler rejects invalid literals, so a bad name or the wrong number of values to `make`
- *   only reaches runtime through a cast or a spread of `string[]`. That is a bug and raises a `Panic`.
  * @returns A constructor with frozen `fields`. Its `make` method shallowly freezes each tuple.
+ * @throws `Panic` if `define` receives an invalid or duplicate name, or if the returned
+ *   `make` receives the wrong number of values.
  * @category construction
  */
 export function define<const N extends Names>(...names: N & ValidNames<N>) {

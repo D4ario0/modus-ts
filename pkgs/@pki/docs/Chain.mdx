@@ -67,7 +67,7 @@ On Workers, build long-lived state once per isolate, outside the request handler
 import { Chain, X509 } from "@modus.ts/pki";
 
 const store = Chain.trustStore(roots);               // anchors indexed by subject once
-const cache = X509.signatureCache({ maxEntries: 4096 });
+const cache = X509.signatureCache({ maxEntries: 4096 }).getOrThrow();
 
 export default {
   async fetch(request: Request) {

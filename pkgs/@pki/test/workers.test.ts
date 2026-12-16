@@ -86,7 +86,7 @@ test("signature cache remembers only valid signatures, is bounded and keyed by s
   const make = async (cn: string) => X509.parse((await X509.create({ subject: [{ type: "CN", value: cn }], notBefore: now,
     notAfter: now + day }, { key })).getOrThrow()).getOrThrow();
   const a = await make("a"), b = await make("b"), c = await make("c");
-  const cache = X509.signatureCache({ maxEntries: 2 });
+  const cache = X509.signatureCache({ maxEntries: 2 }).getOrThrow();
   assert.equal((await X509.verify(a, key.publicKey, { cache })).getOrThrow(), true);
   assert.equal(cache.size, 1);
   assert.equal((await X509.verify(a, other.publicKey, { cache })).getOrThrow(), false);
@@ -98,7 +98,11 @@ test("signature cache remembers only valid signatures, is bounded and keyed by s
   assert.equal(cache.size, 2);
   cache.clear();
   assert.equal(cache.size, 0);
-  assert.throws(() => X509.signatureCache({ maxEntries: 0 }), RangeError);
+  for (const maxEntries of [0, 1.5, 1_000_001]) {
+    const invalid = X509.signatureCache({ maxEntries });
+    assert.equal(invalid.ok, false);
+    if (!invalid.ok) assert.equal(invalid.error.kind, "InvalidArgument");
+  }
   const foreign = { maxEntries: 1, size: 0, clear: () => {} };
   assert.equal(reason(await X509.verify(a, key.publicKey, { cache: foreign })), "InvalidArgument");
 });

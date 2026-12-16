@@ -1822,8 +1822,9 @@ export function shape<S extends StandardSchemaV1>(schema: S, options?: ShapeOpti
  * value, so list the names that must always be arrays in `arrays`, and make the schema accept
  * text where it wants numbers (`z.coerce.number()`, `v.pipe(v.string(), v.toNumber())`).
  *
- * **What the speed costs.** The document is still checked for well-formedness, but namespaces
- * are neither resolved nor checked (undeclared prefixes are accepted, and matching ignores the
+ * **What the speed costs.** By default the scanner checks the whole document. With a compiled
+ * shape, `check: "mapped"` skips some checks in unmapped content. Namespaces are neither
+ * resolved nor checked (undeclared prefixes are accepted, and matching ignores the
  * prefix), and comments and processing instructions are dropped. Use {@link parse} when you need
  * either.
  *
@@ -1862,13 +1863,13 @@ export function decode<S extends StandardSchemaV1>(
 }
 
 /**
- * Decode chunks and await validation. An unsupported mapping returns {@link ShapeError}.
+ * Decode chunks and await validation.
  *
  * @param schema - Any Standard Schema.
  * @param chunks - `Uint8Array` or string chunks, split anywhere.
  * @param options - Input size and nesting limits, and `json`.
- * @returns The validated value, `ParseError` for invalid input, `SchemaError` for reported
- *   issues or `ValidatorError` if validation throws or rejects.
+ * @returns The validated value, `ParseError` for invalid input, {@link ShapeError} for an unsupported
+ *   mapping, `SchemaError` for reported issues or `ValidatorError` if validation throws or rejects.
  * @example
  * ```ts
  * import { z } from "zod";

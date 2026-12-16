@@ -68,18 +68,21 @@ const stores = new WeakMap<SignatureCache, Map<string, true>>();
  * Create a bounded signature cache to reuse across requests, such as one per Worker isolate.
  * The least recently used entry is dropped when full.
  *
- * @throws RangeError if `maxEntries` is not an integer from 1 to 1,000,000.
+ * @returns A cache with no arguments. With options, a `Result` containing the cache or an
+ *   `InvalidArgument` error if `maxEntries` is not an integer from 1 to 1,000,000.
  * @example
  * ```ts
- * const cache = X509.signatureCache({ maxEntries: 4096 });
+ * const cache = X509.signatureCache({ maxEntries: 4096 }).getOrThrow();
  * cache.size; // 0
  * ```
  * @category configuration
  */
-export function signatureCache(options: CacheOptions = {}): SignatureCache {
-  const maxEntries = options.maxEntries ?? 1024;
+export function signatureCache(): SignatureCache;
+export function signatureCache(options: CacheOptions): Result<SignatureCache, CryptoError>;
+export function signatureCache(options?: CacheOptions): SignatureCache | Result<SignatureCache, CryptoError> {
+  const maxEntries = options?.maxEntries ?? 1024;
   if (!Number.isSafeInteger(maxEntries) || maxEntries < 1 || maxEntries > 1_000_000)
-    throw new RangeError("maxEntries must be an integer from 1 to 1,000,000");
+    return fail("X509.signatureCache", "InvalidArgument", "maxEntries must be an integer from 1 to 1,000,000");
   const entries = new Map<string, true>();
   const cache: SignatureCache = {
     maxEntries,
@@ -87,7 +90,7 @@ export function signatureCache(options: CacheOptions = {}): SignatureCache {
     clear: () => entries.clear(),
   };
   stores.set(cache, entries);
-  return cache;
+  return options ? Result.ok(cache) : cache;
 }
 
 function cacheKey(signed: Signed, signer: Uint8Array, allowSha1: boolean) {
