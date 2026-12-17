@@ -46,12 +46,14 @@ export class CookiesErrorReason extends Error {
 }
 
 /**
- * Returned by `Cookies.stringify`, `Cookies.serialize` and `Cookies.remove` when a header
- * cannot be written. Use `reason._tag` to distinguish failures.
+ * Returned by `RequestCookieJar.applyTo` when a `Set-Cookie` header cannot be written.
+ * Use `reason._tag` to distinguish failures.
  *
  * @example
  * ```ts
- * const result = Cookies.serialize("theme", "dark", { path: "account" });
+ * const jar = Cookies.CookieJar.fromHeader(null);
+ * jar.set("theme", "dark", { path: "account" });
+ * const result = jar.applyTo(new Headers());
  * if (!result.ok) {
  *   result.error._tag;        // "CookiesError"
  *   result.error.reason._tag; // "InvalidCookiePath"
@@ -313,22 +315,8 @@ export class MediaTypeParseError extends /* @__PURE__ */ TaggedError("MediaType.
   message: string;
 }> {}
 
-/**
- * A session storage or cookie operation failed. `key` is the field name; the message
- * never includes the session ID.
- *
- * @category errors
- */
-export class SessionStoreError extends /* @__PURE__ */ TaggedError("HttpSessions.StoreError")<{
-  operation: "read" | "save" | "delete";
-  key: string;
-  message: string;
-  cause: unknown;
-}> {}
-
 const constructors = [
   MediaTypeParseError,
-  SessionStoreError,
   CookiesError,
   ReadError,
   FetchError,
@@ -349,8 +337,8 @@ const constructors = [
 ] as const;
 
 /**
- * HTTP-specific errors recognized by {@link isHttpError}. Session configuration, JSON, schedule
- * and schema errors are not included.
+ * HTTP-specific errors recognized by {@link isHttpError}. JSON, schedule and schema errors are
+ * not included.
  * @category types
  */
 export type HttpError = InstanceType<(typeof constructors)[number]>;

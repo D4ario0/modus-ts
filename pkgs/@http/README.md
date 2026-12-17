@@ -1,6 +1,6 @@
 # @modus.ts/http
 
-`pnpm add modus.ts @modus.ts/http @modus.ts/persistence`
+`pnpm add modus.ts @modus.ts/http`
 
 Import from `@modus.ts/http` or one module such as `@modus.ts/http/HttpBody`. The client takes
 native Fetch inputs and options. To use a framework's `fetch` (for relative URLs or request context),
@@ -187,51 +187,32 @@ const created = await api.createUser({ body: { name: "Ada" } });
 
 ### Cookies
 
-Adapt the framework's cookies once per request. The framework owns the reads
-and response writes.
+A `CookieJar` reads the incoming `Cookie` header and records the cookies you set or delete.
+`applyTo(headers)` validates every change and appends one `Set-Cookie` header per cookie.
 
 ```ts
 import { Cookies } from "@modus.ts/http";
 
-declare const cookies: Cookies.CookieJar;
-const jar = Cookies.CookieJar.make({
-  get: name => cookies.get(name),
-  set: (name, value, options) => cookies.set(name, value, options),
-  delete: (name, options) => cookies.delete(name, options),
-});
-```
+function saveTheme(request: Request, theme: "dark" | "light" | null) {
+  const jar = Cookies.CookieJar.fromRequest(request);
+  jar.get("lang"); // "en" | undefined; a cookie set to "" is kept
+  if (theme === null) jar.delete("theme", { path: "/" });
+  else jar.set("theme", theme, { path: "/", maxAge: 3600 });
 
-If the framework already implements `Cookies.CookieJar`, pass it directly to
-`Cookies.CookieJar.make(cookies)`.
-
-Use `Cookies.get` for one request cookie or `Cookies.parse` for all of them.
-Both accept a missing header. An empty cookie has the value `""`.
-
-```ts
-import { Cookies } from "@modus.ts/http";
-
-Cookies.get("theme=dark; lang=en", "theme"); // "dark"
-Cookies.parse("city=New%20York; lang=en"); // { city: "New York", lang: "en" }
-Cookies.stringify({ city: "New York", lang: "en" }); // Ok("city=New%20York; lang=en")
-```
-
-For responses, append each `Set-Cookie` value separately. To expire a cookie,
-reuse its original path and domain.
-
-```ts
-import { Cookies } from "@modus.ts/http";
-
-function themeResponse(theme: "dark" | "light" | null) {
-  const scope = { path: "/" };
-  const cookie = theme === null
-    ? Cookies.remove("theme", scope)
-    : Cookies.serialize("theme", theme, { ...scope, maxAge: 3600 });
-
-  return cookie.ok
-    ? new Response(null, { headers: { "Set-Cookie": cookie.value } })
-    : new Response(cookie.error.reason._tag, { status: 500 });
+  const headers = new Headers();
+  return jar.applyTo(headers).fold(
+    () => new Response(null, { headers }),
+    error => new Response(error.reason._tag, { status: 500 }),
+  );
 }
 ```
+
+- Reads see the jar's own changes, and the last change for a name wins.
+- `applyTo` appends nothing when any change is invalid, and calling it again appends only newer changes.
+- `CookieJar.fromHeader(header)` takes the header as a string. `getAll()` returns every readable cookie.
+- To expire a cookie, reuse its original path and domain.
+- `CookieJar.make(adapter)` wraps a framework's `get`, `set` and `delete` for one request. A plain-request
+  jar also satisfies the `CookieJar` type.
 
 ### URLs and query parameters
 

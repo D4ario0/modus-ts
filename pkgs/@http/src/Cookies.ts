@@ -1,15 +1,21 @@
 /**
- * Read request cookies, build `Cookie` and `Set-Cookie` headers and adapt a
- * framework's cookie API to a request-scoped jar.
- * Append each response cookie separately with `headers.append("Set-Cookie", value)`.
+ * Read request cookies and write response cookies through a {@link CookieJar}. Use
+ * {@link CookieJar.fromRequest} in plain `Request` and `Response` code, or
+ * {@link CookieJar.make} to wrap a framework's own cookie API. A jar reads incoming cookies
+ * and records changes. {@link RequestCookieJar.applyTo} validates every change and appends one
+ * `Set-Cookie` header per cookie.
  *
  * @example
  * ```ts
  * import { Cookies } from "@modus.ts/http";
  *
- * Cookies.parse("theme=dark; lang=en").theme; // "dark"
- * Cookies.serialize("theme", "dark", { path: "/", secure: true });
- * // Ok("theme=dark; Path=/; Secure")
+ * const request = new Request("https://example.org", { headers: { cookie: "theme=dark" } });
+ * const jar = Cookies.CookieJar.fromRequest(request);
+ * jar.get("theme"); // "dark"
+ * jar.set("theme", "light", { path: "/", maxAge: 3600 });
+ * const headers = new Headers();
+ * jar.applyTo(headers); // Ok(undefined)
+ * headers.getSetCookie(); // ["theme=light; Max-Age=3600; Path=/"]
  * ```
  * @module
  */
@@ -19,9 +25,9 @@ import { CookiesErrorReason, CookiesError } from "./HttpError.ts";
 export { CookiesErrorReason, CookiesError };
 
 /**
- * Attributes shared by {@link serialize} and {@link remove}. Only supplied attributes
- * appear in the header. The serializer validates individual fields and leaves browser
- * acceptance rules to the caller.
+ * Attributes accepted by {@link RequestCookieJar.set} and {@link RequestCookieJar.delete}. Only
+ * supplied attributes appear in the header. `applyTo` validates individual fields and leaves
+ * browser acceptance rules to the caller.
  *
  * @category types
  */
@@ -71,12 +77,41 @@ export interface CookieJar {
 }
 
 /**
- * Adapt a framework's cookie operations for one request.
+ * A jar over a plain request. Reads see this jar's own changes, so `get` after `set` returns the new
+ * value and `get` after `delete` returns `undefined`. Nothing is validated until {@link applyTo}.
+ *
+ * @category types
+ */
+export interface RequestCookieJar extends CookieJar {
+  /** Record a cookie to write. The last call for a name wins. `value` is percent-encoded once. */
+  set(name: string, value: string, options?: Options): void;
+  /** Record an expiring cookie. Match the original path and domain, and omit the domain for a host-only cookie. */
+  delete(name: string, options?: Omit<Options, "maxAge" | "expires">): void;
+  /** Every readable cookie as a prototype-free record. */
+  getAll(): Record<string, string>;
+  /**
+   * Validate the changes made since the last call and append one `Set-Cookie` header per cookie.
+   * Nothing is appended when any change is invalid.
+   *
+   * @returns `Ok` after appending, or a {@link CookiesError} naming the first invalid name, value or attribute.
+   */
+  applyTo(headers: Headers): Result<void, CookiesError>;
+}
+
+type Change =
+  | { readonly kind: "set"; readonly value: string; readonly options: Options }
+  | { readonly kind: "delete"; readonly options: Omit<Options, "maxAge" | "expires"> };
+
+/**
+ * Build a jar. Use {@link CookieJar.fromRequest} or {@link CookieJar.fromHeader} for plain
+ * `Request` and `Response` code, and {@link CookieJar.make} to adapt a framework's cookies.
+ *
  * @category construction
  */
 export const CookieJar = {
   /**
-   * Keep the original receiver when delegating to framework methods.
+   * Adapt a framework's cookie operations for one request. Keeps the original receiver when
+   * delegating to framework methods.
    * @category construction
    */
   make(adapter: CookieJar): CookieJar {
@@ -84,6 +119,73 @@ export const CookieJar = {
       get: (name) => adapter.get(name),
       set: (name, value, options) => adapter.set(name, value, options),
       delete: (name, options) => adapter.delete(name, options),
+    };
+  },
+
+  /**
+   * Read the `Cookie` header of a request. The first valid pair for each name wins. Pairs without
+   * `=` or with invalid names are skipped. Values are percent-decoded once, a literal `+` stays
+   * intact, and malformed escapes leave the value unchanged.
+   *
+   * @example
+   * ```ts
+   * const jar = Cookies.CookieJar.fromRequest(new Request("https://example.org", { headers: { cookie: "city=New%20York" } }));
+   * jar.get("city"); // "New York"
+   * ```
+   * @category construction
+   */
+  fromRequest(request: { readonly headers: Headers }): RequestCookieJar {
+    return CookieJar.fromHeader(request.headers.get("cookie"));
+  },
+
+  /**
+   * Read a `Cookie` header value directly, for runtimes that expose it as a string. A missing
+   * header is an empty jar. An empty cookie has the value `""`.
+   *
+   * @example
+   * ```ts
+   * Cookies.CookieJar.fromHeader("theme=dark; lang=en").getAll(); // { theme: "dark", lang: "en" }
+   * ```
+   * @category construction
+   */
+  fromHeader(header: string | null | undefined): RequestCookieJar {
+    const incoming = parse(header);
+    const changes = new Map<string, Change>();
+    const dirty = new Set<string>();
+    const record = (name: string, change: Change) => {
+      changes.set(name, change);
+      dirty.add(name);
+    };
+
+    return {
+      get(name) {
+        const change = changes.get(name);
+        if (change) return change.kind === "set" ? change.value : undefined;
+        return incoming[name];
+      },
+      getAll() {
+        const all: Record<string, string> = Object.assign(Object.create(null), incoming);
+        for (const [name, change] of changes) {
+          if (change.kind === "set") all[name] = change.value;
+          else delete all[name];
+        }
+        return all;
+      },
+      set: (name, value, options = {}) => record(name, { kind: "set", value, options }),
+      delete: (name, options = {}) => record(name, { kind: "delete", options }),
+      applyTo(headers) {
+        const values: string[] = [];
+        for (const name of dirty) {
+          const change = changes.get(name)!;
+          const cookie =
+            change.kind === "set" ? serialize(name, change.value, change.options) : remove(name, change.options);
+          if (!cookie.ok) return Result.error(cookie.error);
+          values.push(cookie.value);
+        }
+        for (const value of values) headers.append("Set-Cookie", value);
+        dirty.clear();
+        return Result.ok(undefined);
+      },
     };
   },
 } as const;
@@ -103,21 +205,8 @@ export const isCookiesError = (value: unknown): value is CookiesError =>
 
 const validName = /^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/;
 
-/**
- * Read all cookies from a request. The first valid pair for each name wins.
- * Pairs without `=` or with invalid names are skipped. Values are percent-decoded
- * once. A literal `+` stays intact and malformed escapes leave the value unchanged.
- *
- * @param header - The request's `Cookie` header, as returned by `request.headers.get("cookie")`.
- * @returns A prototype-free record. A missing header produces an empty record.
- * @example
- * ```ts
- * Cookies.parse("city=New%20York; theme=dark; theme=light");
- * // { city: "New York", theme: "dark" }
- * ```
- * @category parsing
- */
-export function parse(header: string | null | undefined): Record<string, string> {
+// Read all cookies from a `Cookie` header. The first valid pair for each name wins.
+function parse(header: string | null | undefined): Record<string, string> {
   const cookies: Record<string, string> = Object.create(null);
   if (!header) return cookies;
   for (const pair of Str.split(header, ";")) {
@@ -136,22 +225,6 @@ export function parse(header: string | null | undefined): Record<string, string>
   return cookies;
 }
 
-/**
- * Read one cookie by its case-sensitive name. For several lookups, call {@link parse} once.
- *
- * @param header - The request's `Cookie` header.
- * @param name - The cookie name.
- * @returns The first decoded value, including an empty string, or `undefined` if absent.
- * @example
- * ```ts
- * Cookies.get("theme=", "theme"); // ""
- * Cookies.get(null, "theme");     // undefined
- * ```
- * @category parsing
- */
-export const get = (header: string | null | undefined, name: string): string | undefined =>
-  parse(header)[name];
-
 function pair(name: string, value: string): string {
   if (!validName.test(name)) throw CookiesError.fromReason("InvalidCookieName");
   return name + "=" + encodeURIComponent(value);
@@ -162,46 +235,8 @@ function encode(write: () => string): Result<string, CookiesError> {
     isCookiesError(cause) ? cause : CookiesError.fromReason("InvalidCookieValue", cause));
 }
 
-/**
- * Build a single `Cookie` header for an outgoing request. Pass raw values so each
- * value is percent-encoded exactly once.
- *
- * @param cookies - One value per cookie name.
- * @returns `Ok` with the header value (an empty string for an empty record), or `Err` with a {@link CookiesError} for an invalid name or unencodable value.
- * @example
- * ```ts
- * Cookies.stringify({ city: "New York", theme: "dark" });
- * // Ok("city=New%20York; theme=dark")
- * ```
- * @category serialization
- */
-export const stringify = (
-  cookies: Readonly<Record<string, string>>,
-): Result<string, CookiesError> =>
-  encode(() =>
-    Object.entries(cookies)
-      .map(([name, value]) => pair(name, value))
-      .join("; "),
-  );
-
-/**
- * Build one response `Set-Cookie` value. Append each cookie separately to keep
- * previous cookies on the response.
- *
- * @param name - A nonempty HTTP token.
- * @param value - The raw value to percent-encode.
- * @param options - Optional lifetime, scope and browser attributes.
- * @returns The header value or a {@link CookiesError} for an invalid name, value or attribute.
- * @example
- * ```ts
- * const headers = new Headers();
- * const cookie = Cookies.serialize("theme", "dark", { path: "/", maxAge: 3600 });
- * if (cookie.ok) headers.append("Set-Cookie", cookie.value);
- * // theme=dark; Max-Age=3600; Path=/
- * ```
- * @category serialization
- */
-export const serialize = (
+// Build one `Set-Cookie` value, validating the name, value and each attribute.
+const serialize = (
   name: string,
   value: string,
   options: Options = {},
@@ -244,19 +279,6 @@ export const serialize = (
     return parts.join("; ");
   });
 
-/**
- * Build a `Set-Cookie` value with an empty value, zero lifetime and an expiration
- * date at the Unix epoch. Append it to the response to ask the browser to delete the cookie.
- *
- * @param name - The name used when setting the cookie.
- * @param options - Match the original path and domain. Omit the domain for a host-only cookie.
- * @returns The expiration header or a {@link CookiesError} for an invalid name or attribute.
- * @example
- * ```ts
- * Cookies.remove("theme", { path: "/" });
- * // Ok("theme=; Max-Age=0; Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT")
- * ```
- * @category serialization
- */
-export const remove = (name: string, options: Omit<Options, "maxAge" | "expires"> = {}) =>
+// Build a `Set-Cookie` value with an empty value, zero lifetime and an epoch expiration date.
+const remove = (name: string, options: Omit<Options, "maxAge" | "expires"> = {}) =>
   serialize(name, "", { ...options, maxAge: 0, expires: new Date(0) });

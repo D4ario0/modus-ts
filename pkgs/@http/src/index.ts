@@ -6,7 +6,7 @@
  * - {@link HttpBody} reads or streams a request or response body once.
  * - {@link FormData} edits and validates repeated form fields and uploads without mutation.
  * - {@link Url} resolves references, joins paths and edits query parameters.
- * - {@link Cookies} reads request cookies and serializes request and response headers.
+ * - {@link Cookies} reads request cookies and writes validated `Set-Cookie` headers through a `CookieJar`.
  * - {@link HttpStatus} provides status constants and maps responses to tagged errors.
  * - {@link isHttpError} identifies HTTP-specific failures.
  *

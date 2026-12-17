@@ -21,15 +21,13 @@
     "./FormData": "./src/FormData.ts",
     "./HttpStatus": "./src/HttpStatus.ts",
     "./Cookies": "./src/Cookies.ts",
-    "./Url": "./src/Url.ts",
-    "./HttpSessions": "./src/HttpSessions.ts"
+    "./Url": "./src/Url.ts"
   },
   "scripts": {
     "test": "node --test test/",
     "typecheck": "tsc -p . && tsc -p tsconfig.browser.json"
   },
   "devDependencies": {
-    "@modus.ts/persistence": "workspace:*",
     "@types/node": "^26.6.12",
     "modus.ts": "workspace:*",
     "typescript": "^7.0.2",
@@ -37,15 +35,9 @@
     "zod": "^4.6.7"
   },
   "peerDependencies": {
-    "@modus.ts/persistence": "workspace:^",
     "modus.ts": "workspace:^"
   },
   "files": [
     "src"
-  ],
-  "peerDependenciesMeta": {
-    "@modus.ts/persistence": {
-      "optional": true
-    }
-  }
+  ]
 }

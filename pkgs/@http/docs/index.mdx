@@ -4,7 +4,7 @@ description: Typed fetch clients, body readers, URLs, cookies, media types and s
 ---
 
 ```sh
-pnpm add @modus.ts/http modus.ts @modus.ts/persistence
+pnpm add @modus.ts/http modus.ts
 ```
 
 Use **`@modus.ts/http`** to call HTTP services with the platform's own `fetch`, `Request`, `Response`, `URL` and `FormData`. Requests return an `AsyncResult`, so network failures appear in the type. JSON, text and byte modes also return an error for non-2xx statuses without reading the body. Use `as: "response"` to inspect the status and read the body yourself.
@@ -22,9 +22,8 @@ if (items.ok) Url.withQuery(items.value, { page: "2" });
 | `HttpBody` | Reading a body once as text, bytes, form data or JSON, validating JSON, or streaming byte chunks |
 | `HttpStatus` | Status constants and tagged errors for non-2xx responses |
 | `HttpError` | Identifying request, body, cookie, URL and status errors |
-| `HttpSessions` | Storing schema-checked browser session fields in a key-value store via `@modus.ts/http/HttpSessions` |
 | `Url` | WHATWG URL parsing, path joining and immutable query edits |
-| `Cookies` | Reading `Cookie` headers and building `Set-Cookie` values |
+| `Cookies` | A cookie jar that reads the `Cookie` header and writes validated `Set-Cookie` headers |
 | `MediaType` | MIME constants and parsing a single `Content-Type` header |
 | `FormData` | Building and validating native `FormData` |
 
