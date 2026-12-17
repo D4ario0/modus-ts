@@ -1,0 +1,46 @@
+# Redacted
+
+Wrap a secret so it cannot end up in a log line or a JSON payload by accident.
+
+```ts
+import { Redacted } from "modus.ts";
+
+const apiKey = Redacted.make(process.env.API_KEY!, { label: "api" });
+
+console.log(`key: ${apiKey}`);          // key: REDACTED:api
+JSON.stringify({ apiKey });              // '{"apiKey":"REDACTED:api"}'
+fetch(url, { headers: { authorization: `Bearer ${Redacted.value(apiKey)}` } });
+```
+
+String conversion, template literals, `JSON.stringify` and `util.inspect` all show the
+placeholder. The only way to read the secret is `Redacted.value`, so searching for it lists
+every place a secret is used. `label` names the secret in the output, and `placeholder`
+replaces the default `REDACTED` text.
+
+This guards against accidents. It does not stop code that calls `Redacted.value`, and it
+cannot erase copies of the original string that exist elsewhere, such as the environment.
+
+## Compare
+
+`Redacted.equals(a, b)` compares two secrets without revealing either at the call site.
+Strings and byte arrays use a constant-time comparison. Other values use structural equality,
+or the function you pass as the third argument.
+
+## Wipe
+
+`Redacted.wipe(secret)` drops the stored value, and it returns `true` the first time and `false`
+afterwards. Reading a wiped secret with `value` or `equals` is a defect and raises a `Panic`.
+`Redacted.isWiped` reports the state.
+
+```ts
+const key = Redacted.make(new Uint8Array([1, 2, 3]));
+Redacted.wipe(key, { zero: true }); // also overwrites the bytes with zeros
+```
+
+`zero: true` applies to typed arrays only, and it clears every reference to that array, so
+use it only when you own the buffer.
+
+## Related
+
+Password parameters in `@modus.ts/crypto` and `@modus.ts/pki` accept `Redacted<string>`, so a
+logged options object or error shows the placeholder instead of the password.

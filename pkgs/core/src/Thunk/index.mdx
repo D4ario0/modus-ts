@@ -1,0 +1,33 @@
+# Thunk
+
+Create something expensive the first time it is needed, then reuse it.
+
+```ts
+import { Thunk } from "modus.ts";
+
+const db = Thunk.make("db", () => connect(process.env.DATABASE_URL));
+
+db(); // connects now
+db(); // returns the same connection
+```
+
+`Thunk.make(id, init)` returns a function. The first call runs `init` and stores
+its result. Later calls return the stored value without running `init` again.
+`undefined` counts as a result. Nothing runs until the first call, so a thunk is
+safe to declare at module scope even when the value needs settings that only
+exist later, such as Worker bindings.
+
+## Failure and sharing
+
+- A synchronous throw leaves the thunk uninitialized. The error reaches the caller,
+  and the next call runs `init` again.
+- A promise is stored as returned. If it rejects, every later call returns the same
+  rejected promise. Catch the failure inside `init` when you want a later call to retry.
+- Each thunk keeps its own value. `id` is a label for diagnostics (`db.id`), not a key,
+  so two thunks with the same id never share a result.
+- There is no reset or teardown. Close resources through the value you stored.
+
+## Related
+
+A thunk builds one dependency. Pass the results to a [`Service`](../Service/Service.ts),
+which receives its dependencies through the constructor.
