@@ -52,20 +52,18 @@ export interface Options {
   provider?: Crypto;
 }
 
-function parameters(operation: string, key: CryptoKey, options: Options) {
-  return Result.gen(function* () {
-    yield* checkKey(operation, key, "AES-CBC", "AES-CTR");
-    const { name } = key.algorithm;
-    const iv = input(options.iv);
-    if (iv.length !== 16) return fail(operation, "InvalidArgument", "Expected a 16-byte IV");
-    if (name === "AES-CBC") return Result.ok({ name, iv });
-    const length = options.counterLength ?? 64;
-    if (!Num.isSafeInteger(length) || !Num.isBetween(length, { min: 1, max: 128 })) {
-      return fail(operation, "InvalidArgument", "Invalid counter length");
-    }
-    return Result.ok({ name, counter: iv, length });
-  });
-}
+const parameters = Result.fn(function* (operation: string, key: CryptoKey, options: Options) {
+  yield* checkKey(operation, key, "AES-CBC", "AES-CTR");
+  const { name } = key.algorithm;
+  const iv = input(options.iv);
+  if (iv.length !== 16) return fail(operation, "InvalidArgument", "Expected a 16-byte IV");
+  if (name === "AES-CBC") return Result.ok({ name, iv });
+  const length = options.counterLength ?? 64;
+  if (!Num.isSafeInteger(length) || !Num.isBetween(length, { min: 1, max: 128 })) {
+    return fail(operation, "InvalidArgument", "Invalid counter length");
+  }
+  return Result.ok({ name, counter: iv, length });
+});
 
 /**
  * Encrypt bytes using the key's mode. CBC applies PKCS#7 padding.

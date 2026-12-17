@@ -17,8 +17,10 @@ import { hkdf as nobleHkdf } from "@noble/hashes/hkdf.js";
 import { pbkdf2 as noblePbkdf2 } from "@noble/hashes/pbkdf2.js";
 import { scrypt as nobleScrypt } from "@noble/hashes/scrypt.js";
 import { bytes, type Hasher, type Input } from "./Hash.ts";
+import type { Redacted } from "modus.ts/Redacted";
 import { Result } from "modus.ts/Result";
 import { CryptoError } from "../CryptoError.ts";
+import { unredact } from "../internal.ts";
 
 // Noble reports invalid cost and length parameters with ordinary Error objects.
 function derive(operation: string, run: () => Uint8Array<ArrayBuffer>) {
@@ -50,9 +52,9 @@ export function hkdf(
  * @category key derivation
  */
 export function pbkdf2(
-  hash: Hasher, password: Input, options: { salt: Input; iterations: number; length?: number },
+  hash: Hasher, password: Input | Redacted<Input>, options: { salt: Input; iterations: number; length?: number },
 ): Result<Uint8Array<ArrayBuffer>, CryptoError> {
-  return derive("Sync.Kdf.pbkdf2", () => noblePbkdf2(hash.raw, bytes(password), bytes(options.salt),
+  return derive("Sync.Kdf.pbkdf2", () => noblePbkdf2(hash.raw, bytes(unredact(password)), bytes(options.salt),
     { c: options.iterations, dkLen: options.length ?? 32 }));
 }
 
@@ -64,8 +66,8 @@ export function pbkdf2(
  * @category key derivation
  */
 export function scrypt(
-  password: Input, options: { salt: Input; N: number; r?: number; p?: number; length?: number },
+  password: Input | Redacted<Input>, options: { salt: Input; N: number; r?: number; p?: number; length?: number },
 ): Result<Uint8Array<ArrayBuffer>, CryptoError> {
   const { salt, N, r = 8, p = 1, length = 32 } = options;
-  return derive("Sync.Kdf.scrypt", () => nobleScrypt(bytes(password), bytes(salt), { N, r, p, dkLen: length }));
+  return derive("Sync.Kdf.scrypt", () => nobleScrypt(bytes(unredact(password)), bytes(salt), { N, r, p, dkLen: length }));
 }

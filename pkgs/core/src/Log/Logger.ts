@@ -3,7 +3,7 @@
  * `make` for an independent logger and `child` or `with` to bind context.
  *
  * Sinks run in order. A filter or sink that throws causes a `Panic`.
- * Formatters do not redact secrets. For file output see `@modus.ts/node`.
+ * Formatters do not redact secrets unless you wrap them in `Redacted`, which prints as its placeholder. For file output see `@modus.ts/node`.
  *
  * @example
  * ```ts

@@ -287,6 +287,43 @@ the callback. A release failure replaces a successful callback result. If the
 callback throws, its Panic propagates after cleanup. Return expected backend
 failures as Results so a rejected cleanup promise cannot mask that Panic.
 
+## Thunk
+
+`Thunk.make(id, init)` runs `init` on the first call and returns the same value
+afterwards. Declare it at module scope and read it where the value is needed.
+
+```ts
+import { Thunk } from "modus.ts";
+
+const db = Thunk.make("db", () => connect(process.env.DATABASE_URL));
+const first = db();
+const again = db(); // same connection, `init` did not run twice
+```
+
+A synchronous throw leaves the thunk uninitialized, so the next call retries.
+A returned promise is stored as is, including a rejection. Thunks with the same
+`id` do not share values.
+
+## Redacted
+
+`Redacted.make(secret, { label })` wraps a value so string, template, JSON and
+`util.inspect` output show `REDACTED` (or `REDACTED:label`). Read it back with
+`Redacted.value` at the point of use.
+
+```ts
+import { Redacted } from "modus.ts";
+
+const apiKey = Redacted.make("sk-123", { label: "api" });
+`${apiKey}`;                   // "REDACTED:api"
+Redacted.value(apiKey);        // "sk-123"
+Redacted.equals(apiKey, apiKey); // constant-time for strings and bytes
+Redacted.wipe(apiKey);         // later Redacted.value raises a Panic
+```
+
+This prevents accidental leaks. It does not hide the value from code that calls
+`value`. `wipe(secret, { zero: true })` also zeroes a typed array, which affects
+every reference to it.
+
 ## Fixed-point numbers with Num
 
 Convert decimal text to scaled safe integers without floating-point rounding.

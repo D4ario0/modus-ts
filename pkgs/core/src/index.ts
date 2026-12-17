@@ -44,8 +44,12 @@ export * as Bool from "./Bool/Bool.ts";
 export { Temporal } from "./Temporal/Temporal.ts";
 /** Parse dates, times, instants and durations into Temporal values with typed errors. */
 export * as DateTime from "./Temporal/DateTime.ts";
+/** Run an initializer on first call and return the same value afterwards. */
+export * as Thunk from "./Thunk/Thunk.ts";
 /** Read, update and subscribe to mutable cells and derive read-only views. */
 export * as Ref from "./Ref/Ref.ts";
+/** Wrap secrets so string, JSON and console output show REDACTED, then read or wipe them explicitly. */
+export * as Redacted from "./Redacted/Redacted.ts";
 /** Apply synchronous steps to a value or compose them into a reusable function. */
 export { flow, pipe } from "./Function/Function.ts";
 /** Write console output, count events and scope groups and timers. */

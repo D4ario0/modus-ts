@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { test } from "vite-plus/test";
 import { Logger, LogLevel, Formatter, LogRecord, Sink, Filter } from "modus.ts/Log";
 import { Result, isPanic } from "modus.ts/Result";
+import * as Redacted from "modus.ts/Redacted";
 import * as logger from "modus.ts/Log/Logger";
 import * as levels from "modus.ts/Log/LogLevel";
 
@@ -190,4 +191,11 @@ test("root and subpath share a replaceable default without changing derived logg
   }
   assert.ok(Logger.isEnabled("Info"));
   assert.ok(!Logger.isEnabled("Debug"));
+});
+
+test("formatters print redacted values as their placeholder", () => {
+  const token = Redacted.make("sk-live-123", { label: "api" });
+  const line = Formatter.json({ ...LogRecord.make({ message: "x", logLevel: "Info" }), message: { token, nested: [token] } });
+  assert.ok(!line.includes("sk-live-123"));
+  assert.deepEqual(JSON.parse(line).message, { token: "REDACTED:api", nested: ["REDACTED:api"] });
 });

@@ -47,21 +47,19 @@ function curve(operation: string, algorithm: Algorithm) {
  *   A `CryptoError` reports unavailable randomness or key generation failure.
  * @category keys
  */
-export function generateKey(algorithm: Algorithm = "X25519"): Result<KeyPair, CryptoError> {
+export const generateKey = Result.fn(function* (algorithm: Algorithm = "X25519") {
   const operation = "Sync.KeyAgreement.generateKey";
-  return Result.gen(function* () {
-    const spec = yield* curve(operation, algorithm);
-    yield* provider(operation);
-    return attempt(operation, "ProviderError", "Key generation failed", () => {
-      if (!spec) {
-        const { secretKey, publicKey } = x25519.keygen();
-        return { privateKey: secretKey, publicKey };
-      }
-      const privateKey = spec.utils.randomSecretKey();
-      return { privateKey, publicKey: spec.getPublicKey(privateKey, false) };
-    });
+  const spec = yield* curve(operation, algorithm);
+  yield* provider(operation);
+  return attempt<KeyPair>(operation, "ProviderError", "Key generation failed", () => {
+    if (!spec) {
+      const { secretKey, publicKey } = x25519.keygen();
+      return { privateKey: secretKey, publicKey };
+    }
+    const privateKey = spec.utils.randomSecretKey();
+    return { privateKey, publicKey: spec.getPublicKey(privateKey, false) };
   });
-}
+});
 
 /**
  * Derive the public key that belongs to a private key.
@@ -71,21 +69,19 @@ export function generateKey(algorithm: Algorithm = "X25519"): Result<KeyPair, Cr
  * @returns Public key bytes or a `CryptoError` with reason `InvalidKey` for an invalid private key.
  * @category keys
  */
-export function publicKey(
+export const publicKey = Result.fn(function* (
   algorithm: Algorithm, privateKey: Uint8Array, options: { compressed?: boolean } = {},
-): Result<Uint8Array<ArrayBuffer>, CryptoError> {
+) {
   const operation = "Sync.KeyAgreement.publicKey";
-  return Result.gen(function* () {
-    const spec = yield* curve(operation, algorithm);
-    if (!spec) {
-      if (options.compressed !== undefined) return fail(operation, "InvalidArgument", "X25519 keys have one encoding");
-      const scalar = yield* bytes32(operation, privateKey, "X25519 private key");
-      return attempt(operation, "InvalidKey", "Invalid X25519 private key", () => x25519.getPublicKey(scalar));
-    }
-    const scalar = yield* nistPrivate(operation, spec, privateKey);
-    return attempt(operation, "InvalidKey", "Invalid private key", () => spec.getPublicKey(scalar, options.compressed === true));
-  });
-}
+  const spec = yield* curve(operation, algorithm);
+  if (!spec) {
+    if (options.compressed !== undefined) return fail(operation, "InvalidArgument", "X25519 keys have one encoding");
+    const scalar = yield* bytes32(operation, privateKey, "X25519 private key");
+    return attempt(operation, "InvalidKey", "Invalid X25519 private key", () => x25519.getPublicKey(scalar));
+  }
+  const scalar = yield* nistPrivate(operation, spec, privateKey);
+  return attempt(operation, "InvalidKey", "Invalid private key", () => spec.getPublicKey(scalar, options.compressed === true));
+});
 
 /**
  * Compute the shared secret with a peer.
@@ -95,21 +91,19 @@ export function publicKey(
  *   is not on the curve, or an X25519 key that would give an all-zero secret, is an InvalidKey error.
  * @category key derivation
  */
-export function derive(
+export const derive = Result.fn(function* (
   algorithm: Algorithm, privateKey: Uint8Array, peerPublicKey: Uint8Array,
-): Result<Uint8Array<ArrayBuffer>, CryptoError> {
+) {
   const operation = "Sync.KeyAgreement.derive";
-  return Result.gen(function* () {
-    const spec = yield* curve(operation, algorithm);
-    if (!spec) {
-      const scalar = yield* bytes32(operation, privateKey, "X25519 private key");
-      const peer = yield* bytes32(operation, peerPublicKey, "X25519 public key");
-      return attempt(operation, "InvalidKey", "Peer public key is invalid or of low order", () =>
-        x25519.getSharedSecret(scalar, peer));
-    }
-    const scalar = yield* nistPrivate(operation, spec, privateKey);
-    const peer = yield* nistPublic(operation, spec, peerPublicKey);
-    return attempt(operation, "InvalidKey", "Key agreement failed", () =>
-      spec.getSharedSecret(scalar, peer, true).slice(1));
-  });
-}
+  const spec = yield* curve(operation, algorithm);
+  if (!spec) {
+    const scalar = yield* bytes32(operation, privateKey, "X25519 private key");
+    const peer = yield* bytes32(operation, peerPublicKey, "X25519 public key");
+    return attempt(operation, "InvalidKey", "Peer public key is invalid or of low order", () =>
+      x25519.getSharedSecret(scalar, peer));
+  }
+  const scalar = yield* nistPrivate(operation, spec, privateKey);
+  const peer = yield* nistPublic(operation, spec, peerPublicKey);
+  return attempt(operation, "InvalidKey", "Key agreement failed", () =>
+    spec.getSharedSecret(scalar, peer, true).slice(1));
+});

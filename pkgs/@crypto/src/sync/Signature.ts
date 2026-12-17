@@ -82,21 +82,19 @@ function resolve(operation: string, algorithm: Algorithm, options: Options = {})
  * ```
  * @category keys
  */
-export function generateKey(algorithm: Algorithm = "Ed25519"): Result<KeyPair, CryptoError> {
+export const generateKey = Result.fn(function* (algorithm: Algorithm = "Ed25519") {
   const operation = "Sync.Signature.generateKey";
-  return Result.gen(function* () {
-    const spec = yield* resolve(operation, algorithm);
-    yield* provider(operation);
-    return attempt(operation, "ProviderError", "Key generation failed", () => {
-      if (spec.kind === "ed25519") {
-        const { secretKey, publicKey } = ed25519.keygen();
-        return { privateKey: secretKey, publicKey };
-      }
-      const privateKey = spec.curve.utils.randomSecretKey();
-      return { privateKey, publicKey: spec.curve.getPublicKey(privateKey, false) };
-    });
+  const spec = yield* resolve(operation, algorithm);
+  yield* provider(operation);
+  return attempt<KeyPair>(operation, "ProviderError", "Key generation failed", () => {
+    if (spec.kind === "ed25519") {
+      const { secretKey, publicKey } = ed25519.keygen();
+      return { privateKey: secretKey, publicKey };
+    }
+    const privateKey = spec.curve.utils.randomSecretKey();
+    return { privateKey, publicKey: spec.curve.getPublicKey(privateKey, false) };
   });
-}
+});
 
 /**
  * Derive the public key that belongs to a private key.
@@ -105,21 +103,19 @@ export function generateKey(algorithm: Algorithm = "Ed25519"): Result<KeyPair, C
  * @returns The public key bytes, or a `CryptoError` for an invalid key or unsupported compression option.
  * @category keys
  */
-export function publicKey(
+export const publicKey = Result.fn(function* (
   algorithm: Algorithm, privateKey: Uint8Array, options: { compressed?: boolean } = {},
-): Result<Uint8Array<ArrayBuffer>, CryptoError> {
+) {
   const operation = "Sync.Signature.publicKey";
-  return Result.gen(function* () {
-    const spec = yield* resolve(operation, algorithm);
-    if (spec.kind === "ed25519") {
-      if (options.compressed !== undefined) return fail(operation, "InvalidArgument", "Ed25519 keys have one encoding");
-      const seed = yield* bytes32(operation, privateKey, "Ed25519 private key");
-      return attempt(operation, "InvalidKey", "Invalid Ed25519 private key", () => ed25519.getPublicKey(seed));
-    }
-    const scalar = yield* nistPrivate(operation, spec.curve, privateKey);
-    return attempt(operation, "InvalidKey", "Invalid private key", () => spec.curve.getPublicKey(scalar, options.compressed === true));
-  });
-}
+  const spec = yield* resolve(operation, algorithm);
+  if (spec.kind === "ed25519") {
+    if (options.compressed !== undefined) return fail(operation, "InvalidArgument", "Ed25519 keys have one encoding");
+    const seed = yield* bytes32(operation, privateKey, "Ed25519 private key");
+    return attempt(operation, "InvalidKey", "Invalid Ed25519 private key", () => ed25519.getPublicKey(seed));
+  }
+  const scalar = yield* nistPrivate(operation, spec.curve, privateKey);
+  return attempt(operation, "InvalidKey", "Invalid private key", () => spec.curve.getPublicKey(scalar, options.compressed === true));
+});
 
 /**
  * Sign text (as UTF-8) or bytes.
@@ -134,21 +130,19 @@ export function publicKey(
  * ```
  * @category signing
  */
-export function sign(
+export const sign = Result.fn(function* (
   algorithm: Algorithm, privateKey: Uint8Array, data: Input, options?: Options,
-): Result<Uint8Array<ArrayBuffer>, CryptoError> {
+) {
   const operation = "Sync.Signature.sign";
-  return Result.gen(function* () {
-    const spec = yield* resolve(operation, algorithm, options);
-    if (spec.kind === "ed25519") {
-      const seed = yield* bytes32(operation, privateKey, "Ed25519 private key");
-      return attempt(operation, "ProviderError", "Signing failed", () => ed25519.sign(bytes(data), seed));
-    }
-    const scalar = yield* nistPrivate(operation, spec.curve, privateKey);
-    return attempt(operation, "ProviderError", "Signing failed", () =>
-      spec.curve.sign(spec.digest(data), scalar, { prehash: false, format: spec.der ? "der" : "compact" }));
-  });
-}
+  const spec = yield* resolve(operation, algorithm, options);
+  if (spec.kind === "ed25519") {
+    const seed = yield* bytes32(operation, privateKey, "Ed25519 private key");
+    return attempt(operation, "ProviderError", "Signing failed", () => ed25519.sign(bytes(data), seed));
+  }
+  const scalar = yield* nistPrivate(operation, spec.curve, privateKey);
+  return attempt(operation, "ProviderError", "Signing failed", () =>
+    spec.curve.sign(spec.digest(data), scalar, { prehash: false, format: spec.der ? "der" : "compact" }));
+});
 
 /**
  * Verify a signature over text (as UTF-8) or bytes.
@@ -158,24 +152,22 @@ export function sign(
  *   signature. An invalid public key is an InvalidKey error.
  * @category verification
  */
-export function verify(
+export const verify = Result.fn(function* (
   algorithm: Algorithm, publicKey: Uint8Array, data: Input, signature: Uint8Array, options?: Options,
-): Result<boolean, CryptoError> {
+) {
   const operation = "Sync.Signature.verify";
-  return Result.gen(function* () {
-    const spec = yield* resolve(operation, algorithm, options);
-    if (!(signature instanceof Uint8Array)) return fail(operation, "InvalidArgument", "Expected signature bytes");
-    if (spec.kind === "ed25519") {
-      const key = yield* bytes32(operation, publicKey, "Ed25519 public key");
-      yield* attempt(operation, "InvalidKey", "Invalid Ed25519 public key", () => ed25519.Point.fromBytes(key, false));
-      return Result.ok(safely(() => ed25519.verify(signature, bytes(data), key, { zip215: false })));
-    }
-    const key = yield* nistPublic(operation, spec.curve, publicKey);
-    const digest = spec.digest(data);
-    return Result.ok(safely(() =>
-      spec.curve.verify(signature, digest, key, { prehash: false, lowS: false, format: spec.der ? "der" : "compact" })));
-  });
-}
+  const spec = yield* resolve(operation, algorithm, options);
+  if (!(signature instanceof Uint8Array)) return fail(operation, "InvalidArgument", "Expected signature bytes");
+  if (spec.kind === "ed25519") {
+    const key = yield* bytes32(operation, publicKey, "Ed25519 public key");
+    yield* attempt(operation, "InvalidKey", "Invalid Ed25519 public key", () => ed25519.Point.fromBytes(key, false));
+    return Result.ok(safely(() => ed25519.verify(signature, bytes(data), key, { zip215: false })));
+  }
+  const key = yield* nistPublic(operation, spec.curve, publicKey);
+  const digest = spec.digest(data);
+  return Result.ok(safely(() =>
+    spec.curve.verify(signature, digest, key, { prehash: false, lowS: false, format: spec.der ? "der" : "compact" })));
+});
 
 // noble throws for wrongly sized or undecodable signatures. Those are mismatches, not errors.
 function safely(check: () => boolean) {

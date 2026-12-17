@@ -1,3 +1,4 @@
+import * as Redacted from "modus.ts/Redacted";
 import * as Utf8 from "modus.ts/Utf8";
 import { Result, type AsyncResult } from "modus.ts/Result";
 
@@ -62,3 +63,10 @@ export function aes(operation: string, name: string, length: AesSize): Result<{ 
     ? Result.ok({ name, length })
     : fail(operation, "InvalidArgument", "Invalid AES key length");
 }
+
+/**
+ * Accept a secret either plain or wrapped in `Redacted`. Public entry points call this once, so
+ * every place a wrapped secret is read stays one `rg unredact` away.
+ */
+export const unredact = <T>(value: T | Redacted.Redacted<T>): T =>
+  (Redacted.isRedacted(value) ? Redacted.value(value) : value) as T;

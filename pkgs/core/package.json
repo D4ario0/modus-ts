@@ -36,6 +36,8 @@
     "./Alarm": "./src/Alarm/Alarm.ts",
     "./Semaphore": "./src/Semaphore/Semaphore.ts",
     "./Ref": "./src/Ref/Ref.ts",
+    "./Thunk": "./src/Thunk/Thunk.ts",
+    "./Redacted": "./src/Redacted/Redacted.ts",
     "./TaggedError": "./src/Errors/TaggedError.ts",
     "./Data": "./src/Data/Data.ts",
     "./Equal": "./src/Equal/Equal.ts",

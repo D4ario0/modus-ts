@@ -10,6 +10,7 @@
  * ```
  * @module
  */
+import { isRedacted } from "../Redacted/Redacted.ts";
 import type { LogRecord, Options } from "./LogRecord.ts";
 
 /**
@@ -25,6 +26,7 @@ function snapshot(value: unknown, path = new WeakSet<object>(), depth = 0): unkn
   if (typeof value === "number" && !Number.isFinite(value)) return String(value);
   if (value === undefined) return "undefined";
   if (value === null || typeof value !== "object") return value;
+  if (isRedacted(value)) return value.toString();
   if (path.has(value)) return "[Circular]";
   if (depth >= 32) return "[MaxDepth]";
   path.add(value);

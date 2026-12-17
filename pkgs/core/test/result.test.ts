@@ -3754,3 +3754,92 @@ it("genCatching normalizes non-errors, preserving explicit nullish mappings", as
   expect(Result.genCatching(fail, () => null).error).toBeNull();
   expect((await Result.genCatching(reject, () => undefined)).error).toBeUndefined();
 });
+
+describe("Result.fn", () => {
+  const divide = Result.fn("divide")(function* (a: number, b: number) {
+    if (b === 0) return yield* Result.error("DivisionByZero" as const);
+    return a / b;
+  });
+  const load = Result.fn("load")(async function* (n: number) {
+    const v = yield* Result.ok(n);
+    return v * 2;
+  });
+
+  it("sets name and runs sync body", () => {
+    expect(divide.name).toBe("divide");
+    expect(divide(4, 2)).toEqual(Result.ok(2));
+    expect(divide(1, 0)).toEqual(Result.error("DivisionByZero"));
+  });
+  it("exposes the name as this.name", () => {
+    const whoami = Result.fn("Mod.whoami")(function* () {
+      expectTypeOf(this.name).toEqualTypeOf<string>();
+      return this.name;
+    });
+    expect(whoami()).toEqual(Result.ok("Mod.whoami"));
+  });
+  it("works without a name and falls back to the generator name", async () => {
+    const half = Result.fn(function* half(n: number) {
+      return yield* Result.ok(n / 2);
+    });
+    expect(half.name).toBe("half");
+    expect(half(4)).toEqual(Result.ok(2));
+    expectTypeOf(half).returns.toEqualTypeOf<Result<number, never>>();
+    const asyncOne = Result.fn(async function* (n: number) {
+      return yield* Result.ok(n);
+    });
+    expect(await asyncOne(1)).toEqual(Result.ok(1));
+    expectTypeOf(asyncOne).returns.toEqualTypeOf<AsyncResult<number, never>>();
+  });
+  it("supports async generators", async () => {
+    expect(await load(2)).toEqual(Result.ok(4));
+  });
+  it("infers parameters and return types", () => {
+    expectTypeOf(divide).parameters.toEqualTypeOf<[a: number, b: number]>();
+    expectTypeOf(divide).returns.toEqualTypeOf<Result<number, "DivisionByZero">>();
+    expectTypeOf(load).parameters.toEqualTypeOf<[n: number]>();
+    expectTypeOf(load).returns.toEqualTypeOf<AsyncResult<number, never>>();
+  });
+});
+
+describe("Result.filterOrFail", () => {
+  it("keeps or fails on predicate", () => {
+    const positive = (n: number) =>
+      Result.ok(n).filterOrFail(
+        (x) => x > 0,
+        (x) => ({ tag: "TooSmall" as const, value: x }),
+      );
+    expect(positive(3)).toEqual(Result.ok(3));
+    expect(positive(-1)).toEqual(Result.error({ tag: "TooSmall", value: -1 }));
+    expectTypeOf(positive).returns.toEqualTypeOf<
+      Result<number, { tag: "TooSmall"; value: number }>
+    >();
+  });
+
+  it("narrows with a type guard", () => {
+    const r = Result.ok<string | number>(1).filterOrFail(
+      (x): x is number => typeof x === "number",
+      () => "NotNumber" as const,
+    );
+    expectTypeOf(r).toEqualTypeOf<Result<number, "NotNumber">>();
+    expect(r).toEqual(Result.ok(1));
+  });
+
+  it("passes existing errors through and unions error types", () => {
+    const r = Result.error("Boom" as const).filterOrFail(
+      () => true,
+      () => "Other" as const,
+    );
+    expect(r).toEqual(Result.error("Boom"));
+  });
+
+  it("works on AsyncResult", async () => {
+    const r = Result.gen(async function* () {
+      return yield* Result.ok(-1);
+    }).filterOrFail(
+      (n) => n > 0,
+      () => "Empty" as const,
+    );
+    expectTypeOf(r).toEqualTypeOf<AsyncResult<number, "Empty">>();
+    expect(await r).toEqual(Result.error("Empty"));
+  });
+});

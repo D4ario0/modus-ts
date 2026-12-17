@@ -12,7 +12,8 @@
  */
 import * as Num from "modus.ts/Num";
 import { Result } from "modus.ts/Result";
-import { fail, input, native, provide, supported, type Algorithm } from "../internal.ts";
+import type { Redacted } from "modus.ts/Redacted";
+import { fail, input, native, provide, supported, unredact, type Algorithm } from "../internal.ts";
 
 /** Common key derivation parameters. */
 export interface Options {
@@ -55,7 +56,7 @@ export const hkdf = (secret: Uint8Array, options: Options & { info: string | Uin
  * @returns Derived bytes (32 by default) or a `CryptoError` for invalid parameters or provider failure.
  * @category key derivation
  */
-export const pbkdf2 = (password: string | Uint8Array, options: Options & { iterations: number }) =>
+export const pbkdf2 = (password: string | Uint8Array | Redacted<string | Uint8Array>, options: Options & { iterations: number }) =>
   Result.gen(async function* () {
     const web = yield* provide("Kdf.pbkdf2", options.provider);
     const { hash, salt, bits } = yield* params("Kdf.pbkdf2", options);
@@ -63,7 +64,7 @@ export const pbkdf2 = (password: string | Uint8Array, options: Options & { itera
     if (!Num.isSafeInteger(iterations) || !Num.isBetween(iterations, { min: 1, max: 0x7fffffff })) {
       return fail("Kdf.pbkdf2", "InvalidArgument", "Invalid iteration count");
     }
-    return native("Kdf.pbkdf2", () => web.subtle.importKey("raw", input(password), "PBKDF2", false, ["deriveBits"]))
+    return native("Kdf.pbkdf2", () => web.subtle.importKey("raw", input(unredact(password)), "PBKDF2", false, ["deriveBits"]))
       .map(key => native("Kdf.pbkdf2", () => web.subtle.deriveBits({ name: "PBKDF2", hash, salt, iterations }, key, bits)))
       .map(derived => new Uint8Array(derived));
   });

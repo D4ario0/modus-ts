@@ -47,15 +47,13 @@ export const generateKeyPair = (options: KeyOptions = {}) =>
   provide("KeyWrap.generateKeyPair", options.provider).map(web => native("KeyWrap.generateKeyPair", () =>
     web.subtle.generateKey(rsa("RSA-OAEP"), options.extractable ?? false, ["wrapKey", "unwrapKey"]) as Promise<CryptoKeyPair>));
 
-function scheme(operation: string, key: CryptoKey) {
-  return Result.gen(function* () {
-    yield* checkKey(operation, key, "AES-KW", "RSA-OAEP");
-    if (key.algorithm.name === "RSA-OAEP" && (key.algorithm as RsaHashedKeyAlgorithm).hash.name !== "SHA-256") {
-      return fail(operation, "InvalidKey", "Expected RSA-OAEP with SHA-256");
-    }
-    return Result.ok(key.algorithm.name);
-  });
-}
+const scheme = Result.fn(function* (operation: string, key: CryptoKey) {
+  yield* checkKey(operation, key, "AES-KW", "RSA-OAEP");
+  if (key.algorithm.name === "RSA-OAEP" && (key.algorithm as RsaHashedKeyAlgorithm).hash.name !== "SHA-256") {
+    return fail(operation, "InvalidKey", "Expected RSA-OAEP with SHA-256");
+  }
+  return Result.ok(key.algorithm.name);
+});
 
 /**
  * Wrap an extractable key. The default raw format suits symmetric keys.
