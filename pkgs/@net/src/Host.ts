@@ -154,11 +154,11 @@ export function parseHostPort(text: string): Result<HostPort, NetError> {
   const colon = close >= 0 ? close + 1 : text.lastIndexOf(":");
   if (colon < 0 || text[colon] !== ":" || (close < 0 && text.indexOf(":") !== colon))
     return badHost("Expected host:port, with IPv6 hosts in brackets");
-  const host = parseHost(text.slice(0, colon));
-  if (!host.ok) return host;
-  const port = parsePort(text.slice(colon + 1));
-  if (!port.ok) return port;
-  return Result.ok({ host: host.value, port: port.value });
+  return Result.gen(function* () {
+    const host = yield* parseHost(text.slice(0, colon));
+    const port = yield* parsePort(text.slice(colon + 1));
+    return { host, port };
+  });
 }
 
 /**

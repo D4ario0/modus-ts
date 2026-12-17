@@ -34,7 +34,7 @@ Don't invent function names or options. In order of preference:
 
 ## Conventions
 
-- **Plain in, plain out.** Transformations that cannot fail return a value. A lookup that misses returns `undefined` (`Url.UrlParams.get`, `Cookies.get`, `Arr.firstBy`), not a Result.
+- **Plain in, plain out.** Transformations that cannot fail return a value. A lookup that misses returns `undefined` (`Url.UrlParams.get`, `CookieJar.get`, `Arr.firstBy`), not a Result.
 - **Expected failures are `Result<T, E>`.** `E` is a tagged error owned by the module (`Num.ParseError`, `Url.ParseError`, `Json.JsonError`, `Csv.CsvError`, `HttpStatus.NotFoundError`, `CryptoError`…). Each has a `message` and a namespaced `_tag` such as `"Num.ParseError"` or `"HttpStatus.NotFoundError"` (`Schema`'s errors are plain `"SchemaError"` / `"AsyncSchemaError"`). Match on the exact tag string.
 - **`v` is the value.** The value being transformed is the first parameter. Modules are namespaces: `Base64.encode(v)`, `Str.trim(v)`, `Num.parseInteger(v)`.
 - **A throw is a defect.** A callback or schema that throws becomes a `Panic` with the original error as `cause`. Catch it once at the application edge with `isPanic`; don't wrap Modus calls in `try/catch`.
@@ -116,6 +116,7 @@ const respond = (body: string) =>
 | Concurrency limits, retries, caching | `Semaphore`, `Deferred`, `Schedule`, `Cache`. See `references/collections-concurrency.md` |
 | Console | `Console` |
 | Logging | `Log` (`modus.ts/Log`): `Logger`, `LogLevel`, `LogRecord`, `Sink`, `Filter`, `Formatter` |
+| Keep secrets out of logs and JSON | `Redacted` (`make`, `value`, `wipe`, `equals`). See `references/collections-concurrency.md` |
 | Composition | `pipe(value, …steps)`, `flow(…steps)` |
 | Files, paths, localStorage, extras | `references/platforms-extras.md` |
 

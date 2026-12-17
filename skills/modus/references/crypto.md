@@ -63,6 +63,8 @@ PBKDF2-HMAC-SHA-256 with 600,000 iterations by default. Store the whole string.
 `Password.verify(candidate, stored)` → `Ok(true | false)`; it rejects malformed records and iteration
 counts outside 600,000–2,000,000 before doing expensive work.
 
+Passwords and PKCS#12 / PKCS#8 passwords are accepted plain or as `Redacted<string>` (`Password.hash/verify`, `Kdf.pbkdf2/scrypt`, `Pkcs12.parse/identity/create`, `Key.readPrivate({ password })`, `Key.encryptPkcs8`). Wrap them so a logged options object or error shows `REDACTED` instead of the password. A wiped `Redacted` raises a `Panic`, not a wrong-password error.
+
 ## Keys and errors
 
 - Secret and private keys are non-extractable by default. Pass `extractable: true` at creation or import to export or wrap them.

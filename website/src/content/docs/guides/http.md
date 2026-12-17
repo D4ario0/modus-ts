@@ -191,114 +191,68 @@ Each route gets its own argument and result types. An `input` schema validates `
 
 ## Read and write cookies
 
-`Cookies` reads and writes cookie header values. It does not keep a cookie jar between requests.
+A `CookieJar` reads the incoming `Cookie` header and records the cookies you set or delete. `applyTo(headers)` then validates every change and appends one `Set-Cookie` header per cookie, so you never build header strings. The jar is per request and keeps nothing between requests.
 
-| Task | Helper | Header |
-| --- | --- | --- |
-| Read one or all incoming cookies | `get` or `parse` | `Cookie` |
-| Build an outgoing request | `stringify` | `Cookie` |
-| Set or expire a cookie on a response | `serialize` or `remove` | `Set-Cookie` |
+| Task | Call |
+| --- | --- |
+| Read one or all incoming cookies | `jar.get(name)`, `jar.getAll()` |
+| Set a cookie | `jar.set(name, value, options?)` |
+| Expire a cookie | `jar.delete(name, options?)` |
+| Write the response headers | `jar.applyTo(headers)` |
 
 ### Read a preference
 
-Pass `request.headers.get("cookie")` straight to `Cookies.get`; a missing header is fine. A missing cookie returns `undefined`, so `??` supplies a default, while a cookie set to an empty string is kept.
+`CookieJar.fromRequest(request)` reads the `Cookie` header. A missing cookie returns `undefined`, so `??` supplies a default, while a cookie set to an empty string is kept. If a name appears twice, the first value wins. Values are percent-decoded, and a literal `+` stays a plus sign.
 
 ```ts
 import { Cookies } from "@modus.ts/http";
 
 function readTheme(request: Request) {
-  return Cookies.get(request.headers.get("cookie"), "theme") ?? "light";
+  return Cookies.CookieJar.fromRequest(request).get("theme") ?? "light";
 }
 ```
 
-To read several cookies, parse the header once. If a name appears twice, the first value wins. Values are percent-decoded, and a literal `+` stays a plus sign.
-
-```ts
-const cookies = Cookies.parse("theme=dark; city=New%20York; theme=light");
-cookies.theme; // "dark"
-cookies.city;  // "New York"
-```
+If your runtime gives you the header as a string, use `CookieJar.fromHeader(header)`, which also accepts `null`.
 
 ### Set and expire cookies in one response
 
-This handler saves a theme for one hour and clears an outdated cookie. `Result.all` combines both cookies into one Result, so a single `fold` decides the response. Use `headers.append` for each cookie, because `set` would replace the earlier one. To expire a cookie, use the same path and domain it was set with.
+This handler saves a theme for one hour and clears an outdated cookie. Reads see the jar's own changes, and the last change for a name wins. `applyTo` returns a `Result`: on a bad name, value or attribute it appends nothing and `error.reason._tag` names the problem, such as `InvalidCookieName`. To expire a cookie, use the same path and domain it was set with.
 
 ```ts
-import { Result } from "modus.ts";
 import { Cookies } from "@modus.ts/http";
 
-function saveTheme(theme: "dark" | "light") {
+function saveTheme(request: Request, theme: "dark" | "light") {
+  const jar = Cookies.CookieJar.fromRequest(request);
   const scope = { path: "/" };
-  const cookies = Result.all(
-    Cookies.serialize("theme", theme, { ...scope, maxAge: 3600, sameSite: "lax" }),
-    Cookies.remove("oldTheme", scope),
-  );
+  jar.set("theme", theme, { ...scope, maxAge: 3600, sameSite: "lax" });
+  jar.delete("oldTheme", scope);
 
-  return cookies.fold(
-    values => {
-      const headers = new Headers();
-      for (const value of values) headers.append("Set-Cookie", value);
-      return new Response(null, { status: 204, headers });
-    },
+  const headers = new Headers();
+  return jar.applyTo(headers).fold(
+    () => new Response(null, { status: 204, headers }),
     error => new Response(`Could not save theme: ${error.reason._tag}`, { status: 500 }),
   );
 }
 ```
 
-### Build a server-side request
+### Use a framework's cookies
 
-Pass raw values to `stringify`; it encodes each one and joins them into a single header. `stringify`, `serialize` and `remove` all return a `Result`. On failure, `error.reason._tag` names the problem, such as `InvalidCookieName` for a name that contains a space.
+Frameworks already own request cookies. `CookieJar.make(adapter)` wraps an object with `get`, `set` and `delete` so the same code runs against it. TanStack Start's `getCookie` and `setCookie` from `@tanstack/react-start/server` fit `get` and `set` as they are. SvelteKit's `event.cookies` and Astro's `cookies` use the same method names, though Astro's `get` returns an `AstroCookie`, so adapt it with `get: name => cookies.get(name)?.value`. A plain-request jar from `fromRequest` also satisfies the `CookieJar` type.
+
+### Send cookies on an outgoing request
+
+There is no helper for the outgoing `Cookie` header. Encode each value and join the pairs yourself.
 
 ```ts
-import { Result } from "modus.ts";
-import { Cookies, HttpClient } from "@modus.ts/http";
+import { HttpClient } from "@modus.ts/http";
 
-const response = await Result.gen(async function* () {
-  const cookie = yield* Cookies.stringify({ city: "New York", theme: "dark" });
-  return yield* HttpClient.fetch("https://example.com/preferences", {
-    as: "response",
-    headers: { Cookie: cookie }, // city=New%20York; theme=dark
-  });
+const cookies = { city: "New York", theme: "dark" };
+const cookie = Object.entries(cookies)
+  .map(([name, value]) => `${name}=${encodeURIComponent(value)}`)
+  .join("; "); // city=New%20York; theme=dark
+
+const response = await HttpClient.fetch("https://example.com/preferences", {
+  as: "response",
+  headers: { Cookie: cookie },
 });
-// Ok(Response), or the first error: an invalid cookie or a failed request
 ```
-
-## Keep short-lived session state
-
-`HttpSessions` stores schema-checked fields, such as a draft ID, in a `KeyValueStore` from `@modus.ts/persistence`. The browser only gets a random UUID in an `HttpOnly` cookie. Each field is a separate entry that expires `ttl` seconds after its last save. Sessions do not authenticate anyone.
-
-```sh
-pnpm add @modus.ts/persistence
-```
-
-Create one session per request. The `cookies` jar reads the incoming header and collects `Set-Cookie` values for the response. Swap `MemoryKeyValueStore` for an adapter over Redis or Cloudflare KV in production.
-
-```ts
-import * as HttpSessions from "@modus.ts/http/HttpSessions";
-import { Cookies } from "@modus.ts/http";
-import { MemoryKeyValueStore } from "@modus.ts/persistence";
-import * as v from "valibot";
-
-const store = new MemoryKeyValueStore();
-
-async function handle(request: Request) {
-  const headers = new Headers();
-  const cookies: Pick<Cookies.CookieJar, "get" | "set"> = {
-    get: name => Cookies.get(request.headers.get("cookie"), name),
-    set: (name, value, options) => headers.append("Set-Cookie", Cookies.serialize(name, value, options).getOrThrow()),
-  };
-  const session = HttpSessions.create({
-    cookies,
-    store,
-    schemas: { draft: v.object({ id: v.number() }) },
-    config: { cookie: "sid", ttl: 900 },
-  });
-
-  const saved = await session.save("draft", { id: 42 });
-  if (!saved.ok) return new Response(saved.error._tag, { status: 500 });
-  const draft = await session.read("draft"); // Ok({ id: 42 })
-  return Response.json(draft.ok ? draft.value : null, { headers });
-}
-```
-
-`read` returns `null` for a missing session, an expired field or a stored value that no longer matches the schema. `save` validates first and writes nothing on a `SchemaError`. Store failures come back as `SessionStoreError` with the operation and field name, never the session ID.

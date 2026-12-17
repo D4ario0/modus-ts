@@ -1,6 +1,8 @@
 import type { KeyObject, X509Certificate } from "node:crypto";
+import type { Redacted } from "modus.ts/Redacted";
 import { Result } from "modus.ts/Result";
 import { CryptoError } from "@modus.ts/crypto/CryptoError";
+import { unredact } from "@modus.ts/crypto/internal";
 import { checkEnvelope, identityReader, type Contents } from "@modus.ts/pki/internal/pkcs12";
 import { fail } from "../Crypto/internal.ts";
 
@@ -21,22 +23,20 @@ function nativeError(cause: unknown) {
   return new CryptoError({ operation, kind: "ProviderError", cause, message: "Native PKCS#12 import failed" });
 }
 
-function readSingle(parse: NativeParser, bytes: Uint8Array, password: string): Result<Contents, CryptoError> {
-  return Result.gen(function* () {
-    yield* checkEnvelope(bytes, password);
-    const bundle = yield* Result.try(() => parse(bytes, { passphrase: password }), nativeError);
-    const { privateKey, certificate, additionalCertificates } = bundle;
-    if (!privateKey || !["rsa", "rsa-pss", "ec", "ed25519"].includes(privateKey.asymmetricKeyType ?? ""))
-      return fail("Pkcs12.identity", "InvalidKey", "Expected an RSA, EC or Ed25519 private key");
-    if (!certificate)
-      return fail("Pkcs12.identity", "InvalidCertificate", "Missing matching certificate");
-    return Result.try(() => {
-      const certificates = [certificate, ...additionalCertificates].map(cert => ({ value: cert.raw }));
-      const value = privateKey.export({ type: "pkcs8", format: "der" });
-      return { keys: [{ value }], certificates };
-    }, nativeError);
-  });
-}
+const readSingle = Result.fn(function* (parse: NativeParser, bytes: Uint8Array, password: string) {
+  yield* checkEnvelope(bytes, password);
+  const bundle = yield* Result.try(() => parse(bytes, { passphrase: password }), nativeError);
+  const { privateKey, certificate, additionalCertificates } = bundle;
+  if (!privateKey || !["rsa", "rsa-pss", "ec", "ed25519"].includes(privateKey.asymmetricKeyType ?? ""))
+    return fail("Pkcs12.identity", "InvalidKey", "Expected an RSA, EC or Ed25519 private key");
+  if (!certificate)
+    return fail("Pkcs12.identity", "InvalidCertificate", "Missing matching certificate");
+  return Result.try(() => {
+    const certificates = [certificate, ...additionalCertificates].map(cert => ({ value: cert.raw }));
+    const value = privateKey.export({ type: "pkcs8", format: "der" });
+    return { keys: [{ value }], certificates };
+  }, nativeError);
+});
 
 export interface IdentityOptions {
   /** Only for trusted files known to contain one key and bounded derivation costs. */
@@ -44,14 +44,15 @@ export interface IdentityOptions {
 }
 
 export function makeIdentity(
-  readAll: (bytes: Uint8Array, password: string) => Result<Contents, CryptoError>,
+  readAll: (bytes: Uint8Array, password: string | Redacted<string>) => Result<Contents, CryptoError>,
   native: NativeParser | undefined,
 ) {
   const full = identityReader(readAll);
   const single = typeof native === "function"
-    ? identityReader((bytes, password) => readSingle(native, bytes, password))
+    ? identityReader((bytes, password) => readSingle(native, bytes, unredact(password)))
     : undefined;
-  return (bytes: Uint8Array, password: string, now: number, options: IdentityOptions = {}) => {
+  return (bytes: Uint8Array, secret: string | Redacted<string>, now: number, options: IdentityOptions = {}) => {
+    const password = unredact(secret);
     if (single && Object.hasOwn(options, "trustedSingleKey") && options.trustedSingleKey === true)
       return single(bytes, password, now);
     return full(bytes, password, now);

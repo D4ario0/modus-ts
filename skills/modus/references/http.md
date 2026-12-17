@@ -102,13 +102,14 @@ const handler = async (req: Request) =>
 ```ts
 import { Cookies } from "@modus.ts/http";
 
-Cookies.get(req.headers.get("cookie"), "theme"); // "dark" | undefined; accepts a missing header
-Cookies.parse("city=New%20York; lang=en");       // { city: "New York", lang: "en" }
-Cookies.serialize("theme", "dark", { path: "/", maxAge: 3600 }); // Result<string, …>
-Cookies.remove("theme", { path: "/" });                          // Result<string, …>
+const jar = Cookies.CookieJar.fromRequest(req); // or fromHeader(header)
+jar.get("theme");                                // "dark" | undefined; a cookie set to "" is kept
+jar.set("theme", "dark", { path: "/", maxAge: 3600 });
+jar.delete("old", { path: "/" });
+jar.applyTo(headers);                            // Result<void, CookiesError>; appends one Set-Cookie per change
 ```
 
-Append each `Set-Cookie` value separately. To expire a cookie, reuse its original `path` and `domain`.
+Nothing is validated until `applyTo`, which appends nothing when any change is invalid. To expire a cookie, reuse its original `path` and `domain`.
 `Duration.toSeconds(d)` gives a `maxAge`; `Duration.toMillis(d)` gives a `timeoutMs`.
 
 ## Retrying requests

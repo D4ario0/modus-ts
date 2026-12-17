@@ -4,6 +4,8 @@
  */
 import { hkdfSync, pbkdf2Sync, scryptSync } from "node:crypto";
 import { nameOf, type Algorithm } from "./Hash.ts";
+import type { Redacted } from "modus.ts/Redacted";
+import { unredact } from "@modus.ts/crypto/internal";
 import { node, plain, type Input } from "./internal.ts";
 
 /**
@@ -22,10 +24,10 @@ export const hkdf = (
  * @category derivation
  */
 export const pbkdf2 = (
-  algorithm: Algorithm, password: Input,
+  algorithm: Algorithm, password: Input | Redacted<Input>,
   options: { salt: Input; iterations: number; length: number },
 ) => node("pbkdf2", () =>
-  plain(pbkdf2Sync(password, options.salt, options.iterations, options.length, nameOf(algorithm))),
+  plain(pbkdf2Sync(unredact(password), options.salt, options.iterations, options.length, nameOf(algorithm))),
   "InvalidArgument");
 
 /**
@@ -33,10 +35,10 @@ export const pbkdf2 = (
  * @category derivation
  */
 export const scrypt = (
-  password: Input,
+  password: Input | Redacted<Input>,
   options: { salt: Input; length: number; N?: number; r?: number; p?: number },
 ) => node("scrypt", () =>
-  plain(scryptSync(password, options.salt, options.length, {
+  plain(scryptSync(unredact(password), options.salt, options.length, {
     N: options.N ?? 2 ** 15, r: options.r ?? 8, p: options.p ?? 1, maxmem: 256 * (options.N ?? 2 ** 15) * (options.r ?? 8),
   })),
   "InvalidArgument");

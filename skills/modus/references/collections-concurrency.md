@@ -103,6 +103,24 @@ if (request.isEnabled("Debug")) request.debug("diagnostics", expensiveDetails())
 ```
 
 Default is pretty console output at `Info`. Children inherit level and destination and add context.
-`Sink.combine` fans out to several destinations. Formatters don't redact, so never log secrets.
+`Sink.combine` fans out to several destinations. Formatters don't redact plain values, so wrap secrets in `Redacted` (below).
 File logging is `toFile` from `@modus.ts/platform-node/Logger`. `Console.withGroup` / `Console.withTime`
 close the group or timer even when the callback rejects.
+
+## Secrets
+
+```ts
+import { Redacted } from "modus.ts";
+
+const apiKey = Redacted.make(process.env.API_KEY!, { label: "api" });
+String(apiKey);            // "REDACTED:api" (also in template strings, JSON.stringify, console.log and log records)
+fetch(url, { headers: { authorization: `Bearer ${Redacted.value(apiKey)}` } });
+Redacted.equals(apiKey, other); // constant-time for strings and bytes
+Redacted.wipe(apiKey);          // later Redacted.value throws a Panic
+```
+
+- Default placeholder is `REDACTED`. Options: `label` (shows as `REDACTED:label`) and `placeholder`.
+- `Redacted.value` is the only way to read it, so grep for it to audit where secrets are used.
+- `wipe(r, { zero: true })` also zeroes a `Uint8Array` value, for every reference to it. It does not erase other copies you made.
+- No `Hash`/`Equal` by value on purpose. Compare with `Redacted.equals`.
+- This reduces accidental leaks. Code that can call `value` can still read the secret.

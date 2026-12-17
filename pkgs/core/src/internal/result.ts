@@ -114,6 +114,12 @@ type AccountForThrowing<T extends any[]> = {
   ? never
   : NativeError;
 
+type FnResult<Args extends unknown[], T extends Generator | AsyncGenerator> = (...args: Args) => IfGeneratorAsync<
+  T,
+  AsyncResult<InferGeneratorReturn<T>, InferGeneratorError<T>>,
+  OuterResult<InferGeneratorReturn<T>, InferGeneratorError<T>>
+>;
+
 /**
  * A promise that resolves to a {@link Result}. Chain transformations before
  * awaiting it, then check `ok` on the resolved result.
@@ -395,6 +401,30 @@ export class AsyncResult<Value, Err> extends Promise<OuterResult<Value, Err>> {
         }
       }).catch(reject),
     );
+  }
+
+  /**
+   * Fail with `onFail(value)` when `predicate` returns false for the success value.
+   * A type guard narrows the success type. Existing failures pass through unchanged.
+   *
+   * @category transformation
+   */
+  filterOrFail<This extends AnyAsyncResult, Narrowed extends InferValue<This>, NewError>(
+    this: This,
+    predicate: (value: InferValue<This>) => value is Narrowed,
+    onFail: (value: InferValue<This>) => NewError,
+  ): AsyncResult<Narrowed, InferError<This> | NewError>;
+  filterOrFail<This extends AnyAsyncResult, NewError>(
+    this: This,
+    predicate: (value: InferValue<This>) => boolean,
+    onFail: (value: InferValue<This>) => NewError,
+  ): AsyncResult<InferValue<This>, InferError<This> | NewError>;
+  filterOrFail(predicate: (value: any) => boolean, onFail: (value: any) => unknown) {
+    return new AsyncResult((resolve, reject) => {
+      this.then(result =>
+        result.ok && !predicate(result.value) ? ResultFactory.error(onFail(result.value)) : result,
+      ).then(resolve, reject);
+    });
   }
 
   /**
@@ -1076,6 +1106,26 @@ export class Result<Value, Err, Ok extends boolean = boolean> {
     }
 
     return isAsync ? AsyncResult.error(this._error) : this;
+  }
+
+  /**
+   * Fail with `onFail(value)` when `predicate` returns false for the success value.
+   * A type guard narrows the success type. Existing failures pass through unchanged.
+   *
+   * @category transformation
+   */
+  filterOrFail<This extends AnyResult, Narrowed extends InferValue<This>, NewError>(
+    this: This,
+    predicate: (value: InferValue<This>) => value is Narrowed,
+    onFail: (value: InferValue<This>) => NewError,
+  ): OuterResult<Narrowed, InferError<This> | NewError>;
+  filterOrFail<This extends AnyResult, NewError>(
+    this: This,
+    predicate: (value: InferValue<This>) => boolean,
+    onFail: (value: InferValue<This>) => NewError,
+  ): OuterResult<InferValue<This>, InferError<This> | NewError>;
+  filterOrFail(predicate: (value: any) => boolean, onFail: (value: any) => unknown): any {
+    return this.success && !predicate(this._value) ? ResultFactory.error(onFail(this._value)) : this;
   }
 
   /**
@@ -2158,6 +2208,49 @@ export class ResultFactory {
           ? generatorOrSelfOrFn()
           : fn?.apply(generatorOrSelfOrFn);
     return ResultFactory.handleGenerator(it);
+  }
+
+  /**
+   * Define a function whose body is a (async) generator, as a shorthand for
+   * `(...args) => Result.gen(function* () { ... })`. Pass a name first, or omit it and the
+   * generator's own name is used. The name becomes the function's `name` and is available inside
+   * the body as `this.name`.
+   *
+   * @example
+   * ```ts
+   * import { Result } from "modus.ts";
+   *
+   * const divide = Result.fn("divide")(function* (a: number, b: number) {
+   *   if (b === 0) return yield* Result.error("DivisionByZero" as const);
+   *   return a / b;
+   * });
+   * divide(4, 2); // Result<number, "DivisionByZero">
+   *
+   * const half = Result.fn(function* half(n: number) { return n / 2; }); // half.name === "half"
+   *
+   * const parse = Result.fn("Config.parse")(function* (text: string) {
+   *   return yield* Result.error(`${this.name}: bad input` as const);
+   * });
+   * ```
+   *
+   * @category composition
+   */
+  static fn<Args extends unknown[], T extends Generator | AsyncGenerator>(
+    body: (this: { readonly name: string }, ...args: Args) => T,
+  ): FnResult<Args, T>;
+  static fn(name: string): <Args extends unknown[], T extends Generator | AsyncGenerator>(
+    body: (this: { readonly name: string }, ...args: Args) => T,
+  ) => FnResult<Args, T>;
+  static fn(nameOrBody: string | ((...args: any[]) => Generator | AsyncGenerator)): any {
+    const define =
+      (name: string | undefined) =>
+      (body: (this: { readonly name: string }, ...args: any[]) => Generator | AsyncGenerator) => {
+        const context = Object.freeze({ name: name ?? body.name });
+        const wrapped = (...args: unknown[]) => ResultFactory.handleGenerator(body.apply(context, args));
+        Object.defineProperty(wrapped, "name", { value: context.name, configurable: true });
+        return wrapped;
+      };
+    return typeof nameOrBody === "string" ? define(nameOrBody) : define(undefined)(nameOrBody);
   }
 
   /**

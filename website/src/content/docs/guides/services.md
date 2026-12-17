@@ -86,6 +86,22 @@ class Users extends Service<Dependencies> {
 
 A Redis miss is `null`, so even an empty display name counts as a hit. A missing D1 row returns `UserMissing` and never reaches `setEx`. If either client throws or rejects, `genCatching` returns a failure. That includes a failed cache write after a successful database read. If your application should serve the name even when Redis is down, make that decision here, once, rather than in every caller.
 
+## Create a client once, when first needed
+
+A Worker can’t read its bindings while the module loads, and you may not want to open a connection for every request. `Thunk.make` delays the work until the first call, then reuses the result.
+
+```ts
+import { env } from "cloudflare:workers";
+import { Thunk } from "modus.ts";
+
+const redis = Thunk.make("redis", () => createRedis(env.REDIS_URL));
+
+// Inside a handler:
+const users = new Users({ db: env.DB, redis: redis() });
+```
+
+If `createRedis` throws, the error reaches that request and the next call tries again. If it returns a promise that rejects, the rejection is kept, so catch it inside the initializer when you want a retry.
+
 ## Use the service in a Hono handler
 
 Assume your Worker has a D1 binding named `DB` and your Hono middleware sets a connected Redis client with `c.set("redis", client)` before the route runs. The handler passes both to `Users` and translates the result into an HTTP response.

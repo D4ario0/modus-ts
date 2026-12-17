@@ -1,3 +1,4 @@
+import { Redacted } from "modus.ts";
 import { makeIdentity } from "../src/Pki/internalIdentity.ts";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -5,6 +6,7 @@ import { test } from "node:test";
 import { Pkcs12 as portable } from "@modus.ts/pki";
 import { Rsa } from "@modus.ts/node/Crypto";
 import { Pkcs12, X509 } from "@modus.ts/node/Pki";
+import { Crypto } from "@modus.ts/node";
 
 const fixture = (name: string) =>
   readFileSync(new URL(`../../@pki/test/fixtures/${name}.p12`, import.meta.url));
@@ -62,4 +64,17 @@ test("native dispatch requires opt-in and a bounded envelope, never retries on f
   assert.equal(identity(bytes, "secret", now, single).errorOrNull()?.reason._tag, "IntegrityFailed");
   assert.equal(nativeCalls, 1);
   assert.equal(fullCalls, 1);
+});
+
+test("node Pkcs12 and Kdf accept a Redacted password on every path", () => {
+  const now = 1_800_000_000;
+  const bytes = fixture("signer/aes256");
+  const expected = Pkcs12.identity(bytes, "secret", now).getOrThrow();
+  assert.deepEqual(Pkcs12.identity(bytes, Redacted.make("secret"), now).getOrThrow(), expected);
+  assert.deepEqual(Pkcs12.identity(bytes, Redacted.make("secret"), now, { trustedSingleKey: true }).getOrThrow(), expected);
+  assert.deepEqual(Pkcs12.parse(bytes, Redacted.make("secret")).getOrThrow(), Pkcs12.parse(bytes, "secret").getOrThrow());
+  const salt = new Uint8Array(16).fill(3);
+  const options = { salt, iterations: 1000, length: 32 };
+  assert.deepEqual(Crypto.Kdf.pbkdf2("SHA-256", Redacted.make("pw"), options).getOrThrow(), Crypto.Kdf.pbkdf2("SHA-256", "pw", options).getOrThrow());
+  assert.deepEqual(Crypto.Kdf.scrypt(Redacted.make("pw"), { salt, length: 32, N: 1024 }).getOrThrow(), Crypto.Kdf.scrypt("pw", { salt, length: 32, N: 1024 }).getOrThrow());
 });

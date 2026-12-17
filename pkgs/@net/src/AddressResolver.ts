@@ -16,6 +16,7 @@
  * ```
  * @module
  */
+import * as Arr from "modus.ts/Arr";
 import { Result } from "modus.ts/Result";
 import type { AsyncResult } from "modus.ts/Result";
 import { dnsError, type Dns, type DnsError } from "./Dns.ts";
@@ -62,14 +63,10 @@ export function make(dns: Dns): AddressResolver {
           return [{ address: host.address, port }];
         }
         const found = yield* await dns.lookup(host.name, family ? { family } : undefined);
-        const sockets: SocketAddress[] = [];
-        const seen = new Set<string>();
-        for (const address of found) {
-          if (family && address.version !== family) continue;
-          if (Ip.contains(linkLocal, address)) continue;
-          const key = Ip.format(address);
-          if (!seen.has(key)) sockets.push({ address, port }), seen.add(key);
-        }
+        const sockets: SocketAddress[] = Arr.uniqueBy(
+          found.filter((address) => (!family || address.version === family) && !Ip.contains(linkLocal, address)),
+          Ip.format,
+        ).map((address) => ({ address, port }));
         if (sockets.length === 0)
           return yield* Result.error(dnsError("NotFound", "lookup", host.name));
         return sockets;

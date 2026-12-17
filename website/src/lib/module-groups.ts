@@ -37,8 +37,8 @@ export const coreSections = [
   { label: 'Data and equality', members: ['Data', 'Equal', 'Hash'] },
   { label: 'Encoding', members: ['Bytes', 'Utf8', 'Hex', 'Base64', 'Json'] },
   { label: 'Time and scheduling', members: ['DateTime', 'Clock', 'Cron', 'Schedule', 'Alarm'] },
-  { label: 'Concurrency and state', members: ['Ref', 'Deferred', 'Semaphore', 'Cache'] },
-  { label: 'Streams and output', members: ['Stream', 'Console', 'Log', 'Logger'] },
+  { label: 'Concurrency and state', members: ['Ref', 'Thunk', 'Deferred', 'Semaphore', 'Cache'] },
+  { label: 'Streams and output', members: ['Stream', 'Console', 'Log', 'Logger', 'Redacted'] },
 ];
 
 export function coreSectionFor(title: string) {
