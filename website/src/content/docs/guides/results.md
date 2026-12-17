@@ -37,6 +37,36 @@ A `TaggedError` instance can be yielded directly, which reads like a guard claus
 
 `Result.gen` runs immediately and returns a finished Result. Calling `readQuantity` twice parses the link twice; reading one returned Result twice does not.
 
+## Define a function
+
+When the whole function is one `Result.gen`, `Result.fn` removes the wrapper. It takes the generator body, so the parameters sit on the function and the types are inferred from them:
+
+```ts
+import { Num, Result } from "modus.ts";
+
+const readQuantity = Result.fn("readQuantity")(function* (link: string) {
+  const url = yield* parseLink(link);
+  const quantity = yield* Num.parseInteger(url.searchParams.get("qty") ?? "1");
+  if (quantity < 1) {
+    yield* new TooFew({ quantity, message: "Order at least one item" });
+  }
+  return quantity;
+});
+// (link: string) => Result<number, BadLink | Num.ParseError | TooFew>
+```
+
+This is the same function as the `Result.gen` version above. Each call runs the body from the start. A synchronous generator returns a `Result` and an `async function*` returns an `AsyncResult`.
+
+The name becomes the function's `name`, which helps in stack traces and logs. Inside the body, `this.name` gives the same string, so an error message can say where it came from. Leave the name out and the generator's own name is used:
+
+```ts
+const half = Result.fn(function* half(n: number) {
+  return n / 2;
+}); // half.name === "half"
+```
+
+The body must be a `function*`, not an arrow function, because `this` carries the name. `this` holds only `name`. To bind a class instance, use `Result.gen(this, ...)` or `Service`.
+
 ## Validate external data
 
 [Json.parse](/api/json/#parse) returns `unknown`, because JSON can hold anything. Pass it to [Schema.parse](/api/schema/#parse) to check its shape with any Standard Schema library, such as Zod:

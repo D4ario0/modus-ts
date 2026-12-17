@@ -67,6 +67,7 @@ Rules that trip people up:
 
 - Return `Result.ok(value)` or `Result.err(error)` from the generator. Returning a bare value raises a `Panic`.
 - For async steps, use `Result.gen(async function* () { … })` and write `yield* Result.await(step())`, never `yield* await step()`. `await` the whole `Result.gen`.
+- When a function's whole body is one `Result.gen`, write `Result.fn("name")(function* (a: string) { … })`. It infers parameters and error types, sets the function's `name`, and exposes it as `this.name`. Use a `function*`, not an arrow. Use `async function*` for an `AsyncResult`.
 - Don't `yield*` plain values, and don't wrap plain functions in `Result.ok` just to yield them.
 - For a single step, `.map`, `.andThen`, `.mapError` and `.unwrapOr(default)` are fine. Switch to `Result.gen` once there's nesting.
 - Define domain errors with `class X extends TaggedError("X")<{ message: string; … }> {}`. To collapse a union for callers, use `.mapError(cause => new ImportFailed({ cause, message }))` and keep the original as `cause`.

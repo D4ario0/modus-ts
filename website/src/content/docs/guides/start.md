@@ -87,6 +87,22 @@ function totalQuantity(csv: string) {
 
 The error type is the union of every step that can fail, and every error has a `_tag` so you can respond to each one differently.
 
+When a whole function is one generator, `Result.fn` skips the wrapper and names the function:
+
+```ts
+const totalQuantity = Result.fn("totalQuantity")(function* (csv: string) {
+  const rows = yield* Csv.parse(csv, { headers: true });
+  let total = 0;
+  for (const row of rows) {
+    total += yield* Num.parseInteger(Str.trim(row.quantity ?? ""));
+  }
+  return total;
+});
+// (csv: string) => Result<number, Csv.CsvError | Num.ParseError>
+```
+
+[Composing steps](/guides/results/#define-a-function) covers the name and `this.name`.
+
 ## Import less
 
 Each module also has a subpath export, such as `import * as Str from "modus.ts/Str"`.
