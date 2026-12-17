@@ -1,6 +1,6 @@
 {
   "name": "@modus.ts/node",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Node file system, paths, DNS, native crypto, native X.509 and PKCS#12, and log sinks.",
   "repository": {
     "type": "git",

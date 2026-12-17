@@ -1,6 +1,6 @@
 {
   "name": "@modus.ts/crypto",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Hashing, MACs, encryption, signatures and key derivation, on Web Crypto or audited pure TypeScript.",
   "repository": {
     "type": "git",
