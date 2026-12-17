@@ -18,7 +18,10 @@
  * ```
  * @module
  */
+import * as Arr from "modus.ts/Arr";
 import { equals } from "modus.ts/Bytes";
+import * as Hex from "modus.ts/Hex";
+import * as Obj from "modus.ts/Obj";
 import * as Utf8 from "modus.ts/Utf8";
 import { Result, TaggedError, type AsyncResult } from "modus.ts/Result";
 import type { CryptoError } from "@modus.ts/crypto/CryptoError";
@@ -46,7 +49,7 @@ export class CmsError extends TaggedError("Cms.CmsError")<{
    * - `Unsupported`: an algorithm, version or structure this module does not handle.
    * - `InvalidArgument`: invalid options, or detached content missing or given twice.
    * - `InvalidKey`: the key cannot sign, does not match its certificate, or the certificate's
- *   KeyUsage forbids signing.
+   *   KeyUsage forbids signing.
    * - `CertificateNotFound`: no certificate matches a signer identifier.
    * - `ContentType`: the contentType attribute disagrees with the content.
    * - `Digest`: the messageDigest attribute does not match the content.
@@ -54,14 +57,26 @@ export class CmsError extends TaggedError("Cms.CmsError")<{
    *   or is missing when required.
    * - `Signature`: a signature does not verify.
    */
-  reason: "Malformed" | "Unsupported" | "InvalidArgument" | "InvalidKey" | "CertificateNotFound" | "ContentType" |
-    "Digest" | "SigningCertificate" | "Signature";
+  reason:
+    | "Malformed"
+    | "Unsupported"
+    | "InvalidArgument"
+    | "InvalidKey"
+    | "CertificateNotFound"
+    | "ContentType"
+    | "Digest"
+    | "SigningCertificate"
+    | "Signature";
   cause?: unknown;
 }> {}
 
 /** How a signer names its certificate. */
 export type SignerId =
-  | { readonly type: "issuerAndSerialNumber"; readonly issuerDer: Uint8Array; readonly serialNumber: string }
+  | {
+      readonly type: "issuerAndSerialNumber";
+      readonly issuerDer: Uint8Array;
+      readonly serialNumber: string;
+    }
   | { readonly type: "subjectKeyIdentifier"; readonly keyId: Uint8Array };
 
 /** One parsed, unverified SignerInfo. Byte arrays are views into the parsed input. */
@@ -153,116 +168,167 @@ export interface SignOptions {
 }
 
 type Failure = Der.MalformedDer | CmsError;
-const fail = (reason: CmsError["reason"], message: string, cause?: unknown): Result<never, CmsError> =>
-  Result.error(new CmsError({ reason, message, cause }));
-const fromCrypto = (cause: CryptoError) => new CmsError({
-  reason: cause.reason._tag === "InvalidKey" ? "InvalidKey"
-    : cause.reason._tag === "UnsupportedAlgorithm" ? "Unsupported" : "InvalidArgument",
-  message: cause.message, cause,
-});
+const fail = (
+  reason: CmsError["reason"],
+  message: string,
+  cause?: unknown,
+): Result<never, CmsError> => Result.error(new CmsError({ reason, message, cause }));
+const fromCrypto = (cause: CryptoError) =>
+  new CmsError({
+    reason:
+      cause.reason._tag === "InvalidKey"
+        ? "InvalidKey"
+        : cause.reason._tag === "UnsupportedAlgorithm"
+          ? "Unsupported"
+          : "InvalidArgument",
+    message: cause.message,
+    cause,
+  });
 const settle = <T>(result: Result<T, Failure | Der.InvalidValue>): Result<T, CmsError> => {
   if (result.ok) return result;
   const error: Failure | Der.InvalidValue = result.error;
-  return Result.error(error instanceof CmsError ? error : new CmsError({
-    reason: error instanceof Der.MalformedDer ? "Malformed" : "InvalidArgument", message: error.message, cause: error,
-  }));
+  return Result.error(
+    error instanceof CmsError
+      ? error
+      : new CmsError({
+          reason: error instanceof Der.MalformedDer ? "Malformed" : "InvalidArgument",
+          message: error.message,
+          cause: error,
+        }),
+  );
 };
 
 const digests = new Map<string, { hash: Hash; hasher: Hasher }>([
-  [Oid.sha1, { hash: "SHA-1", hasher: sha1 }], [Oid.sha256, { hash: "SHA-256", hasher: sha256 }],
-  [Oid.sha384, { hash: "SHA-384", hasher: sha384 }], [Oid.sha512, { hash: "SHA-512", hasher: sha512 }],
+  [Oid.sha1, { hash: "SHA-1", hasher: sha1 }],
+  [Oid.sha256, { hash: "SHA-256", hasher: sha256 }],
+  [Oid.sha384, { hash: "SHA-384", hasher: sha384 }],
+  [Oid.sha512, { hash: "SHA-512", hasher: sha512 }],
 ]);
 const rsaOids: Record<Hash, string> = {
-  "SHA-1": Oid.sha1WithRsa, "SHA-256": Oid.sha256WithRsa, "SHA-384": Oid.sha384WithRsa, "SHA-512": Oid.sha512WithRsa,
+  "SHA-1": Oid.sha1WithRsa,
+  "SHA-256": Oid.sha256WithRsa,
+  "SHA-384": Oid.sha384WithRsa,
+  "SHA-512": Oid.sha512WithRsa,
 };
 const ecdsaOids: Record<Hash, string> = {
-  "SHA-1": Oid.ecdsaSha1, "SHA-256": Oid.ecdsaSha256, "SHA-384": Oid.ecdsaSha384, "SHA-512": Oid.ecdsaSha512,
+  "SHA-1": Oid.ecdsaSha1,
+  "SHA-256": Oid.ecdsaSha256,
+  "SHA-384": Oid.ecdsaSha384,
+  "SHA-512": Oid.ecdsaSha512,
 };
 const MAX_SIGNERS = 16;
 
-function signerInfo(element: Der.Element) {
-  return Result.gen(function* () {
-    const [version, sid, digestId, ...rest] = yield* sequence(element, 5, 7);
-    const v = yield* Der.integer(version);
-    let id: SignerId;
-    if (v === 1n && sid.tag === 0x30) {
-      const [issuer, serial] = yield* sequence(sid, 2);
-      if (issuer.tag !== 0x30) return Result.error(new Der.MalformedDer({ offset: issuer.offset, message: "Expected issuer Name" }));
-      id = { type: "issuerAndSerialNumber", issuerDer: issuer.raw, serialNumber: (yield* Der.integer(serial)).toString() };
-    } else if (v === 3n && sid.tag === 0x80) {
-      id = { type: "subjectKeyIdentifier", keyId: sid.content };
-    } else return fail("Unsupported", "Unsupported SignerInfo version or identifier");
-    const [digestOid] = yield* sequence(digestId, 1, 2);
-    const digestAlgorithm = yield* Der.oid(digestOid);
-    let i = 0, signedAttributes: Uint8Array | undefined, signingTime: number | undefined;
-    const attributes = new Map<string, Uint8Array[]>();
-    if (rest[i]?.tag === 0xa0) {
-      const field = rest[i++];
-      const set = new Uint8Array(field.raw);
-      set[0] = 0x31;
-      signedAttributes = set;
-      for (const attribute of yield* Der.children(field)) {
-        const [type, values] = yield* sequence(attribute, 2);
-        const oid = yield* Der.oid(type);
-        if (values.tag !== 0x31 || attributes.has(oid)) return fail("Malformed", "Invalid signed attribute " + oid);
-        const list = yield* Der.children(values);
-        if (!list.length) return fail("Malformed", "Empty signed attribute " + oid);
-        attributes.set(oid, list.map(value => value.raw));
-        if (oid === Oid.signingTime) {
-          if (list.length !== 1) return fail("Malformed", "Expected one signingTime");
-          signingTime = yield* time(list[0]);
-        }
-      }
-    }
-    const [algorithm, signatureField, unsigned] = rest.slice(i);
-    if (!algorithm || !signatureField || rest.length - i > 3 || (unsigned && unsigned.tag !== 0xa1))
-      return fail("Malformed", "Invalid SignerInfo");
-    const [algorithmOid, params] = yield* sequence(algorithm, 1, 2);
-    const signature = yield* Der.octets(signatureField);
-    if (!signature.length) return fail("Malformed", "Empty signature");
-    const info: SignerInfo = {
-      id, digestAlgorithm, attributes, signatureAlgorithm: yield* Der.oid(algorithmOid), signature,
-      ...(signedAttributes ? { signedAttributes } : {}), ...(signingTime === undefined ? {} : { signingTime }),
-      ...(params && params.tag !== 5 ? { signatureParameters: params.raw } : {}),
-      ...(unsigned ? { unsignedAttributes: unsigned.raw } : {}),
+const signerInfo = Result.fn(function* (element: Der.Element) {
+  const [version, sid, digestId, ...rest] = yield* sequence(element, 5, 7);
+  const v = yield* Der.integer(version);
+  let id: SignerId;
+  if (v === 1n && sid.tag === 0x30) {
+    const [issuer, serial] = yield* sequence(sid, 2);
+    if (issuer.tag !== 0x30)
+      return Result.error(
+        new Der.MalformedDer({ offset: issuer.offset, message: "Expected issuer Name" }),
+      );
+    id = {
+      type: "issuerAndSerialNumber",
+      issuerDer: issuer.raw,
+      serialNumber: (yield* Der.integer(serial)).toString(),
     };
-    return Result.ok(info);
-  });
-}
-
-function decode(bytes: Uint8Array): Result<SignedData, Failure> {
-  return Result.gen(function* () {
-    const root = yield* Der.parse(bytes, { encoding: "ber" });
-    const [type, wrapper] = yield* sequence(root, 2);
-    if ((yield* Der.oid(type)) !== Oid.signedData) return fail("Unsupported", "Expected CMS SignedData");
-    const signed = yield* Der.explicit(wrapper, 0);
-    const [version, digestSet, encapsulated, ...rest] = yield* sequence(signed, 4, 6);
-    const v = Number(yield* Der.integer(version));
-    if (![1, 3, 4, 5].includes(v)) return fail("Unsupported", "Unsupported SignedData version " + v);
-    if (digestSet.tag !== 0x31) return fail("Malformed", "Expected digestAlgorithms SET");
-    const [eType, eContent] = yield* sequence(encapsulated, 1, 2);
-    const contentType = yield* Der.oid(eType);
-    const content = eContent ? yield* Der.explicit(eContent, 0).flatMap(Der.octets) : undefined;
-    let i = 0;
-    const certificates: X509.Certificate[] = [], crls: Uint8Array[] = [];
-    if (rest[i]?.tag === 0xa0) {
-      for (const choice of yield* Der.children(rest[i++])) {
-        if (choice.tag !== 0x30) continue;
-        const cert = X509.parse(choice.raw);
-        if (!cert.ok) return fail("Malformed", "Invalid bundled certificate", cert.error);
-        certificates.push(cert.value);
+  } else if (v === 3n && sid.tag === 0x80) {
+    id = { type: "subjectKeyIdentifier", keyId: sid.content };
+  } else return fail("Unsupported", "Unsupported SignerInfo version or identifier");
+  const [digestOid] = yield* sequence(digestId, 1, 2);
+  const digestAlgorithm = yield* Der.oid(digestOid);
+  let i = 0,
+    signedAttributes: Uint8Array | undefined,
+    signingTime: number | undefined;
+  const attributes = new Map<string, Uint8Array[]>();
+  if (rest[i]?.tag === 0xa0) {
+    const field = rest[i++];
+    const set = new Uint8Array(field.raw);
+    set[0] = 0x31;
+    signedAttributes = set;
+    for (const attribute of yield* Der.children(field)) {
+      const [type, values] = yield* sequence(attribute, 2);
+      const oid = yield* Der.oid(type);
+      if (values.tag !== 0x31 || attributes.has(oid))
+        return fail("Malformed", "Invalid signed attribute " + oid);
+      const list = yield* Der.children(values);
+      if (!list.length) return fail("Malformed", "Empty signed attribute " + oid);
+      attributes.set(
+        oid,
+        list.map((value) => value.raw),
+      );
+      if (oid === Oid.signingTime) {
+        if (list.length !== 1) return fail("Malformed", "Expected one signingTime");
+        signingTime = yield* time(list[0]);
       }
     }
-    if (rest[i]?.tag === 0xa1) for (const crl of yield* Der.children(rest[i++])) if (crl.tag === 0x30) crls.push(crl.raw);
-    const signerSet = rest[i++];
-    if (!signerSet || signerSet.tag !== 0x31 || i !== rest.length) return fail("Malformed", "Expected signerInfos SET");
-    const entries = yield* Der.children(signerSet);
-    if (entries.length > MAX_SIGNERS) return fail("Unsupported", "More than 16 signers");
-    const signers: SignerInfo[] = [];
-    for (const entry of entries) signers.push(yield* signerInfo(entry));
-    return Result.ok({ version: v, contentType, ...(content ? { content } : {}), certificates, crls, signers });
+  }
+  const [algorithm, signatureField, unsigned] = rest.slice(i);
+  if (!algorithm || !signatureField || rest.length - i > 3 || (unsigned && unsigned.tag !== 0xa1))
+    return fail("Malformed", "Invalid SignerInfo");
+  const [algorithmOid, params] = yield* sequence(algorithm, 1, 2);
+  const signature = yield* Der.octets(signatureField);
+  if (!signature.length) return fail("Malformed", "Empty signature");
+  const info: SignerInfo = {
+    id,
+    digestAlgorithm,
+    attributes,
+    signatureAlgorithm: yield* Der.oid(algorithmOid),
+    signature,
+    ...(signedAttributes ? { signedAttributes } : {}),
+    ...(signingTime === undefined ? {} : { signingTime }),
+    ...(params && params.tag !== 5 ? { signatureParameters: params.raw } : {}),
+    ...(unsigned ? { unsignedAttributes: unsigned.raw } : {}),
+  };
+  return Result.ok(info);
+});
+
+const decode = Result.fn(function* (bytes: Uint8Array) {
+  const root = yield* Der.parse(bytes, { encoding: "ber" });
+  const [type, wrapper] = yield* sequence(root, 2);
+  if ((yield* Der.oid(type)) !== Oid.signedData)
+    return fail("Unsupported", "Expected CMS SignedData");
+  const signed = yield* Der.explicit(wrapper, 0);
+  const [version, digestSet, encapsulated, ...rest] = yield* sequence(signed, 4, 6);
+  const v = Number(yield* Der.integer(version));
+  if (![1, 3, 4, 5].includes(v))
+    return fail("Unsupported", "Unsupported SignedData version " + v);
+  if (digestSet.tag !== 0x31) return fail("Malformed", "Expected digestAlgorithms SET");
+  const [eType, eContent] = yield* sequence(encapsulated, 1, 2);
+  const contentType = yield* Der.oid(eType);
+  const content = eContent ? yield* Der.explicit(eContent, 0).flatMap(Der.octets) : undefined;
+  let i = 0;
+  const certificates: X509.Certificate[] = [],
+    crls: Uint8Array[] = [];
+  if (rest[i]?.tag === 0xa0) {
+    const choices = (yield* Der.children(rest[i++])).filter((choice) => choice.tag === 0x30);
+    certificates.push(
+      ...(yield* Arr.traverse(choices, (choice) =>
+        X509.parse(choice.raw).mapError(
+          (cause) =>
+            new CmsError({ reason: "Malformed", message: "Invalid bundled certificate", cause }),
+        ),
+      )),
+    );
+  }
+  if (rest[i]?.tag === 0xa1)
+    for (const crl of yield* Der.children(rest[i++])) if (crl.tag === 0x30) crls.push(crl.raw);
+  const signerSet = rest[i++];
+  if (!signerSet || signerSet.tag !== 0x31 || i !== rest.length)
+    return fail("Malformed", "Expected signerInfos SET");
+  const entries = yield* Der.children(signerSet);
+  if (entries.length > MAX_SIGNERS) return fail("Unsupported", "More than 16 signers");
+  const signers = yield* Arr.traverse(entries, (entry) => signerInfo(entry));
+  return Result.ok({
+    version: v,
+    contentType,
+    ...(content ? { content } : {}),
+    certificates,
+    crls,
+    signers,
   });
-}
+});
 
 const labels = ["CMS", "PKCS7", "PKCS #7 SIGNED DATA"];
 
@@ -284,56 +350,131 @@ export function parse(input: Uint8Array | string): Result<SignedData, CmsError> 
   if (typeof input === "string") {
     const blocks = Pem.decodeAll(input);
     if (!blocks.ok) return fail("Malformed", blocks.error.message, blocks.error);
-    const found = blocks.value.filter(block => labels.includes(block.label));
+    const found = blocks.value.filter((block) => labels.includes(block.label));
     if (found.length !== 1) return fail("Malformed", "Expected one CMS or PKCS7 block");
     input = found[0].bytes;
   }
-  if (input.length > 64 * 1024 * 1024) return fail("InvalidArgument", "CMS input larger than 64 MiB");
+  if (input.length > 64 * 1024 * 1024)
+    return fail("InvalidArgument", "CMS input larger than 64 MiB");
   return settle(decode(input));
 }
 
 function findCertificate(id: SignerId, pool: readonly X509.Certificate[]) {
-  const matches = pool.filter(cert => id.type === "subjectKeyIdentifier"
-    ? cert.subjectKeyId !== undefined && equals(cert.subjectKeyId, id.keyId)
-    : cert.serialNumber === id.serialNumber && sameName(cert.issuerDer, id.issuerDer));
-  const unique = matches.filter((cert, i) => matches.findIndex(other => equals(other.der, cert.der)) === i);
-  return unique.length === 1 ? Result.ok(unique[0]) : fail("CertificateNotFound",
-    unique.length ? "Several certificates match a signer" : "No certificate matches a signer");
+  const matches = pool.filter((cert) =>
+    id.type === "subjectKeyIdentifier"
+      ? cert.subjectKeyId !== undefined && equals(cert.subjectKeyId, id.keyId)
+      : cert.serialNumber === id.serialNumber && sameName(cert.issuerDer, id.issuerDer),
+  );
+  const unique = Arr.uniqueBy(matches, (cert) => Hex.encode(cert.der));
+  return unique.length === 1
+    ? Result.ok(unique[0])
+    : fail(
+        "CertificateNotFound",
+        unique.length ? "Several certificates match a signer" : "No certificate matches a signer",
+      );
 }
 
 function single(info: SignerInfo, oid: string) {
   const values = info.attributes.get(oid);
-  return values?.length === 1 ? Result.ok(values[0]) : fail("Malformed", "Expected one value for attribute " + oid);
+  return values?.length === 1
+    ? Result.ok(values[0])
+    : fail("Malformed", "Expected one value for attribute " + oid);
 }
 
 /** Check an ESS SigningCertificate (v1, SHA-1) or SigningCertificateV2 attribute against `cert`. */
-function essCheck(info: SignerInfo, cert: X509.Certificate, required: boolean) {
-  return Result.gen(function* () {
-    const v2 = info.attributes.has(Oid.signingCertificateV2);
-    const oid = v2 ? Oid.signingCertificateV2 : Oid.signingCertificate;
-    if (!info.attributes.has(oid)) return required ? fail("SigningCertificate", "Missing ESS signing certificate") : Result.ok(undefined);
-    const value = yield* Der.parse(yield* single(info, oid));
-    const [ids] = yield* sequence(value, 1, 2);
-    const [first] = yield* sequence(ids, 1, Infinity);
-    const fields = yield* sequence(first, 1, 3);
-    let hasher: Hasher = v2 ? sha256 : sha1, i = 0;
-    if (v2 && fields[0].tag === 0x30) {
-      const [hashOid] = yield* sequence(fields[i++], 1, 2);
-      const digest = digests.get(yield* Der.oid(hashOid));
-      if (!digest) return fail("Unsupported", "Unsupported ESS certificate hash");
-      hasher = digest.hasher;
-    }
-    if (!fields[i]) return fail("Malformed", "Missing ESS certificate hash");
-    const hash = yield* Der.octets(fields[i++]);
-    if (!equals(hash, hasher(cert.der))) return fail("SigningCertificate", "ESS signing certificate names another certificate");
-    if (fields[i]) {
-      const [, serial] = yield* sequence(fields[i], 2);
-      if ((yield* Der.integer(serial)).toString() !== cert.serialNumber)
-        return fail("SigningCertificate", "ESS issuer serial names another certificate");
-    }
-    return Result.ok(undefined);
+const essCheck = Result.fn(function* (info: SignerInfo, cert: X509.Certificate, required: boolean) {
+  const v2 = info.attributes.has(Oid.signingCertificateV2);
+  const oid = v2 ? Oid.signingCertificateV2 : Oid.signingCertificate;
+  if (!info.attributes.has(oid))
+    return required
+      ? fail("SigningCertificate", "Missing ESS signing certificate")
+      : Result.ok(undefined);
+  const value = yield* Der.parse(yield* single(info, oid));
+  const [ids] = yield* sequence(value, 1, 2);
+  const [first] = yield* sequence(ids, 1, Infinity);
+  const fields = yield* sequence(first, 1, 3);
+  let hasher: Hasher = v2 ? sha256 : sha1,
+    i = 0;
+  if (v2 && fields[0].tag === 0x30) {
+    const [hashOid] = yield* sequence(fields[i++], 1, 2);
+    const digest = digests.get(yield* Der.oid(hashOid));
+    if (!digest) return fail("Unsupported", "Unsupported ESS certificate hash");
+    hasher = digest.hasher;
+  }
+  if (!fields[i]) return fail("Malformed", "Missing ESS certificate hash");
+  const hash = yield* Der.octets(fields[i++]);
+  if (!equals(hash, hasher(cert.der)))
+    return fail("SigningCertificate", "ESS signing certificate names another certificate");
+  if (fields[i]) {
+    const [, serial] = yield* sequence(fields[i], 2);
+    if ((yield* Der.integer(serial)).toString() !== cert.serialNumber)
+      return fail("SigningCertificate", "ESS issuer serial names another certificate");
+  }
+  return Result.ok(undefined);
+});
+
+type VerifyContext = {
+  signed: SignedData;
+  content: Uint8Array;
+  pool: readonly X509.Certificate[];
+  options: VerifyOptions;
+  verifyOptions: Parameters<typeof verifySigned>[3];
+};
+
+// Many signers write the key algorithm and leave the digest to digestAlgorithm.
+const signatureOid = (info: SignerInfo, hash: Hash) =>
+  info.signatureAlgorithm === Oid.rsaEncryption
+    ? rsaOids[hash]
+    : info.signatureAlgorithm === Oid.ecPublicKey
+      ? ecdsaOids[hash]
+      : info.signatureAlgorithm;
+
+const verifySigner = Result.fn(async function* (
+  info: SignerInfo,
+  { signed, content, pool, options, verifyOptions }: VerifyContext,
+) {
+  const cert = yield* findCertificate(info.id, pool);
+  if (!cert.canSign) return fail("InvalidKey", "Signer certificate KeyUsage does not allow signing");
+  const digest = digests.get(info.digestAlgorithm);
+  if (!digest) return fail("Unsupported", "Unsupported digest " + info.digestAlgorithm);
+  if (digest.hash === "SHA-1" && !options.allowSha1)
+    return fail("Unsupported", "SHA-1 digests are not accepted");
+  let message = content;
+  if (info.signedAttributes) {
+    const type = yield* settle(single(info, Oid.contentType).flatMap(Der.parse).flatMap(Der.oid));
+    if (type !== signed.contentType)
+      return fail("ContentType", "contentType attribute disagrees with the content");
+    const expected = yield* settle(
+      single(info, Oid.messageDigest).flatMap(Der.parse).flatMap(Der.octets),
+    );
+    if (!equals(expected, digest.hasher(content)))
+      return fail("Digest", "Content does not match messageDigest");
+    yield* settle(essCheck(info, cert, !!options.cades));
+    message = info.signedAttributes;
+  } else if (signed.contentType !== Oid.data || options.cades) {
+    return fail(
+      "Unsupported",
+      "Signatures without signed attributes need id-data content and no CAdES",
+    );
+  }
+  const valid = yield* verifySigned(
+    "Cms.verify",
+    {
+      signatureAlgorithm: signatureOid(info, digest.hash),
+      signature: info.signature,
+      tbs: message,
+      ...Obj.compact({ signatureParameters: info.signatureParameters }),
+    },
+    cert,
+    verifyOptions,
+  ).mapError(fromCrypto);
+  if (!valid) return fail("Signature", "Signature does not verify");
+  return Result.ok<Signer>({
+    certificate: cert,
+    info,
+    ...Obj.compact({ signingTime: info.signingTime }),
   });
-}
+});
 
 /**
  * Verify every signer of a SignedData. For each, find its certificate among the bundled and
@@ -356,53 +497,39 @@ function essCheck(info: SignerInfo, cert: X509.Certificate, required: boolean) {
  * ```
  * @category verification
  */
-export function verify(signed: SignedData, options: VerifyOptions = {}): AsyncResult<readonly Signer[], CmsError> {
+export function verify(
+  signed: SignedData,
+  options: VerifyOptions = {},
+): AsyncResult<readonly Signer[], CmsError> {
   return Result.gen(async function* () {
-    if (signed.content && options.content !== undefined) return fail("InvalidArgument", "Content is both attached and supplied");
+    if (signed.content && options.content !== undefined)
+      return fail("InvalidArgument", "Content is both attached and supplied");
     const raw = signed.content ?? options.content;
     if (raw === undefined) return fail("InvalidArgument", "Detached signature needs its content");
-    const content = typeof raw === "string" ? Utf8.encode(raw) : raw;
     if (!signed.signers.length) return fail("Signature", "No signers");
-    const pool = [...signed.certificates, ...(options.certificates ?? [])];
+    const context: VerifyContext = {
+      signed,
+      content: typeof raw === "string" ? Utf8.encode(raw) : raw,
+      pool: [...signed.certificates, ...(options.certificates ?? [])],
+      options,
+      verifyOptions: Obj.compact({
+        allowSha1: options.allowSha1 || undefined,
+        provider: options.provider,
+        ecdsa: options.ecdsa,
+        cache: options.cache,
+      }),
+    };
     const verified: Signer[] = [];
-    for (const info of signed.signers) {
-      const cert = yield* findCertificate(info.id, pool);
-      if (!cert.canSign) return fail("InvalidKey", "Signer certificate KeyUsage does not allow signing");
-      const digest = digests.get(info.digestAlgorithm);
-      if (!digest) return fail("Unsupported", "Unsupported digest " + info.digestAlgorithm);
-      if (digest.hash === "SHA-1" && !options.allowSha1) return fail("Unsupported", "SHA-1 digests are not accepted");
-      let message = content;
-      if (info.signedAttributes) {
-        const type = yield* settle(single(info, Oid.contentType).flatMap(Der.parse).flatMap(Der.oid));
-        if (type !== signed.contentType) return fail("ContentType", "contentType attribute disagrees with the content");
-        const expected = yield* settle(single(info, Oid.messageDigest).flatMap(Der.parse).flatMap(Der.octets));
-        if (!equals(expected, digest.hasher(content))) return fail("Digest", "Content does not match messageDigest");
-        yield* settle(essCheck(info, cert, !!options.cades));
-        message = info.signedAttributes;
-      } else if (signed.contentType !== Oid.data || options.cades) {
-        return fail("Unsupported", "Signatures without signed attributes need id-data content and no CAdES");
-      }
-      // Many signers write the key algorithm and leave the digest to digestAlgorithm.
-      const algorithm = info.signatureAlgorithm === Oid.rsaEncryption ? rsaOids[digest.hash]
-        : info.signatureAlgorithm === Oid.ecPublicKey ? ecdsaOids[digest.hash] : info.signatureAlgorithm;
-      const valid = await verifySigned("Cms.verify", {
-        signatureAlgorithm: algorithm, signature: info.signature, tbs: message,
-        ...(info.signatureParameters ? { signatureParameters: info.signatureParameters } : {}),
-      }, cert, {
-        ...(options.allowSha1 ? { allowSha1: true } : {}), ...(options.provider ? { provider: options.provider } : {}),
-        ...(options.ecdsa ? { ecdsa: options.ecdsa } : {}), ...(options.cache ? { cache: options.cache } : {}),
-      });
-      if (!valid.ok) return Result.error(fromCrypto(valid.error));
-      if (!valid.value) return fail("Signature", "Signature does not verify");
-      verified.push({ certificate: cert, info, ...(info.signingTime === undefined ? {} : { signingTime: info.signingTime }) });
-    }
+    for (const info of signed.signers) verified.push(yield* verifySigner(info, context));
     return Result.ok(verified);
   });
 }
 
 const certificateSet = (certificates: readonly X509.Certificate[]) => {
-  const unique = certificates.filter((cert, i) => certificates.findIndex(other => equals(other.der, cert.der)) === i);
-  return unique.length ? [Asn1.implicit(0, Asn1.set(...unique.map(cert => Asn1.raw(cert.der))))] : [];
+  const unique = Arr.uniqueBy(certificates, (cert) => Hex.encode(cert.der));
+  return unique.length
+    ? [Asn1.implicit(0, Asn1.set(...unique.map((cert) => Asn1.raw(cert.der))))]
+    : [];
 };
 
 /**
@@ -425,22 +552,35 @@ const certificateSet = (certificates: readonly X509.Certificate[]) => {
  * @category signing
  */
 export function sign(
-  content: Uint8Array | string, signers: SignerKey | readonly SignerKey[], options: SignOptions = {},
+  content: Uint8Array | string,
+  signers: SignerKey | readonly SignerKey[],
+  options: SignOptions = {},
 ): AsyncResult<Uint8Array<ArrayBuffer>, CmsError> {
   return Result.gen(async function* () {
     const list: readonly SignerKey[] = Array.isArray(signers) ? signers : [signers as SignerKey];
-    if (!list.length || list.length > MAX_SIGNERS) return fail("InvalidArgument", "Expected 1 to 16 signers");
+    if (!list.length || list.length > MAX_SIGNERS)
+      return fail("InvalidArgument", "Expected 1 to 16 signers");
     const data = typeof content === "string" ? Utf8.encode(content) : content;
-    if (!(data instanceof Uint8Array)) return fail("InvalidArgument", "Expected content bytes or text");
+    if (!(data instanceof Uint8Array))
+      return fail("InvalidArgument", "Expected content bytes or text");
     const contentType = options.contentType ?? Oid.data;
     const when = options.signingTime ?? Math.floor(Date.now() / 1000);
     if (when !== false && (!Number.isSafeInteger(when) || when < -631152000 || when > 253402300799))
-      return fail("InvalidArgument", "signingTime must be whole Unix seconds in years 1950 to 9999");
-    const infos: Asn1.Value[] = [], digestAlgorithms = new Set<string>();
+      return fail(
+        "InvalidArgument",
+        "signingTime must be whole Unix seconds in years 1950 to 9999",
+      );
+    const infos: Asn1.Value[] = [],
+      digestAlgorithms = new Set<string>();
     for (const { key, certificate } of list) {
-      if (!certificate?.publicKey || !key?.publicKey || !Key.matches(certificate.publicKey, key.publicKey))
+      if (
+        !certificate?.publicKey ||
+        !key?.publicKey ||
+        !Key.matches(certificate.publicKey, key.publicKey)
+      )
         return fail("InvalidKey", "Key does not match its certificate");
-      if (!certificate.canSign) return fail("InvalidKey", "Certificate KeyUsage does not allow signing");
+      if (!certificate.canSign)
+        return fail("InvalidKey", "Certificate KeyUsage does not allow signing");
       const signer = plan("Cms.sign", key, options.signature);
       if (!signer.ok) return Result.error(fromCrypto(signer.error));
       const { hasher } = digests.get(hashOids[signer.value.hash])!;
@@ -449,27 +589,70 @@ export function sign(
       const attributes = [
         Asn1.sequence(Asn1.oid(Oid.contentType), Asn1.set(Asn1.oid(contentType))),
         Asn1.sequence(Asn1.oid(Oid.messageDigest), Asn1.set(Asn1.octetString(hasher(data)))),
-        Asn1.sequence(Asn1.oid(Oid.signingCertificateV2), Asn1.set(Asn1.sequence(Asn1.sequence(Asn1.sequence(
-          Asn1.octetString(sha256(certificate.der)),
-          Asn1.sequence(Asn1.sequence(Asn1.explicit(4, Asn1.raw(certificate.issuerDer))), Asn1.integer(BigInt(certificate.serialNumber)))))))),
+        Asn1.sequence(
+          Asn1.oid(Oid.signingCertificateV2),
+          Asn1.set(
+            Asn1.sequence(
+              Asn1.sequence(
+                Asn1.sequence(
+                  Asn1.octetString(sha256(certificate.der)),
+                  Asn1.sequence(
+                    Asn1.sequence(Asn1.explicit(4, Asn1.raw(certificate.issuerDer))),
+                    Asn1.integer(BigInt(certificate.serialNumber)),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
       ];
-      if (when !== false) attributes.push(Asn1.sequence(Asn1.oid(Oid.signingTime), Asn1.set(Asn1.time(when))));
+      if (when !== false)
+        attributes.push(Asn1.sequence(Asn1.oid(Oid.signingTime), Asn1.set(Asn1.time(when))));
       const signedAttributes = yield* settle(Der.encode(Asn1.set(...attributes)));
       const signature = await signer.value.sign(signedAttributes);
       if (!signature.ok) return Result.error(fromCrypto(signature.error));
-      infos.push(Asn1.sequence(
-        Asn1.integer(1), Asn1.sequence(Asn1.raw(certificate.issuerDer), Asn1.integer(BigInt(certificate.serialNumber))),
-        digestAlgorithm, Asn1.raw(retag(signedAttributes)),
-        signer.value.algorithm, Asn1.octetString(signature.value)));
+      infos.push(
+        Asn1.sequence(
+          Asn1.integer(1),
+          Asn1.sequence(
+            Asn1.raw(certificate.issuerDer),
+            Asn1.integer(BigInt(certificate.serialNumber)),
+          ),
+          digestAlgorithm,
+          Asn1.raw(retag(signedAttributes)),
+          signer.value.algorithm,
+          Asn1.octetString(signature.value),
+        ),
+      );
     }
-    const der = yield* settle(Der.encode(Asn1.sequence(Asn1.oid(Oid.signedData), Asn1.explicit(0, Asn1.sequence(
-      Asn1.integer(contentType === Oid.data ? 1 : 3),
-      Asn1.set(...[...digestAlgorithms].map(oid => Asn1.sequence(Asn1.oid(oid)))),
-      Asn1.sequence(Asn1.oid(contentType), ...(options.detached ? [] : [Asn1.explicit(0, Asn1.octetString(data))])),
-      ...certificateSet([...list.map(signer => signer.certificate), ...(options.certificates ?? [])]),
-      Asn1.set(...infos))))));
+    const der = yield* settle(
+      Der.encode(
+        Asn1.sequence(
+          Asn1.oid(Oid.signedData),
+          Asn1.explicit(
+            0,
+            Asn1.sequence(
+              Asn1.integer(contentType === Oid.data ? 1 : 3),
+              Asn1.set(...[...digestAlgorithms].map((oid) => Asn1.sequence(Asn1.oid(oid)))),
+              Asn1.sequence(
+                Asn1.oid(contentType),
+                ...(options.detached ? [] : [Asn1.explicit(0, Asn1.octetString(data))]),
+              ),
+              ...certificateSet([
+                ...list.map((signer) => signer.certificate),
+                ...(options.certificates ?? []),
+              ]),
+              Asn1.set(...infos),
+            ),
+          ),
+        ),
+      ),
+    );
     const parsed = yield* parse(der);
-    yield* await verify(parsed, options.detached ? { content: data, cades: true } : { cades: true });
+    yield* await verify(
+      parsed,
+      options.detached ? { content: data, cades: true } : { cades: true },
+    );
     return Result.ok(der);
   });
 }
@@ -497,13 +680,35 @@ function retag(set: Uint8Array) {
  * ```
  * @category construction
  */
-export function bundle(certificates: readonly X509.Certificate[], crls: readonly Uint8Array[] = []): Result<Uint8Array<ArrayBuffer>, CmsError> {
-  if (!certificates.length && !crls.length) return fail("InvalidArgument", "Expected certificates or CRLs");
-  if (certificates.some(cert => !(cert?.der instanceof Uint8Array)) || crls.some(crl => !(crl instanceof Uint8Array)))
+export function bundle(
+  certificates: readonly X509.Certificate[],
+  crls: readonly Uint8Array[] = [],
+): Result<Uint8Array<ArrayBuffer>, CmsError> {
+  if (!certificates.length && !crls.length)
+    return fail("InvalidArgument", "Expected certificates or CRLs");
+  if (
+    certificates.some((cert) => !(cert?.der instanceof Uint8Array)) ||
+    crls.some((crl) => !(crl instanceof Uint8Array))
+  )
     return fail("InvalidArgument", "Expected parsed certificates and DER CRLs");
-  return settle(Der.encode(Asn1.sequence(Asn1.oid(Oid.signedData), Asn1.explicit(0, Asn1.sequence(
-    Asn1.integer(1), Asn1.set(), Asn1.sequence(Asn1.oid(Oid.data)),
-    ...certificateSet(certificates),
-    ...(crls.length ? [Asn1.implicit(1, Asn1.set(...crls.map(crl => Asn1.raw(crl))))] : []),
-    Asn1.set())))));
+  return settle(
+    Der.encode(
+      Asn1.sequence(
+        Asn1.oid(Oid.signedData),
+        Asn1.explicit(
+          0,
+          Asn1.sequence(
+            Asn1.integer(1),
+            Asn1.set(),
+            Asn1.sequence(Asn1.oid(Oid.data)),
+            ...certificateSet(certificates),
+            ...(crls.length
+              ? [Asn1.implicit(1, Asn1.set(...crls.map((crl) => Asn1.raw(crl))))]
+              : []),
+            Asn1.set(),
+          ),
+        ),
+      ),
+    ),
+  );
 }

@@ -19,7 +19,8 @@
 import * as Num from "modus.ts/Num";
 import { Result } from "modus.ts/Result";
 import { CryptoError } from "@modus.ts/crypto/CryptoError";
-import { fail } from "@modus.ts/crypto/internal";
+import type { Redacted } from "modus.ts/Redacted";
+import { fail, unredact } from "@modus.ts/crypto/internal";
 import * as Asn1 from "./Asn1.ts";
 import * as Der from "./Der.ts";
 import * as Key from "./Key.ts";
@@ -41,8 +42,8 @@ export { deriveKey, type DeriveOptions } from "./internal/kdf.ts";
  * Authenticate before decrypting. Returned key bytes belong to the caller: zero them when done.
  *
  * @param bytes - The DER or BER encoded PFX. It is not modified.
- * @param password - The integrity and privacy password. `null` derives keys with no password
- *   at all, which differs from the empty string.
+ * @param password - The integrity and privacy password, plain or wrapped in `Redacted`. `null` derives
+ *   keys with no password at all, which differs from the empty string.
  * @returns Key bags as unencrypted PKCS#8 and certificate bags as DER, with their friendly
  *   names and local key ids. Fails with `IntegrityFailed` for a wrong password or damaged file,
  *   `UnsupportedAlgorithm` for unknown encryption, and `InvalidArgument` for malformed or
@@ -69,7 +70,7 @@ export { selectIdentity, type Identity } from "./internal/identity.ts";
  * are still the caller's responsibility.
  *
  * @param bytes - The PFX bytes.
- * @param password - The PFX password.
+ * @param password - The PFX password, plain or wrapped in `Redacted`.
  * @param now - Unix seconds at which the certificate must be valid, e.g. `Date.now() / 1000`.
  * @returns The private key, certificate and certificate details. Fails with `InvalidKey` when
  *   there is no supported signing key, `InvalidCertificate` when no single valid signing certificate matches,
@@ -110,7 +111,7 @@ export interface CreateOptions {
  * its certificate share a localKeyId, the SHA-1 of the certificate, and an optional friendly name.
  *
  * @param options - The key, certificates and encryption settings.
- * @param password - Encoded as UTF-8 for PBES2 and as UTF-16 for the MAC, as OpenSSL does.
+ * @param password - Plain or wrapped in `Redacted`. Encoded as UTF-8 for PBES2 and as UTF-16 for the MAC, as OpenSSL does.
  * @returns The DER PFX. Fails with `InvalidArgument` for invalid certificates or settings,
  *   `InvalidKey` when the key does not match the first certificate, and `ProviderUnavailable`
  *   without secure randomness.
@@ -122,7 +123,7 @@ export interface CreateOptions {
  * ```
  * @category construction
  */
-export function create(options: CreateOptions, password: string): Result<Uint8Array<ArrayBuffer>, CryptoError> {
+export function create(options: CreateOptions, password: string | Redacted<string>): Result<Uint8Array<ArrayBuffer>, CryptoError> {
   return createWith(options, password, portable);
 }
 
@@ -145,7 +146,7 @@ export interface AsyncOptions {
  * ```
  * @category construction
  */
-export function createAsync(options: CreateOptions & AsyncOptions, password: string): Promise<Result<Uint8Array<ArrayBuffer>, CryptoError>> {
+export function createAsync(options: CreateOptions & AsyncOptions, password: string | Redacted<string>): Promise<Result<Uint8Array<ArrayBuffer>, CryptoError>> {
   return withWebPbkdf2("Pkcs12.create", options?.provider, provider => createWith(options, password, provider));
 }
 
@@ -163,7 +164,7 @@ export function createAsync(options: CreateOptions & AsyncOptions, password: str
  * ```
  * @category parsing
  */
-export function parseAsync(bytes: Uint8Array, password: string | null, options: AsyncOptions = {}): Promise<Result<Contents, CryptoError>> {
+export function parseAsync(bytes: Uint8Array, password: string | Redacted<string> | null, options: AsyncOptions = {}): Promise<Result<Contents, CryptoError>> {
   return withWebPbkdf2("Pkcs12.parse", options.provider, provider => reader(provider)(bytes, password));
 }
 
@@ -180,11 +181,12 @@ export function parseAsync(bytes: Uint8Array, password: string | null, options: 
  * ```
  * @category inspection
  */
-export function identityAsync(bytes: Uint8Array, password: string, now: number, options: AsyncOptions = {}): Promise<Result<Identity, CryptoError>> {
+export function identityAsync(bytes: Uint8Array, password: string | Redacted<string>, now: number, options: AsyncOptions = {}): Promise<Result<Identity, CryptoError>> {
   return withWebPbkdf2("Pkcs12.identity", options.provider, provider => identityReader(reader(provider))(bytes, password, now));
 }
 
-function createWith(options: CreateOptions, password: string, provider: Provider): Result<Uint8Array<ArrayBuffer>, CryptoError> {
+function createWith(options: CreateOptions, secret: string | Redacted<string>, provider: Provider): Result<Uint8Array<ArrayBuffer>, CryptoError> {
+  const password = unredact(secret);
   const operation = "Pkcs12.create";
   const iterations = options?.iterations ?? 600_000;
   if (typeof password !== "string" || password.length > 65536) return fail(operation, "InvalidArgument", "Expected a password string");

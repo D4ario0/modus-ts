@@ -80,45 +80,43 @@ const invalid = (cause: { message: string }) => new CryptoError({
   operation: "Csr.parse", kind: "InvalidArgument", cause, message: `Csr.parse: ${cause.message}`,
 });
 
-function decode(bytes: Uint8Array) {
-  return Result.gen(function* () {
-    const root = yield* Der.parse(bytes);
-    const [info, algorithm, bits] = yield* sequence(root, 3);
-    const base = yield* signed(info, algorithm, bits);
-    const [version, subjectName, spki, attributeSet] = yield* sequence(info, 4);
-    if ((yield* Der.integer(version)) !== 0n) return Result.error(invalid({ message: "Expected request version 1" }));
-    if (attributeSet.tag !== 0xa0) return Result.error(invalid({ message: "Expected request attributes" }));
-    const subject = yield* distinguishedName(subjectName, true);
-    const [keyAlgorithm] = yield* sequence(spki, 2);
-    const publicKeyAlgorithm = yield* sequence(keyAlgorithm, 1, 2).flatMap(([oid]) => Der.oid(oid));
-    const key = Key.readPublic(spki.raw);
-    if (!key.ok && key.error.reason._tag !== "UnsupportedAlgorithm") return Result.error(invalid(key.error));
-    const attributes: Attribute[] = [];
-    let requested: Pick<Request, "extensions" | "unhandledCritical"> & Extensions = { extensions: [], unhandledCritical: [] };
-    let seen = false;
-    for (const item of yield* Der.children(attributeSet)) {
-      const [type, set] = yield* sequence(item, 2);
-      const oid = yield* Der.oid(type);
-      if (set.tag !== 0x31) return Result.error(invalid({ message: "Expected attribute values" }));
-      const values = yield* Der.children(set);
-      if (!values.length) return Result.error(invalid({ message: "Empty attribute" }));
-      if (oid !== extensionRequest) {
-        attributes.push({ oid, values: values.map(value => value.raw) });
-        continue;
-      }
-      if (seen || values.length !== 1) return Result.error(invalid({ message: "Expected one extension request" }));
-      seen = true;
-      // OpenSSL writes an empty SEQUENCE when no extensions were requested.
-      if (values[0].tag === 0x30 && values[0].content.length === 0) continue;
-      requested = yield* extensions(values[0]);
+const decode = Result.fn(function* (bytes: Uint8Array) {
+  const root = yield* Der.parse(bytes);
+  const [info, algorithm, bits] = yield* sequence(root, 3);
+  const base = yield* signed(info, algorithm, bits);
+  const [version, subjectName, spki, attributeSet] = yield* sequence(info, 4);
+  if ((yield* Der.integer(version)) !== 0n) return Result.error(invalid({ message: "Expected request version 1" }));
+  if (attributeSet.tag !== 0xa0) return Result.error(invalid({ message: "Expected request attributes" }));
+  const subject = yield* distinguishedName(subjectName, true);
+  const [keyAlgorithm] = yield* sequence(spki, 2);
+  const publicKeyAlgorithm = yield* sequence(keyAlgorithm, 1, 2).flatMap(([oid]) => Der.oid(oid));
+  const key = Key.readPublic(spki.raw);
+  if (!key.ok && key.error.reason._tag !== "UnsupportedAlgorithm") return Result.error(invalid(key.error));
+  const attributes: Attribute[] = [];
+  let requested: Pick<Request, "extensions" | "unhandledCritical"> & Extensions = { extensions: [], unhandledCritical: [] };
+  let seen = false;
+  for (const item of yield* Der.children(attributeSet)) {
+    const [type, set] = yield* sequence(item, 2);
+    const oid = yield* Der.oid(type);
+    if (set.tag !== 0x31) return Result.error(invalid({ message: "Expected attribute values" }));
+    const values = yield* Der.children(set);
+    if (!values.length) return Result.error(invalid({ message: "Empty attribute" }));
+    if (oid !== extensionRequest) {
+      attributes.push({ oid, values: values.map(value => value.raw) });
+      continue;
     }
-    const request: Request = {
-      ...base, subject, subjectDer: subjectName.raw, publicKeyAlgorithm, spki: spki.raw,
-      ...(key.ok ? { publicKey: key.value } : {}), ...requested, attributes,
-    };
-    return Result.ok(request);
-  });
-}
+    if (seen || values.length !== 1) return Result.error(invalid({ message: "Expected one extension request" }));
+    seen = true;
+    // OpenSSL writes an empty SEQUENCE when no extensions were requested.
+    if (values[0].tag === 0x30 && values[0].content.length === 0) continue;
+    requested = yield* extensions(values[0]);
+  }
+  const request: Request = {
+    ...base, subject, subjectDer: subjectName.raw, publicKeyAlgorithm, spki: spki.raw,
+    ...(key.ok ? { publicKey: key.value } : {}), ...requested, attributes,
+  };
+  return Result.ok(request);
+});
 
 /**
  * Read one DER request or PEM `CERTIFICATE REQUEST` block. Nothing is verified.

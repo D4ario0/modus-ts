@@ -116,13 +116,11 @@ export function generalName(element: Der.Element, range = false): Result<General
   });
 }
 
-function generalNames(element: Der.Element) {
-  return Result.gen(function* () {
-    const list: GeneralName[] = [];
-    for (const item of yield* Der.children(element)) list.push(yield* generalName(item));
-    return Result.ok(list);
-  });
-}
+const generalNames = Result.fn(function* (element: Der.Element) {
+  const list: GeneralName[] = [];
+  for (const item of yield* Der.children(element)) list.push(yield* generalName(item));
+  return Result.ok(list);
+});
 
 function namedBits<T extends string>(bits: { bytes: Uint8Array; unusedBits: number }, labels: readonly T[]) {
   const { bytes, unusedBits } = bits;
@@ -141,150 +139,148 @@ export function boolean(element: Der.Element): Result<boolean, Failure> {
 }
 
 /** Read one understood extension into `into`. Returns false for an OID this module does not handle. */
-function extension(oid: string, root: Der.Element, into: Extensions): Result<boolean, Failure> {
-  return Result.gen(function* () {
-    switch (oid) {
-      case Oid.keyUsage: {
-        const usage = namedBits(yield* Der.bitString(root), usages);
-        if (!usage) return malformed(root, "Invalid KeyUsage bits");
-        into.keyUsage = usage;
-        break;
-      }
-      case Oid.extKeyUsage: {
-        const purposes: string[] = [];
-        for (const item of yield* nonEmpty(root)) purposes.push(yield* Der.oid(item));
-        into.extendedKeyUsage = purposes;
-        break;
-      }
-      case Oid.basicConstraints: {
-        const fields = yield* sequence(root, 0, 2);
-        let i = 0, ca = false;
-        if (fields[i]?.tag === 1) ca = yield* boolean(fields[i++]);
-        let pathLength: number | undefined;
-        if (fields[i]) {
-          const value = yield* Der.integer(fields[i++]);
-          if (value < 0n || value > 0x7fffffffn) return malformed(root, "Invalid path length");
-          pathLength = Number(value);
-        }
-        if (i !== fields.length) return malformed(root, "Invalid BasicConstraints");
-        into.basicConstraints = pathLength === undefined ? { ca } : { ca, pathLength };
-        break;
-      }
-      case Oid.subjectAltName:
-      case Oid.issuerAltName: {
-        yield* nonEmpty(root);
-        const names = yield* generalNames(root);
-        if (oid === Oid.subjectAltName) into.subjectAltName = names;
-        else into.issuerAltName = names;
-        break;
-      }
-      case Oid.subjectKeyIdentifier:
-        into.subjectKeyId = yield* Der.octets(root);
-        break;
-      case Oid.authorityKeyIdentifier: {
-        const id: Mutable<AuthorityKeyId> = {};
-        let last = -1;
-        for (const field of yield* sequence(root, 0, 3)) {
-          const tag = field.tag & 0x1f;
-          if (tag <= last || ![0x80, 0xa1, 0x82].includes(field.tag)) return malformed(field, "Invalid AuthorityKeyIdentifier");
-          last = tag;
-          if (tag === 0) id.keyId = field.content;
-          else if (tag === 1) id.issuer = yield* generalNames(field);
-          else id.serialNumber = toBigInt(yield* retag(field, 2).flatMap(Der.unsigned)).toString();
-        }
-        into.authorityKeyId = id;
-        break;
-      }
-      case Oid.crlDistributionPoints: {
-        const points: DistributionPoint[] = [];
-        for (const item of yield* nonEmpty(root)) {
-          const point: Mutable<DistributionPoint> = {};
-          let last = -1;
-          for (const field of yield* sequence(item, 0, 3)) {
-            const tag = field.tag & 0x1f;
-            if (tag <= last || ![0xa0, 0x81, 0xa2].includes(field.tag)) return malformed(field, "Invalid DistributionPoint");
-            last = tag;
-            if (tag === 0) {
-              const name = yield* Der.explicit(field, 0);
-              if (name.tag === 0xa0) point.fullName = yield* generalNames(name);
-              else if (name.tag === 0xa1) point.relativeName = (yield* retag(name, 0x31)).raw;
-              else return malformed(name, "Invalid DistributionPointName");
-            } else if (tag === 1) {
-              const bits = yield* retag(field, 3).flatMap(Der.bitString);
-              const covered = namedBits(bits, reasons);
-              if (!covered) return malformed(field, "Invalid revocation reasons");
-              point.reasons = covered;
-            } else {
-              point.crlIssuer = yield* generalNames(field);
-            }
-          }
-          points.push(point);
-        }
-        into.crlDistributionPoints = points;
-        break;
-      }
-      case Oid.authorityInfoAccess: {
-        const access = { ocsp: [] as string[], caIssuers: [] as string[] };
-        for (const item of yield* nonEmpty(root)) {
-          const [method, location] = yield* sequence(item, 2);
-          const kind = yield* Der.oid(method);
-          const name = yield* generalName(location);
-          if (name.type !== "uri") continue;
-          if (kind === Oid.ocsp) access.ocsp.push(name.value);
-          else if (kind === Oid.caIssuers) access.caIssuers.push(name.value);
-        }
-        into.authorityInfoAccess = access;
-        break;
-      }
-      case Oid.certificatePolicies: {
-        const policies: Policy[] = [];
-        for (const item of yield* nonEmpty(root)) {
-          const [id, qualifiers] = yield* sequence(item, 1, 2);
-          const cps: string[] = [];
-          for (const qualifier of qualifiers ? yield* nonEmpty(qualifiers) : []) {
-            const [kind, value] = yield* sequence(qualifier, 1, 2);
-            if ((yield* Der.oid(kind)) === Oid.cps && value?.tag === 22) cps.push(yield* ascii(value));
-          }
-          policies.push({ oid: yield* Der.oid(id), cps });
-        }
-        into.policies = policies;
-        break;
-      }
-      case Oid.nameConstraints: {
-        const constraints = { permitted: [] as GeneralName[], excluded: [] as GeneralName[] };
-        let last = -1;
-        for (const field of yield* sequence(root, 1, 2)) {
-          if ((field.tag !== 0xa0 && field.tag !== 0xa1) || (field.tag & 1) <= last)
-            return malformed(field, "Invalid NameConstraints");
-          last = field.tag & 1;
-          const target = last ? constraints.excluded : constraints.permitted;
-          for (const subtree of yield* Der.children(field)) {
-            const [base, ...bounds] = yield* sequence(subtree, 1, 3);
-            // RFC 5280 requires minimum 0 and no maximum. Accept an explicit, non-DER zero minimum.
-            if (bounds.length > 1 || (bounds[0] && (bounds[0].tag !== 0x80 || bounds[0].content.some(byte => byte !== 0))))
-              return malformed(subtree, "Name constraints must not set a minimum or maximum");
-            target.push(yield* generalName(base, true));
-          }
-          if (!target.length) return malformed(field, "Empty GeneralSubtrees");
-        }
-        into.nameConstraints = constraints;
-        break;
-      }
-      case Oid.qcStatements: {
-        const statements: QcStatement[] = [];
-        for (const item of yield* nonEmpty(root)) {
-          const [id, info] = yield* sequence(item, 1, 2);
-          statements.push(info ? { oid: yield* Der.oid(id), info: info.raw } : { oid: yield* Der.oid(id) });
-        }
-        into.qcStatements = statements;
-        break;
-      }
-      default:
-        return Result.ok(false);
+const extension = Result.fn(function* (oid: string, root: Der.Element, into: Extensions) {
+  switch (oid) {
+    case Oid.keyUsage: {
+      const usage = namedBits(yield* Der.bitString(root), usages);
+      if (!usage) return malformed(root, "Invalid KeyUsage bits");
+      into.keyUsage = usage;
+      break;
     }
-    return Result.ok(true);
-  });
-}
+    case Oid.extKeyUsage: {
+      const purposes: string[] = [];
+      for (const item of yield* nonEmpty(root)) purposes.push(yield* Der.oid(item));
+      into.extendedKeyUsage = purposes;
+      break;
+    }
+    case Oid.basicConstraints: {
+      const fields = yield* sequence(root, 0, 2);
+      let i = 0, ca = false;
+      if (fields[i]?.tag === 1) ca = yield* boolean(fields[i++]);
+      let pathLength: number | undefined;
+      if (fields[i]) {
+        const value = yield* Der.integer(fields[i++]);
+        if (value < 0n || value > 0x7fffffffn) return malformed(root, "Invalid path length");
+        pathLength = Number(value);
+      }
+      if (i !== fields.length) return malformed(root, "Invalid BasicConstraints");
+      into.basicConstraints = pathLength === undefined ? { ca } : { ca, pathLength };
+      break;
+    }
+    case Oid.subjectAltName:
+    case Oid.issuerAltName: {
+      yield* nonEmpty(root);
+      const names = yield* generalNames(root);
+      if (oid === Oid.subjectAltName) into.subjectAltName = names;
+      else into.issuerAltName = names;
+      break;
+    }
+    case Oid.subjectKeyIdentifier:
+      into.subjectKeyId = yield* Der.octets(root);
+      break;
+    case Oid.authorityKeyIdentifier: {
+      const id: Mutable<AuthorityKeyId> = {};
+      let last = -1;
+      for (const field of yield* sequence(root, 0, 3)) {
+        const tag = field.tag & 0x1f;
+        if (tag <= last || ![0x80, 0xa1, 0x82].includes(field.tag)) return malformed(field, "Invalid AuthorityKeyIdentifier");
+        last = tag;
+        if (tag === 0) id.keyId = field.content;
+        else if (tag === 1) id.issuer = yield* generalNames(field);
+        else id.serialNumber = toBigInt(yield* retag(field, 2).flatMap(Der.unsigned)).toString();
+      }
+      into.authorityKeyId = id;
+      break;
+    }
+    case Oid.crlDistributionPoints: {
+      const points: DistributionPoint[] = [];
+      for (const item of yield* nonEmpty(root)) {
+        const point: Mutable<DistributionPoint> = {};
+        let last = -1;
+        for (const field of yield* sequence(item, 0, 3)) {
+          const tag = field.tag & 0x1f;
+          if (tag <= last || ![0xa0, 0x81, 0xa2].includes(field.tag)) return malformed(field, "Invalid DistributionPoint");
+          last = tag;
+          if (tag === 0) {
+            const name = yield* Der.explicit(field, 0);
+            if (name.tag === 0xa0) point.fullName = yield* generalNames(name);
+            else if (name.tag === 0xa1) point.relativeName = (yield* retag(name, 0x31)).raw;
+            else return malformed(name, "Invalid DistributionPointName");
+          } else if (tag === 1) {
+            const bits = yield* retag(field, 3).flatMap(Der.bitString);
+            const covered = namedBits(bits, reasons);
+            if (!covered) return malformed(field, "Invalid revocation reasons");
+            point.reasons = covered;
+          } else {
+            point.crlIssuer = yield* generalNames(field);
+          }
+        }
+        points.push(point);
+      }
+      into.crlDistributionPoints = points;
+      break;
+    }
+    case Oid.authorityInfoAccess: {
+      const access = { ocsp: [] as string[], caIssuers: [] as string[] };
+      for (const item of yield* nonEmpty(root)) {
+        const [method, location] = yield* sequence(item, 2);
+        const kind = yield* Der.oid(method);
+        const name = yield* generalName(location);
+        if (name.type !== "uri") continue;
+        if (kind === Oid.ocsp) access.ocsp.push(name.value);
+        else if (kind === Oid.caIssuers) access.caIssuers.push(name.value);
+      }
+      into.authorityInfoAccess = access;
+      break;
+    }
+    case Oid.certificatePolicies: {
+      const policies: Policy[] = [];
+      for (const item of yield* nonEmpty(root)) {
+        const [id, qualifiers] = yield* sequence(item, 1, 2);
+        const cps: string[] = [];
+        for (const qualifier of qualifiers ? yield* nonEmpty(qualifiers) : []) {
+          const [kind, value] = yield* sequence(qualifier, 1, 2);
+          if ((yield* Der.oid(kind)) === Oid.cps && value?.tag === 22) cps.push(yield* ascii(value));
+        }
+        policies.push({ oid: yield* Der.oid(id), cps });
+      }
+      into.policies = policies;
+      break;
+    }
+    case Oid.nameConstraints: {
+      const constraints = { permitted: [] as GeneralName[], excluded: [] as GeneralName[] };
+      let last = -1;
+      for (const field of yield* sequence(root, 1, 2)) {
+        if ((field.tag !== 0xa0 && field.tag !== 0xa1) || (field.tag & 1) <= last)
+          return malformed(field, "Invalid NameConstraints");
+        last = field.tag & 1;
+        const target = last ? constraints.excluded : constraints.permitted;
+        for (const subtree of yield* Der.children(field)) {
+          const [base, ...bounds] = yield* sequence(subtree, 1, 3);
+          // RFC 5280 requires minimum 0 and no maximum. Accept an explicit, non-DER zero minimum.
+          if (bounds.length > 1 || (bounds[0] && (bounds[0].tag !== 0x80 || bounds[0].content.some(byte => byte !== 0))))
+            return malformed(subtree, "Name constraints must not set a minimum or maximum");
+          target.push(yield* generalName(base, true));
+        }
+        if (!target.length) return malformed(field, "Empty GeneralSubtrees");
+      }
+      into.nameConstraints = constraints;
+      break;
+    }
+    case Oid.qcStatements: {
+      const statements: QcStatement[] = [];
+      for (const item of yield* nonEmpty(root)) {
+        const [id, info] = yield* sequence(item, 1, 2);
+        statements.push(info ? { oid: yield* Der.oid(id), info: info.raw } : { oid: yield* Der.oid(id) });
+      }
+      into.qcStatements = statements;
+      break;
+    }
+    default:
+      return Result.ok(false);
+  }
+  return Result.ok(true);
+});
 
 export function extensions(list: Der.Element) {
   return Result.gen(function* () {

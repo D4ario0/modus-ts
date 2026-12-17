@@ -108,37 +108,35 @@ function generalized(value: Der.Element) {
   return value.tag === 24 ? time(value) : malformed(value, "Expected GeneralizedTime");
 }
 
-function single(root: Der.Element) {
-  return Result.gen(function* () {
-    const [id, state, date, ...rest] = yield* sequence(root, 3, 5);
-    const [algorithm, name, key, serial] = yield* sequence(id, 4);
-    const [type, params] = yield* sequence(algorithm, 1, 2);
-    if (params && (params.tag !== 5 || params.content.length)) return malformed(params, "Invalid digest parameters");
-    const oid = yield* Der.oid(type);
-    if (oid !== Oid.sha1 && oid !== Oid.sha256) return Result.error(failure("Unsupported", "Unsupported CertID digest"));
-    const hash: SingleResponse["hash"] = oid === Oid.sha1 ? "SHA-1" : "SHA-256";
-    const issuerNameHash = yield* Der.octets(name), issuerKeyHash = yield* Der.octets(key);
-    const number = yield* Der.integer(serial);
-    if (number < 0n || issuerNameHash.length !== (hash === "SHA-1" ? 20 : 32) || issuerKeyHash.length !== issuerNameHash.length)
-      return malformed(id, "Invalid CertID");
-    let status: SingleResponse["status"], revokedAt: number | undefined, reason: number | undefined;
-    if (state.tag === 0xa1) {
-      status = "revoked";
-      const info = yield* Der.children(state);
-      if (!info.length || info.length > 2) return malformed(state, "Invalid RevokedInfo");
-      revokedAt = yield* generalized(info[0]);
-      if (info[1]) reason = yield* Der.explicit(info[1], 0).flatMap(code);
-    } else if ((state.tag === 0x80 || state.tag === 0x82) && !state.content.length) {
-      status = state.tag === 0x80 ? "good" : "unknown";
-    } else return malformed(state, "Invalid certificate status");
-    const thisUpdate = yield* generalized(date);
-    let i = 0;
-    const nextUpdate = rest[i]?.tag === 0xa0 ? yield* Der.explicit(rest[i++], 0).flatMap(generalized) : undefined;
-    if (rest[i]) yield* Der.explicit(rest[i++], 1).flatMap(extensions);
-    if (i !== rest.length || (nextUpdate !== undefined && nextUpdate <= thisUpdate)) return malformed(root, "Invalid SingleResponse");
-    return Result.ok({ hash, issuerNameHash, issuerKeyHash, serialNumber: number.toString(), status, revokedAt, reason, thisUpdate, nextUpdate });
-  });
-}
+const single = Result.fn(function* (root: Der.Element) {
+  const [id, state, date, ...rest] = yield* sequence(root, 3, 5);
+  const [algorithm, name, key, serial] = yield* sequence(id, 4);
+  const [type, params] = yield* sequence(algorithm, 1, 2);
+  if (params && (params.tag !== 5 || params.content.length)) return malformed(params, "Invalid digest parameters");
+  const oid = yield* Der.oid(type);
+  if (oid !== Oid.sha1 && oid !== Oid.sha256) return Result.error(failure("Unsupported", "Unsupported CertID digest"));
+  const hash: SingleResponse["hash"] = oid === Oid.sha1 ? "SHA-1" : "SHA-256";
+  const issuerNameHash = yield* Der.octets(name), issuerKeyHash = yield* Der.octets(key);
+  const number = yield* Der.integer(serial);
+  if (number < 0n || issuerNameHash.length !== (hash === "SHA-1" ? 20 : 32) || issuerKeyHash.length !== issuerNameHash.length)
+    return malformed(id, "Invalid CertID");
+  let status: SingleResponse["status"], revokedAt: number | undefined, reason: number | undefined;
+  if (state.tag === 0xa1) {
+    status = "revoked";
+    const info = yield* Der.children(state);
+    if (!info.length || info.length > 2) return malformed(state, "Invalid RevokedInfo");
+    revokedAt = yield* generalized(info[0]);
+    if (info[1]) reason = yield* Der.explicit(info[1], 0).flatMap(code);
+  } else if ((state.tag === 0x80 || state.tag === 0x82) && !state.content.length) {
+    status = state.tag === 0x80 ? "good" : "unknown";
+  } else return malformed(state, "Invalid certificate status");
+  const thisUpdate = yield* generalized(date);
+  let i = 0;
+  const nextUpdate = rest[i]?.tag === 0xa0 ? yield* Der.explicit(rest[i++], 0).flatMap(generalized) : undefined;
+  if (rest[i]) yield* Der.explicit(rest[i++], 1).flatMap(extensions);
+  if (i !== rest.length || (nextUpdate !== undefined && nextUpdate <= thisUpdate)) return malformed(root, "Invalid SingleResponse");
+  return Result.ok({ hash, issuerNameHash, issuerKeyHash, serialNumber: number.toString(), status, revokedAt, reason, thisUpdate, nextUpdate });
+});
 
 /**
  * Read a DER OCSPResponse holding a BasicOCSPResponse. Nothing is verified.

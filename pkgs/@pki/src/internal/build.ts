@@ -129,14 +129,12 @@ export function generalName(operation: string, item: GeneralName, range = false)
   }
 }
 
-function generalNames(operation: string, items: readonly GeneralName[] | undefined, what: string) {
-  return Result.gen(function* () {
-    if (!Array.isArray(items) || !items.length) return fail(operation, "InvalidArgument", what + " needs at least one name");
-    const values: Asn1.Value[] = [];
-    for (const item of items) values.push(yield* generalName(operation, item));
-    return Result.ok(values);
-  });
-}
+const generalNames = Result.fn(function* (operation: string, items: readonly GeneralName[] | undefined, what: string) {
+  if (!Array.isArray(items) || !items.length) return fail(operation, "InvalidArgument", what + " needs at least one name");
+  const values: Asn1.Value[] = [];
+  for (const item of items) values.push(yield* generalName(operation, item));
+  return Result.ok(values);
+});
 
 /** Named BIT STRING with trailing zero bits removed, as DER requires. */
 function namedBits(operation: string, names: readonly string[], labels: readonly string[], what: string) {
@@ -240,12 +238,16 @@ export function extensionValues(
   });
 }
 
-/** Report DER writer failures as invalid arguments of `operation`. */
-export function settle<T>(operation: string, result: Result<T, Failure>): Result<T, CryptoError> {
+/** Keep `CryptoError`s and report DER failures as `kind` errors of `operation` (default: invalid argument). */
+export function settle<T>(
+  operation: string,
+  result: Result<T, Failure>,
+  kind: "InvalidArgument" | "InvalidKey" = "InvalidArgument",
+): Result<T, CryptoError> {
   if (result.ok) return result;
   const error: Failure = result.error;
   return Result.error(error instanceof CryptoError ? error
-    : new CryptoError({ operation, kind: "InvalidArgument", cause: error, message: `${operation}: ${error.message}` }));
+    : new CryptoError({ operation, kind, cause: error, message: `${operation}: ${error.message}` }));
 }
 
 /** RFC 5280 method 1 key identifier: SHA-1 of the subjectPublicKey BIT STRING contents. */

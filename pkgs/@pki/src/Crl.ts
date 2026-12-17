@@ -71,32 +71,30 @@ function relative(issuer: Uint8Array, rdn: Uint8Array) {
     Der.encode(A.sequence(...fields.map(field => A.raw(field.raw)), A.raw(rdn))));
 }
 
-function scopeOf(bytes: Uint8Array, issuer: Uint8Array) {
-  return Result.gen(function* () {
-    const directories: Uint8Array[] = [], uris: string[] = [];
-    let only: Scope["only"];
-    for (const field of yield* Der.parse(bytes).flatMap(root => sequence(root, 1, 2))) {
-      if (field.tag === 0xa0 && !only && !directories.length && !uris.length) {
-        const name = yield* Der.explicit(field, 0);
-        if (name.tag === 0xa1) {
-          const rdn = new Uint8Array(name.raw);
-          rdn[0] = 0x31;
-          directories.push(yield* relative(issuer, rdn));
-        } else if (name.tag === 0xa0) {
-          for (const item of yield* Der.children(name)) {
-            if (item.tag === 0xa4) directories.push((yield* Der.explicit(item, 4)).raw);
-            else if (item.tag === 0x86 && item.content.every(byte => byte < 128)) uris.push(new TextDecoder().decode(item.content));
-            else return Result.error(failure("Unsupported", "Unsupported issuing distribution point name"));
-          }
+const scopeOf = Result.fn(function* (bytes: Uint8Array, issuer: Uint8Array) {
+  const directories: Uint8Array[] = [], uris: string[] = [];
+  let only: Scope["only"];
+  for (const field of yield* Der.parse(bytes).flatMap(root => sequence(root, 1, 2))) {
+    if (field.tag === 0xa0 && !only && !directories.length && !uris.length) {
+      const name = yield* Der.explicit(field, 0);
+      if (name.tag === 0xa1) {
+        const rdn = new Uint8Array(name.raw);
+        rdn[0] = 0x31;
+        directories.push(yield* relative(issuer, rdn));
+      } else if (name.tag === 0xa0) {
+        for (const item of yield* Der.children(name)) {
+          if (item.tag === 0xa4) directories.push((yield* Der.explicit(item, 4)).raw);
+          else if (item.tag === 0x86 && item.content.every(byte => byte < 128)) uris.push(new TextDecoder().decode(item.content));
+          else return Result.error(failure("Unsupported", "Unsupported issuing distribution point name"));
         }
-        if (!directories.length && !uris.length) return malformed(name, "Missing issuing distribution point name");
-      } else if (!only && (field.tag === 0x81 || field.tag === 0x82) && field.content.length === 1 && field.content[0] === 255) {
-        only = field.tag === 0x81 ? "user" : "ca";
-      } else return Result.error(failure("Unsupported", "Unsupported issuing distribution point restriction"));
-    }
-    return Result.ok({ directories, uris, only });
-  });
-}
+      }
+      if (!directories.length && !uris.length) return malformed(name, "Missing issuing distribution point name");
+    } else if (!only && (field.tag === 0x81 || field.tag === 0x82) && field.content.length === 1 && field.content[0] === 255) {
+      only = field.tag === 0x81 ? "user" : "ca";
+    } else return Result.error(failure("Unsupported", "Unsupported issuing distribution point restriction"));
+  }
+  return Result.ok({ directories, uris, only });
+});
 
 /**
  * Whether the list covers `cert`: same issuer, matching CA or end-entity scope, and a matching

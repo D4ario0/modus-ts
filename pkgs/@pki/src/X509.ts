@@ -219,66 +219,64 @@ export interface Certificate {
   readonly canSign: boolean;
 }
 
-function decode(bytes: Uint8Array) {
-  return Result.gen(function* () {
-    const root = yield* Der.parse(bytes);
-    const [tbs, signatureId, signatureBits] = yield* sequence(root, 3);
-    const [algorithmId, params] = yield* sequence(signatureId, 1, 2);
-    const signatureAlgorithm = yield* Der.oid(algorithmId);
-    const bits = yield* Der.bitString(signatureBits);
-    if (!bits.bytes.length || bits.unusedBits) return Result.error(invalid("Invalid certificate signature"));
-    const fields = yield* sequence(tbs, 6, 10);
-    const start = fields[0].tag === 0xa0 ? 1 : 0;
-    let version: Certificate["version"] = 1;
-    if (start) {
-      const v = yield* Der.explicit(fields[0], 0).flatMap(Der.integer);
-      if (v !== 1n && v !== 2n) return Result.error(invalid("Invalid certificate version"));
-      version = v === 1n ? 2 : 3;
+const decode = Result.fn(function* (bytes: Uint8Array) {
+  const root = yield* Der.parse(bytes);
+  const [tbs, signatureId, signatureBits] = yield* sequence(root, 3);
+  const [algorithmId, params] = yield* sequence(signatureId, 1, 2);
+  const signatureAlgorithm = yield* Der.oid(algorithmId);
+  const bits = yield* Der.bitString(signatureBits);
+  if (!bits.bytes.length || bits.unusedBits) return Result.error(invalid("Invalid certificate signature"));
+  const fields = yield* sequence(tbs, 6, 10);
+  const start = fields[0].tag === 0xa0 ? 1 : 0;
+  let version: Certificate["version"] = 1;
+  if (start) {
+    const v = yield* Der.explicit(fields[0], 0).flatMap(Der.integer);
+    if (v !== 1n && v !== 2n) return Result.error(invalid("Invalid certificate version"));
+    version = v === 1n ? 2 : 3;
+  }
+  if (fields.length < start + 6) return Result.error(invalid("Incomplete TBSCertificate"));
+  const [serial, innerId, issuerName, validity, subjectName, spki, ...optional] = fields.slice(start);
+  if (!equals(innerId.raw, signatureId.raw)) return Result.error(invalid("Signature algorithms disagree"));
+  const number = yield* Der.integer(serial);
+  if (number < 0n) return Result.error(invalid("Negative certificate serial number"));
+  const issuer = yield* distinguishedName(issuerName, false);
+  const subject = yield* distinguishedName(subjectName, true);
+  const [from, to] = yield* sequence(validity, 2);
+  const notBefore = yield* time(from);
+  const notAfter = yield* time(to);
+  if (notAfter < notBefore) return Result.error(invalid("Reversed certificate validity"));
+  const [keyId] = yield* sequence(spki, 2);
+  const publicKeyAlgorithm = yield* sequence(keyId, 1, 2).flatMap(([oid]) => Der.oid(oid));
+  const key = Key.readPublic(spki.raw);
+  if (!key.ok && key.error.reason._tag !== "UnsupportedAlgorithm")
+    return Result.error(invalid("Invalid public key", key.error));
+  let i = 0;
+  // Issuer and subject unique IDs are IMPLICIT BIT STRINGs, in that order.
+  if (version >= 2) {
+    for (const tag of [0x81, 0x82]) {
+      if (optional[i]?.tag !== tag) continue;
+      const unique = optional[i++].content;
+      const unused = unique[0];
+      if (!unique.length || unused > 7 || (unique.length === 1 && unused !== 0) ||
+        (unique[unique.length - 1] & ((1 << unused) - 1)) !== 0)
+        return Result.error(invalid("Invalid unique identifier"));
     }
-    if (fields.length < start + 6) return Result.error(invalid("Incomplete TBSCertificate"));
-    const [serial, innerId, issuerName, validity, subjectName, spki, ...optional] = fields.slice(start);
-    if (!equals(innerId.raw, signatureId.raw)) return Result.error(invalid("Signature algorithms disagree"));
-    const number = yield* Der.integer(serial);
-    if (number < 0n) return Result.error(invalid("Negative certificate serial number"));
-    const issuer = yield* distinguishedName(issuerName, false);
-    const subject = yield* distinguishedName(subjectName, true);
-    const [from, to] = yield* sequence(validity, 2);
-    const notBefore = yield* time(from);
-    const notAfter = yield* time(to);
-    if (notAfter < notBefore) return Result.error(invalid("Reversed certificate validity"));
-    const [keyId] = yield* sequence(spki, 2);
-    const publicKeyAlgorithm = yield* sequence(keyId, 1, 2).flatMap(([oid]) => Der.oid(oid));
-    const key = Key.readPublic(spki.raw);
-    if (!key.ok && key.error.reason._tag !== "UnsupportedAlgorithm")
-      return Result.error(invalid("Invalid public key", key.error));
-    let i = 0;
-    // Issuer and subject unique IDs are IMPLICIT BIT STRINGs, in that order.
-    if (version >= 2) {
-      for (const tag of [0x81, 0x82]) {
-        if (optional[i]?.tag !== tag) continue;
-        const unique = optional[i++].content;
-        const unused = unique[0];
-        if (!unique.length || unused > 7 || (unique.length === 1 && unused !== 0) ||
-          (unique[unique.length - 1] & ((1 << unused) - 1)) !== 0)
-          return Result.error(invalid("Invalid unique identifier"));
-      }
-    }
-    const extended = version === 3 && optional[i]?.tag === 0xa3
-      ? yield* extensions(yield* Der.explicit(optional[i++], 3))
-      : { extensions: [], unhandledCritical: [] };
-    if (i !== optional.length) return Result.error(invalid("Unexpected TBSCertificate field"));
-    const { keyUsage } = extended as Extensions;
-    const canSign = !keyUsage || keyUsage.includes("digitalSignature") || keyUsage.includes("nonRepudiation");
-    const certificate: Certificate = {
-      version, serialNumber: number.toString(), issuer, subject,
-      issuerDer: issuerName.raw, subjectDer: subjectName.raw, notBefore, notAfter,
-      signatureAlgorithm, ...(params ? { signatureParameters: params.raw } : {}),
-      signature: bits.bytes, tbs: tbs.raw, der: root.raw, publicKeyAlgorithm, spki: spki.raw,
-      ...(key.ok ? { publicKey: key.value } : {}), ...extended, canSign,
-    };
-    return Result.ok(certificate);
-  });
-}
+  }
+  const extended = version === 3 && optional[i]?.tag === 0xa3
+    ? yield* extensions(yield* Der.explicit(optional[i++], 3))
+    : { extensions: [], unhandledCritical: [] };
+  if (i !== optional.length) return Result.error(invalid("Unexpected TBSCertificate field"));
+  const { keyUsage } = extended as Extensions;
+  const canSign = !keyUsage || keyUsage.includes("digitalSignature") || keyUsage.includes("nonRepudiation");
+  const certificate: Certificate = {
+    version, serialNumber: number.toString(), issuer, subject,
+    issuerDer: issuerName.raw, subjectDer: subjectName.raw, notBefore, notAfter,
+    signatureAlgorithm, ...(params ? { signatureParameters: params.raw } : {}),
+    signature: bits.bytes, tbs: tbs.raw, der: root.raw, publicKeyAlgorithm, spki: spki.raw,
+    ...(key.ok ? { publicKey: key.value } : {}), ...extended, canSign,
+  };
+  return Result.ok(certificate);
+});
 
 /**
  * Read one DER certificate or PEM CERTIFICATE block. Extensions this module understands are

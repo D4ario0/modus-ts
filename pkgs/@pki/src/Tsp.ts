@@ -298,43 +298,41 @@ function generalizedTime(element: Der.Element): Result<number, Failure> {
   return Result.ok(date.getTime() / 1000 + (fraction ? Number("0." + fraction) : 0));
 }
 
-function tstInfo(bytes: Uint8Array): Result<TstInfo, Failure> {
-  return Result.gen(function* () {
-    const fields = yield* Der.parse(bytes).flatMap(root => sequence(root, 5, 10));
-    if ((yield* Der.integer(fields[0])) !== 1n) return fail("Unsupported", "Expected TSTInfo version 1");
-    const policy = yield* Der.oid(fields[1]);
-    const [algorithm, hashed] = yield* sequence(fields[2], 2);
-    const [hashOid] = yield* sequence(algorithm, 1, 2);
-    const hashAlgorithm = yield* Der.oid(hashOid);
-    const hashedMessage = yield* Der.octets(hashed);
-    const serial = yield* Der.integer(fields[3]);
-    if (serial < 0n) return fail("Malformed", "Negative serial number");
-    const time = yield* generalizedTime(fields[4]);
-    let i = 5, accuracy: number | undefined, ordering = false, nonce: bigint | undefined, tsa: X509.GeneralName | undefined;
-    if (fields[i]?.tag === 0x30) {
-      let total = 0;
-      for (const part of yield* Der.children(fields[i++])) {
-        const scale = part.tag === 2 ? 1 : part.tag === 0x80 ? 1e-3 : part.tag === 0x81 ? 1e-6 : 0;
-        if (!scale || part.content.length > 6) return fail("Malformed", "Invalid accuracy");
-        total += Number(toBigInt(part.content)) * scale;
-      }
-      accuracy = total;
+const tstInfo = Result.fn(function* (bytes: Uint8Array) {
+  const fields = yield* Der.parse(bytes).flatMap(root => sequence(root, 5, 10));
+  if ((yield* Der.integer(fields[0])) !== 1n) return fail("Unsupported", "Expected TSTInfo version 1");
+  const policy = yield* Der.oid(fields[1]);
+  const [algorithm, hashed] = yield* sequence(fields[2], 2);
+  const [hashOid] = yield* sequence(algorithm, 1, 2);
+  const hashAlgorithm = yield* Der.oid(hashOid);
+  const hashedMessage = yield* Der.octets(hashed);
+  const serial = yield* Der.integer(fields[3]);
+  if (serial < 0n) return fail("Malformed", "Negative serial number");
+  const time = yield* generalizedTime(fields[4]);
+  let i = 5, accuracy: number | undefined, ordering = false, nonce: bigint | undefined, tsa: X509.GeneralName | undefined;
+  if (fields[i]?.tag === 0x30) {
+    let total = 0;
+    for (const part of yield* Der.children(fields[i++])) {
+      const scale = part.tag === 2 ? 1 : part.tag === 0x80 ? 1e-3 : part.tag === 0x81 ? 1e-6 : 0;
+      if (!scale || part.content.length > 6) return fail("Malformed", "Invalid accuracy");
+      total += Number(toBigInt(part.content)) * scale;
     }
-    if (fields[i]?.tag === 1) ordering = fields[i++].content[0] === 0xff;
-    if (fields[i]?.tag === 2) nonce = yield* Der.integer(fields[i++]);
-    if (fields[i]?.tag === 0xa0) {
-      const name = generalName(yield* Der.explicit(fields[i++], 0));
-      if (!name.ok) return fail("Malformed", "Invalid TSA name", name.error);
-      tsa = name.value;
-    }
-    if (fields[i]?.tag === 0xa1) i++;
-    if (i !== fields.length) return fail("Malformed", "Unexpected TSTInfo field");
-    return Result.ok({
-      policy, hashAlgorithm, hashedMessage, serialNumber: serial.toString(), time, ordering,
-      ...(accuracy !== undefined ? { accuracy } : {}), ...(nonce !== undefined ? { nonce } : {}), ...(tsa ? { tsa } : {}),
-    });
+    accuracy = total;
+  }
+  if (fields[i]?.tag === 1) ordering = fields[i++].content[0] === 0xff;
+  if (fields[i]?.tag === 2) nonce = yield* Der.integer(fields[i++]);
+  if (fields[i]?.tag === 0xa0) {
+    tsa = yield* generalName(yield* Der.explicit(fields[i++], 0)).mapError(
+      (cause) => new TspError({ reason: "Malformed", message: "Invalid TSA name", cause }),
+    );
+  }
+  if (fields[i]?.tag === 0xa1) i++;
+  if (i !== fields.length) return fail("Malformed", "Unexpected TSTInfo field");
+  return Result.ok({
+    policy, hashAlgorithm, hashedMessage, serialNumber: serial.toString(), time, ordering,
+    ...(accuracy !== undefined ? { accuracy } : {}), ...(nonce !== undefined ? { nonce } : {}), ...(tsa ? { tsa } : {}),
   });
-}
+});
 
 /**
  * Read a time-stamp token: a CMS ContentInfo holding a TSTInfo, as found in a response or
@@ -522,14 +520,12 @@ export function respond(der: Uint8Array, authority: Authority, options: RespondO
 }
 
 /** Drop the certificates field from our own DER SignedData. */
-function withoutCertificates(der: Uint8Array) {
-  return Result.gen(function* () {
-    const [type, wrapper] = yield* Der.parse(der).flatMap(root => sequence(root, 2));
-    const fields = yield* Der.explicit(wrapper, 0).flatMap(Der.children);
-    return Der.encode(Asn1.sequence(Asn1.raw(type.raw), Asn1.explicit(0, Asn1.sequence(
-      ...fields.filter(field => field.tag !== 0xa0).map(field => Asn1.raw(field.raw))))));
-  });
-}
+const withoutCertificates = Result.fn(function* (der: Uint8Array) {
+  const [type, wrapper] = yield* Der.parse(der).flatMap(root => sequence(root, 2));
+  const fields = yield* Der.explicit(wrapper, 0).flatMap(Der.children);
+  return Der.encode(Asn1.sequence(Asn1.raw(type.raw), Asn1.explicit(0, Asn1.sequence(
+    ...fields.filter(field => field.tag !== 0xa0).map(field => Asn1.raw(field.raw))))));
+});
 
 /**
  * Read the signature time-stamp tokens (id-aa-signatureTimeStampToken) in a signer's unsigned
@@ -576,9 +572,10 @@ export function signatureTimestamps(info: Cms.SignerInfo): Result<readonly Token
  */
 export function attach(signedDer: Uint8Array, token: Uint8Array, signer = 0): Result<Uint8Array<ArrayBuffer>, TspError> {
   return settle(Result.gen(function* () {
-    const parsed = Der.parse(signedDer);
-    if (!parsed.ok) return fail("InvalidArgument", "attach needs DER input", parsed.error);
-    const [type, wrapper] = yield* sequence(parsed.value, 2);
+    const parsed = yield* Der.parse(signedDer).mapError(
+      (cause) => new TspError({ reason: "InvalidArgument", message: "attach needs DER input", cause }),
+    );
+    const [type, wrapper] = yield* sequence(parsed, 2);
     const fields = yield* Der.explicit(wrapper, 0).flatMap(Der.children);
     const infos = yield* Der.children(fields[fields.length - 1]);
     if (!Number.isSafeInteger(signer) || !infos[signer]) return fail("InvalidArgument", "No such signer");

@@ -1,6 +1,7 @@
 /** Shared, password-integrity PFX reader. @internal */
 import { Result } from "modus.ts/Result";
-import { CryptoError, fail } from "@modus.ts/crypto/internal";
+import type { Redacted } from "modus.ts/Redacted";
+import { CryptoError, fail, unredact } from "@modus.ts/crypto/internal";
 import * as Der from "../Der.ts";
 import { deriveKey } from "./kdf.ts";
 import { sha1, sha256, verify } from "./primitives.ts";
@@ -28,43 +29,39 @@ export interface Contents {
 
 const embedded = (data: Uint8Array) => Der.parse(data, { encoding: "ber" });
 
-function contentInfo(element: Der.Element) {
-  return Result.gen(function* () {
-    const [type, wrapper] = yield* sequence(element, 2);
-    const oid = yield* Der.oid(type);
-    const content = yield* Der.explicit(wrapper, 0);
-    return Result.ok({ oid, content });
-  });
-}
+const contentInfo = Result.fn(function* (element: Der.Element) {
+  const [type, wrapper] = yield* sequence(element, 2);
+  const oid = yield* Der.oid(type);
+  const content = yield* Der.explicit(wrapper, 0);
+  return Result.ok({ oid, content });
+});
 
-function attributes(set?: Der.Element) {
-  return Result.gen(function* () {
-    const info: { friendlyName?: string; localKeyId?: Uint8Array } = {};
-    if (!set) return Result.ok(info);
-    if (set.tag !== 0x31) return invalid("Expected bag attributes");
-    const list = yield* Der.children(set);
-    for (const attribute of list) {
-      const [id, values] = yield* sequence(attribute, 2);
-      const oid = yield* Der.oid(id);
-      if (values.tag !== 0x31) return invalid("Expected attribute values");
-      if (oid !== Oid.friendlyName && oid !== Oid.localKeyId) continue;
-      const entries = yield* Der.children(values);
-      if (entries.length !== 1) return invalid("Expected one attribute value");
-      const [value] = entries;
-      if (oid === Oid.localKeyId) {
-        if (info.localKeyId) return invalid("Duplicate localKeyId");
-        info.localKeyId = new Uint8Array(yield* Der.octets(value));
-      } else {
-        if (value.tag !== 30 || info.friendlyName !== undefined) return invalid("Invalid friendlyName");
-        info.friendlyName = yield* Result.try(
-          () => new TextDecoder("utf-16be", { fatal: true }).decode(value.content),
-          () => new Der.MalformedDer({ offset: value.offset, message: "Malformed BMPString" }),
-        );
-      }
+const attributes = Result.fn(function* (set?: Der.Element) {
+  const info: { friendlyName?: string; localKeyId?: Uint8Array } = {};
+  if (!set) return Result.ok(info);
+  if (set.tag !== 0x31) return invalid("Expected bag attributes");
+  const list = yield* Der.children(set);
+  for (const attribute of list) {
+    const [id, values] = yield* sequence(attribute, 2);
+    const oid = yield* Der.oid(id);
+    if (values.tag !== 0x31) return invalid("Expected attribute values");
+    if (oid !== Oid.friendlyName && oid !== Oid.localKeyId) continue;
+    const entries = yield* Der.children(values);
+    if (entries.length !== 1) return invalid("Expected one attribute value");
+    const [value] = entries;
+    if (oid === Oid.localKeyId) {
+      if (info.localKeyId) return invalid("Duplicate localKeyId");
+      info.localKeyId = new Uint8Array(yield* Der.octets(value));
+    } else {
+      if (value.tag !== 30 || info.friendlyName !== undefined) return invalid("Invalid friendlyName");
+      info.friendlyName = yield* Result.try(
+        () => new TextDecoder("utf-16be", { fatal: true }).decode(value.content),
+        () => new Der.MalformedDer({ offset: value.offset, message: "Malformed BMPString" }),
+      );
     }
-    return Result.ok(info);
-  });
-}
+  }
+  return Result.ok(info);
+});
 
 // CMS encryptedContent is [0] IMPLICIT OCTET STRING, possibly chunked in BER.
 function encryptedBytes(element: Der.Element) {
@@ -77,29 +74,27 @@ function encryptedBytes(element: Der.Element) {
 
 // Native readers can accept a PFX without integrity protection. Require the
 // same authenticated envelope and MAC work limit before either implementation.
-function envelope(bytes: Uint8Array, rounds: ReturnType<typeof roundBudget>) {
-  return Result.gen(function* () {
-    const pfx = yield* embedded(bytes);
-    const [version, auth, mac] = yield* sequence(pfx, 3);
-    if ((yield* Der.integer(version)) !== 3n) return invalid("Expected PFX version 3");
-    const safe = yield* contentInfo(auth);
-    if (safe.oid !== Oid.data) return unsupported(safe.oid);
-    const data = yield* Der.octets(safe.content);
-    const [digest, s, count] = yield* sequence(mac, 2, 3);
-    const [identifier, expected] = yield* sequence(digest, 2);
-    const [id, params] = yield* sequence(identifier, 1, 2);
-    const oid = yield* Der.oid(id);
-    const hash = oid === Oid.sha1 ? sha1 : oid === Oid.sha256 ? sha256 : undefined;
-    if (!hash) return unsupported(oid);
-    if (params && params.tag !== 5) return invalid("Invalid MAC digest parameters");
-    const salt = yield* Der.octets(s);
-    const tag = yield* Der.octets(expected);
-    const iterations = yield* rounds(count, 1);
-    if (salt.length > 65536) return invalid("MAC salt too large");
-    if (tag.length !== hash.outputLen) return invalid("Invalid MAC length");
-    return Result.ok({ hash, salt, iterations, data, tag });
-  });
-}
+const envelope = Result.fn(function* (bytes: Uint8Array, rounds: ReturnType<typeof roundBudget>) {
+  const pfx = yield* embedded(bytes);
+  const [version, auth, mac] = yield* sequence(pfx, 3);
+  if ((yield* Der.integer(version)) !== 3n) return invalid("Expected PFX version 3");
+  const safe = yield* contentInfo(auth);
+  if (safe.oid !== Oid.data) return unsupported(safe.oid);
+  const data = yield* Der.octets(safe.content);
+  const [digest, s, count] = yield* sequence(mac, 2, 3);
+  const [identifier, expected] = yield* sequence(digest, 2);
+  const [id, params] = yield* sequence(identifier, 1, 2);
+  const oid = yield* Der.oid(id);
+  const hash = oid === Oid.sha1 ? sha1 : oid === Oid.sha256 ? sha256 : undefined;
+  if (!hash) return unsupported(oid);
+  if (params && params.tag !== 5) return invalid("Invalid MAC digest parameters");
+  const salt = yield* Der.octets(s);
+  const tag = yield* Der.octets(expected);
+  const iterations = yield* rounds(count, 1);
+  if (salt.length > 65536) return invalid("MAC salt too large");
+  if (tag.length !== hash.outputLen) return invalid("Invalid MAC length");
+  return Result.ok({ hash, salt, iterations, data, tag });
+});
 
 function parseError(error: CryptoError | Der.MalformedDer) {
   return error instanceof CryptoError ? error : new CryptoError({
@@ -117,7 +112,8 @@ export function checkEnvelope(bytes: Uint8Array, password: string) {
 }
 
 export function reader(provider: Provider) {
-  return function parse(bytes: Uint8Array, password: string | null): Result<Contents, CryptoError> {
+  return function parse(bytes: Uint8Array, secret: string | Redacted<string> | null): Result<Contents, CryptoError> {
+    const password = unredact(secret);
     if (inputTooLarge(bytes, password))
       return invalid("PKCS#12 input too large");
     const { rounds, decrypt } = derivations(provider, password);

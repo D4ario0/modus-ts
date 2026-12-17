@@ -1,5 +1,6 @@
 import { Result } from "modus.ts/Result";
 import * as Hex from "modus.ts/Hex";
+import type { Redacted } from "modus.ts/Redacted";
 import type { CryptoError } from "@modus.ts/crypto/CryptoError";
 import { fail } from "@modus.ts/crypto/internal";
 import * as Key from "../Key.ts";
@@ -96,8 +97,8 @@ export function selectIdentity(contents: Contents, now: number): Result<Identity
   });
 }
 
-export function identityReader(read: (bytes: Uint8Array, password: string) => Result<Contents, CryptoError>) {
-  return (bytes: Uint8Array, password: string, now: number): Result<Identity, CryptoError> => {
+export function identityReader(read: (bytes: Uint8Array, password: string | Redacted<string>) => Result<Contents, CryptoError>) {
+  return (bytes: Uint8Array, password: string | Redacted<string>, now: number): Result<Identity, CryptoError> => {
     if (!Number.isFinite(now)) return invalidTime();
     return read(bytes, password).flatMap(contents => {
       try {

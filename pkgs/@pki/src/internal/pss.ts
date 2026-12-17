@@ -27,15 +27,13 @@ export const hashOids: Record<Hash, string> = {
 const hashes = new Map(Object.entries(hashOids).map(([hash, oid]) => [oid, hash as Hash]));
 const unsupported = (operation: string, what: string) => fail(operation, "UnsupportedAlgorithm", "Unsupported " + what);
 
-function hashAlgorithm(element: Der.Element, operation: string) {
-  return Result.gen(function* () {
-    const [id, params] = yield* sequence(element, 1, 2);
-    if (params && params.tag !== 5) return malformed(params, "Unexpected hash parameters");
-    const oid = yield* Der.oid(id);
-    const hash = hashes.get(oid);
-    return hash ? Result.ok(hash) : unsupported(operation, "hash " + oid);
-  });
-}
+const hashAlgorithm = Result.fn(function* (element: Der.Element, operation: string) {
+  const [id, params] = yield* sequence(element, 1, 2);
+  if (params && params.tag !== 5) return malformed(params, "Unexpected hash parameters");
+  const oid = yield* Der.oid(id);
+  const hash = hashes.get(oid);
+  return hash ? Result.ok(hash) : unsupported(operation, "hash " + oid);
+});
 
 /** Read RSASSA-PSS-params. */
 export function pssParameters(element: Der.Element, operation: string): Result<PssParameters, Failure> {

@@ -1,7 +1,8 @@
 /** The RFC 7292 password KDF, exported as `Pkcs12.deriveKey`. @internal */
 import * as Num from "modus.ts/Num";
 import { Result } from "modus.ts/Result";
-import { CryptoError, fail } from "@modus.ts/crypto/internal";
+import type { Redacted } from "modus.ts/Redacted";
+import { CryptoError, fail, unredact } from "@modus.ts/crypto/internal";
 import { sha1, sha256, type Hasher } from "./primitives.ts";
 
 /** Parameters for {@link deriveKey}, normally read from the PFX being opened. */
@@ -41,7 +42,8 @@ export interface DeriveOptions {
  * ```
  * @category key derivation
  */
-export function deriveKey(hash: Hasher, password: string | null, options: DeriveOptions): Result<Uint8Array, CryptoError> {
+export function deriveKey(hash: Hasher, secret: string | Redacted<string> | null, options: DeriveOptions): Result<Uint8Array, CryptoError> {
+  const password = unredact(secret);
   const operation = "Pkcs12.deriveKey";
   if (hash !== sha1 && hash !== sha256) return fail(operation, "UnsupportedAlgorithm", "Expected SHA-1 or SHA-256");
   const { salt, purpose, iterations, length } = options;

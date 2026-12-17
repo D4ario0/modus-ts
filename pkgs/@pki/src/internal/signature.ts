@@ -150,48 +150,46 @@ export function verifySigned(operation: string, certificate: Signed, issuer: Cer
   });
 }
 
-function check(operation: string, certificate: Signed, key: Key.PublicKey | undefined, options: VerifyOptions) {
-  return Result.gen(async function* () {
-    if (!key) return fail(operation, "UnsupportedAlgorithm", "Unsupported issuer key algorithm");
-    const plan = yield* scheme(operation, certificate);
-    if (plan.kind !== "ed25519" && plan.hash === "SHA-1" && (plan.kind === "ecdsa" || !options.allowSha1))
-      return fail(operation, "UnsupportedAlgorithm", "SHA-1 signatures are not accepted");
-    const wrongKey = () => fail(operation, "InvalidKey", "Issuer key cannot make this signature");
-    const { tbs, signature } = certificate;
-    if (plan.kind === "ed25519") {
-      if (key.type !== "Ed25519") return wrongKey();
-      return Signature.verify("Ed25519", key.key, tbs, signature);
+const check = Result.fn(async function* (operation: string, certificate: Signed, key: Key.PublicKey | undefined, options: VerifyOptions) {
+  if (!key) return fail(operation, "UnsupportedAlgorithm", "Unsupported issuer key algorithm");
+  const plan = yield* scheme(operation, certificate);
+  if (plan.kind !== "ed25519" && plan.hash === "SHA-1" && (plan.kind === "ecdsa" || !options.allowSha1))
+    return fail(operation, "UnsupportedAlgorithm", "SHA-1 signatures are not accepted");
+  const wrongKey = () => fail(operation, "InvalidKey", "Issuer key cannot make this signature");
+  const { tbs, signature } = certificate;
+  if (plan.kind === "ed25519") {
+    if (key.type !== "Ed25519") return wrongKey();
+    return Signature.verify("Ed25519", key.key, tbs, signature);
+  }
+  if (plan.kind === "ecdsa") {
+    if (key.type !== "EC") return wrongKey();
+    if (options.ecdsa === "web") {
+      const raw = rawEcdsa(signature, sizes[key.curve]);
+      if (!raw) return Result.ok(false);
+      const web = yield* provide(operation, options.provider);
+      const spki = yield* Key.toSpki(key);
+      const algorithm = { name: "ECDSA", namedCurve: key.curve };
+      const imported = yield* native(operation, () => web.subtle.importKey("spki", spki, algorithm, false, ["verify"]));
+      return native(operation, () => web.subtle.verify({ name: "ECDSA", hash: plan.hash }, imported, raw, input(tbs)));
     }
-    if (plan.kind === "ecdsa") {
-      if (key.type !== "EC") return wrongKey();
-      if (options.ecdsa === "web") {
-        const raw = rawEcdsa(signature, sizes[key.curve]);
-        if (!raw) return Result.ok(false);
-        const web = yield* provide(operation, options.provider);
-        const spki = yield* Key.toSpki(key);
-        const algorithm = { name: "ECDSA", namedCurve: key.curve };
-        const imported = yield* native(operation, () => web.subtle.importKey("spki", spki, algorithm, false, ["verify"]));
-        return native(operation, () => web.subtle.verify({ name: "ECDSA", hash: plan.hash }, imported, raw, input(tbs)));
-      }
-      if (options.ecdsa !== undefined && options.ecdsa !== "sync") return fail(operation, "InvalidArgument", 'ecdsa is "sync" or "web"');
-      return Signature.verify(signers[key.curve], key.point, tbs, signature,
-        { hash: plan.hash as Exclude<Hash, "SHA-1">, format: "der" });
-    }
-    if (key.type !== "RSA" && key.type !== "RSA-PSS") return wrongKey();
-    if (plan.kind === "pkcs1" && key.type === "RSA-PSS") return wrongKey();
-    if (plan.kind === "pss") {
-      if (plan.mgfHash !== plan.hash) return fail(operation, "UnsupportedAlgorithm", "RSA-PSS with a different MGF1 hash");
-      const limits = key.type === "RSA-PSS" ? key.parameters : undefined;
-      if (limits && (limits.hash !== plan.hash || limits.mgfHash !== plan.mgfHash || plan.saltLength < limits.saltLength))
-        return wrongKey();
-    }
-    // Web Crypto only imports rsaEncryption keys, so present RSA-PSS keys as plain RSA.
-    const spki = yield* Key.toSpki({ type: "RSA", modulus: key.modulus, exponent: key.exponent });
-    const web = yield* provide(operation, options.provider);
-    const name = plan.kind === "pss" ? "RSA-PSS" : "RSASSA-PKCS1-v1_5";
-    const imported = yield* native(operation, () =>
-      web.subtle.importKey("spki", spki, { name, hash: plan.hash }, false, ["verify"]));
-    const params = plan.kind === "pss" ? { name, saltLength: plan.saltLength } : { name };
-    return native(operation, () => web.subtle.verify(params, imported, input(signature), input(tbs)));
-  });
-}
+    if (options.ecdsa !== undefined && options.ecdsa !== "sync") return fail(operation, "InvalidArgument", 'ecdsa is "sync" or "web"');
+    return Signature.verify(signers[key.curve], key.point, tbs, signature,
+      { hash: plan.hash as Exclude<Hash, "SHA-1">, format: "der" });
+  }
+  if (key.type !== "RSA" && key.type !== "RSA-PSS") return wrongKey();
+  if (plan.kind === "pkcs1" && key.type === "RSA-PSS") return wrongKey();
+  if (plan.kind === "pss") {
+    if (plan.mgfHash !== plan.hash) return fail(operation, "UnsupportedAlgorithm", "RSA-PSS with a different MGF1 hash");
+    const limits = key.type === "RSA-PSS" ? key.parameters : undefined;
+    if (limits && (limits.hash !== plan.hash || limits.mgfHash !== plan.mgfHash || plan.saltLength < limits.saltLength))
+      return wrongKey();
+  }
+  // Web Crypto only imports rsaEncryption keys, so present RSA-PSS keys as plain RSA.
+  const spki = yield* Key.toSpki({ type: "RSA", modulus: key.modulus, exponent: key.exponent });
+  const web = yield* provide(operation, options.provider);
+  const name = plan.kind === "pss" ? "RSA-PSS" : "RSASSA-PKCS1-v1_5";
+  const imported = yield* native(operation, () =>
+    web.subtle.importKey("spki", spki, { name, hash: plan.hash }, false, ["verify"]));
+  const params = plan.kind === "pss" ? { name, saltLength: plan.saltLength } : { name };
+  return native(operation, () => web.subtle.verify(params, imported, input(signature), input(tbs)));
+});

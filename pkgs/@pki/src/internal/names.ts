@@ -6,30 +6,28 @@ import type { Certificate, GeneralName, NameConstraints } from "../X509.ts";
 import { sequence } from "./asn1.ts";
 
 // Keep RDN boundaries and attribute types. A rendered DN can contain escaped separators.
-function directory(bytes: Uint8Array) {
-  return Result.gen(function* () {
-    const rdns: string[] = [], emails: string[] = [];
-    for (const set of yield* Der.parse(bytes).flatMap(Der.children)) {
-      const attributes: string[] = [];
-      for (const item of yield* Der.children(set)) {
-        const [type, value] = yield* sequence(item, 2);
-        const oid = yield* Der.oid(type);
-        let encoded = "#" + Hex.encode(value.raw);
-        if (oid === "1.2.840.113549.1.9.1") emails.push(new TextDecoder().decode(value.content));
-        // Unknown attribute matching rules fall back to exact DER equality.
-        if ((/^2\.5\.4\.(3|4|5|6|7|8|9|10|11|12|41|42|43|44|46|65)$/.test(oid) ||
-          oid === "0.9.2342.19200300.100.1.25") && [12, 19, 22, 30].includes(value.tag)) {
-          const decoded = Result.try(() => new TextDecoder(value.tag === 30 ? "utf-16be" : "utf-8",
-            { fatal: true, ignoreBOM: true }).decode(value.content));
-          if (decoded.ok) encoded = "=" + decoded.value.normalize("NFKC").trim().replace(/ +/g, " ").toLowerCase();
-        }
-        attributes.push(oid + encoded);
+const directory = Result.fn(function* (bytes: Uint8Array) {
+  const rdns: string[] = [], emails: string[] = [];
+  for (const set of yield* Der.parse(bytes).flatMap(Der.children)) {
+    const attributes: string[] = [];
+    for (const item of yield* Der.children(set)) {
+      const [type, value] = yield* sequence(item, 2);
+      const oid = yield* Der.oid(type);
+      let encoded = "#" + Hex.encode(value.raw);
+      if (oid === "1.2.840.113549.1.9.1") emails.push(new TextDecoder().decode(value.content));
+      // Unknown attribute matching rules fall back to exact DER equality.
+      if ((/^2\.5\.4\.(3|4|5|6|7|8|9|10|11|12|41|42|43|44|46|65)$/.test(oid) ||
+        oid === "0.9.2342.19200300.100.1.25") && [12, 19, 22, 30].includes(value.tag)) {
+        const decoded = Result.try(() => new TextDecoder(value.tag === 30 ? "utf-16be" : "utf-8",
+          { fatal: true, ignoreBOM: true }).decode(value.content));
+        if (decoded.ok) encoded = "=" + decoded.value.normalize("NFKC").trim().replace(/ +/g, " ").toLowerCase();
       }
-      rdns.push(JSON.stringify(attributes.sort()));
+      attributes.push(oid + encoded);
     }
-    return Result.ok({ rdns, emails });
-  });
-}
+    rdns.push(JSON.stringify(attributes.sort()));
+  }
+  return Result.ok({ rdns, emails });
+});
 
 // X509.parse writes canonical addresses and ranges. Anything else cannot be evaluated.
 function inNetwork(ip: string, range: string) {

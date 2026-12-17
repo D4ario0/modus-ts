@@ -25,13 +25,15 @@ import * as Num from "modus.ts/Num";
 import { equals, toBigInt } from "modus.ts/Bytes";
 import { Result, type AsyncResult } from "modus.ts/Result";
 import { CryptoError } from "@modus.ts/crypto/CryptoError";
-import { fail, native, provide } from "@modus.ts/crypto/internal";
+import type { Redacted } from "modus.ts/Redacted";
+import { fail, native, provide, unredact } from "@modus.ts/crypto/internal";
 import * as Asn1 from "./Asn1.ts";
 import * as Der from "./Der.ts";
 import * as Pem from "./Pem.ts";
 import { malformed, positive, sequence } from "./internal/asn1.ts";
 import { Oid } from "./internal/oid.ts";
 import { derivations, pbes2Encrypt, portable, withWebPbkdf2, type Provider } from "./internal/pbe.ts";
+import { settle as settleDer } from "./internal/build.ts";
 import { hashOids, pssParameters, type Hash, type PssParameters } from "./internal/pss.ts";
 import { KeyAgreement, Signature, uncompressedPoint } from "./internal/primitives.ts";
 
@@ -69,8 +71,8 @@ export interface PrivateKey {
 
 /** Options for {@link readPrivate}. */
 export interface ReadOptions {
-  /** Password of an encrypted PKCS#8 key, as UTF-8. Ignored for unencrypted keys. */
-  readonly password?: string;
+  /** Password of an encrypted PKCS#8 key, as UTF-8, plain or wrapped in `Redacted`. Ignored for unencrypted keys. */
+  readonly password?: string | Redacted<string>;
 }
 
 /** Options for {@link encryptPkcs8}. */
@@ -97,40 +99,32 @@ const unsupported = (operation: string, what: string) => fail(operation, "Unsupp
 const mismatch = (operation: string) => fail(operation, "InvalidKey", "Public key does not match the private key");
 
 /** Settle decoding failures as InvalidKey errors of `operation`. */
-function settle<T>(operation: string, result: Result<T, Failure>): Result<T, CryptoError> {
-  if (result.ok) return result;
-  const { error } = result;
-  return Result.error(error instanceof CryptoError ? error : new CryptoError({
-    operation, kind: "InvalidKey", cause: error, message: `${operation}: ${error.message}`,
-  }));
-}
+const settle = <T>(operation: string, result: Result<T, Failure>) => settleDer(operation, result, "InvalidKey");
 
-function algorithmOf(element: Der.Element, operation: string): Result<Algorithm, Failure> {
-  return Result.gen(function* () {
-    const [id, params] = yield* sequence(element, 1, 2);
-    const oid = yield* Der.oid(id);
-    switch (oid) {
-      case Oid.rsaEncryption:
-        if (params && params.tag !== 5) return malformed(params, "Unexpected rsaEncryption parameters");
-        return Result.ok({ type: "RSA" } as const);
-      case Oid.rsaPss:
-        if (!params) return Result.ok({ type: "RSA-PSS" } as const);
-        return Result.ok({ type: "RSA-PSS", parameters: yield* pssParameters(params, operation) } as const);
-      case Oid.ecPublicKey: {
-        if (params?.tag !== 6) return unsupported(operation, "EC parameters: only named curves are supported");
-        const named = yield* Der.oid(params);
-        const curve = curves.get(named);
-        return curve ? Result.ok({ type: "EC", curve } as const) : unsupported(operation, "curve " + named);
-      }
-      case Oid.ed25519:
-      case Oid.x25519:
-        if (params) return malformed(params, "Unexpected key algorithm parameters");
-        return Result.ok({ type: oid === Oid.ed25519 ? "Ed25519" : "X25519" } as const);
-      default:
-        return unsupported(operation, "key algorithm " + oid);
+const algorithmOf = Result.fn(function* (element: Der.Element, operation: string) {
+  const [id, params] = yield* sequence(element, 1, 2);
+  const oid = yield* Der.oid(id);
+  switch (oid) {
+    case Oid.rsaEncryption:
+      if (params && params.tag !== 5) return malformed(params, "Unexpected rsaEncryption parameters");
+      return Result.ok({ type: "RSA" } as const);
+    case Oid.rsaPss:
+      if (!params) return Result.ok({ type: "RSA-PSS" } as const);
+      return Result.ok({ type: "RSA-PSS", parameters: yield* pssParameters(params, operation) } as const);
+    case Oid.ecPublicKey: {
+      if (params?.tag !== 6) return unsupported(operation, "EC parameters: only named curves are supported");
+      const named = yield* Der.oid(params);
+      const curve = curves.get(named);
+      return curve ? Result.ok({ type: "EC", curve } as const) : unsupported(operation, "curve " + named);
     }
-  });
-}
+    case Oid.ed25519:
+    case Oid.x25519:
+      if (params) return malformed(params, "Unexpected key algorithm parameters");
+      return Result.ok({ type: oid === Oid.ed25519 ? "Ed25519" : "X25519" } as const);
+    default:
+      return unsupported(operation, "key algorithm " + oid);
+  }
+});
 
 function rsaSizes(element: Der.Element, modulus: Uint8Array, exponent: Uint8Array) {
   if (modulus.length * 8 > MAX_RSA_BITS) return malformed(element, "RSA modulus is too large");
@@ -139,34 +133,30 @@ function rsaSizes(element: Der.Element, modulus: Uint8Array, exponent: Uint8Arra
   return Result.ok(undefined);
 }
 
-function rsaPublic(element: Der.Element) {
-  return Result.gen(function* () {
-    const [n, e] = yield* sequence(element, 2);
-    const modulus = yield* positive(n);
-    const exponent = yield* positive(e);
-    yield* rsaSizes(element, modulus, exponent);
-    return Result.ok({ modulus: new Uint8Array(modulus), exponent: new Uint8Array(exponent) });
-  });
-}
+const rsaPublic = Result.fn(function* (element: Der.Element) {
+  const [n, e] = yield* sequence(element, 2);
+  const modulus = yield* positive(n);
+  const exponent = yield* positive(e);
+  yield* rsaSizes(element, modulus, exponent);
+  return Result.ok({ modulus: new Uint8Array(modulus), exponent: new Uint8Array(exponent) });
+});
 
 /** Read a two-prime RSAPrivateKey and check that its components belong together. */
-function rsaPrivate(element: Der.Element, operation: string) {
-  return Result.gen(function* () {
-    const fields = yield* sequence(element, 9);
-    if ((yield* Der.integer(fields[0])) !== 0n) return malformed(element, "Only two-prime RSA private keys are supported");
-    const values: Uint8Array[] = [];
-    for (let i = 1; i < 9; i++) values.push(yield* positive(fields[i]));
-    const [modulus, exponent] = values;
-    yield* rsaSizes(element, modulus, exponent);
-    const [n, e, d, p, q, dp, dq, qi] = values.map(toBigInt);
-    const consistent = p > 1n && q > 1n && n === p * q && d < n && dp === d % (p - 1n) && dq === d % (q - 1n) &&
-      (e * dp) % (p - 1n) === 1n && (e * dq) % (q - 1n) === 1n && qi < p && (qi * q) % p === 1n;
-    if (!consistent) return fail(operation, "InvalidKey", "Inconsistent RSA private key");
-    return Result.ok({
-      modulus: new Uint8Array(modulus), exponent: new Uint8Array(exponent), secret: new Uint8Array(element.raw),
-    });
+const rsaPrivate = Result.fn(function* (element: Der.Element, operation: string) {
+  const fields = yield* sequence(element, 9);
+  if ((yield* Der.integer(fields[0])) !== 0n) return malformed(element, "Only two-prime RSA private keys are supported");
+  const values: Uint8Array[] = [];
+  for (let i = 1; i < 9; i++) values.push(yield* positive(fields[i]));
+  const [modulus, exponent] = values;
+  yield* rsaSizes(element, modulus, exponent);
+  const [n, e, d, p, q, dp, dq, qi] = values.map(toBigInt);
+  const consistent = p > 1n && q > 1n && n === p * q && d < n && dp === d % (p - 1n) && dq === d % (q - 1n) &&
+    (e * dp) % (p - 1n) === 1n && (e * dq) % (q - 1n) === 1n && qi < p && (qi * q) % p === 1n;
+  if (!consistent) return fail(operation, "InvalidKey", "Inconsistent RSA private key");
+  return Result.ok({
+    modulus: new Uint8Array(modulus), exponent: new Uint8Array(exponent), secret: new Uint8Array(element.raw),
   });
-}
+});
 
 /** The public key an EC scalar, Ed25519 seed or X25519 seed derives. */
 function derive(operation: string, algorithm: Algorithm, secret: Uint8Array): Result<PublicKey, CryptoError> {
@@ -186,58 +176,54 @@ function derive(operation: string, algorithm: Algorithm, secret: Uint8Array): Re
 }
 
 /** Derive the public key and check any stored copy. Zeroes `secret` on failure. */
-function curvePrivate(operation: string, algorithm: Algorithm, secret: Uint8Array, stated?: Uint8Array) {
-  return Result.gen(function* () {
-    const publicKey = derive(operation, algorithm, secret);
-    if (!publicKey.ok) {
+const curvePrivate = Result.fn(function* (operation: string, algorithm: Algorithm, secret: Uint8Array, stated?: Uint8Array) {
+  const publicKey = derive(operation, algorithm, secret);
+  if (!publicKey.ok) {
+    secret.fill(0);
+    return publicKey;
+  }
+  if (stated) {
+    const encoded = algorithm.type === "EC" ? uncompressedPoint(operation, algorithm.curve, stated) : Result.ok(stated);
+    if (!encoded.ok || !equals(encoded.value, publicBytes(publicKey.value))) {
       secret.fill(0);
-      return publicKey;
+      return mismatch(operation);
     }
-    if (stated) {
-      const encoded = algorithm.type === "EC" ? uncompressedPoint(operation, algorithm.curve, stated) : Result.ok(stated);
-      if (!encoded.ok || !equals(encoded.value, publicBytes(publicKey.value))) {
-        secret.fill(0);
-        return mismatch(operation);
-      }
-    }
-    return Result.ok<PrivateKey>({ publicKey: publicKey.value, secret });
-  });
-}
+  }
+  return Result.ok<PrivateKey>({ publicKey: publicKey.value, secret });
+});
 
 const publicBytes = (key: PublicKey) =>
   key.type === "EC" ? key.point : key.type === "Ed25519" || key.type === "X25519" ? key.key : new Uint8Array();
 
 /** Read an RFC 5915 ECPrivateKey. `curve` comes from the PKCS#8 algorithm when wrapped. */
-function ecPrivate(element: Der.Element, operation: string, curve?: Curve) {
-  return Result.gen(function* () {
-    const [version, key, ...rest] = yield* sequence(element, 2, 4);
-    if ((yield* Der.integer(version)) !== 1n) return malformed(version, "Expected ECPrivateKey version 1");
-    const scalar = yield* Der.octets(key);
-    let i = 0;
-    if (rest[i]?.tag === 0xa0) {
-      const params = yield* Der.explicit(rest[i++], 0);
-      if (params.tag !== 6) return unsupported(operation, "EC parameters: only named curves are supported");
-      const named = yield* Der.oid(params);
-      const stated = curves.get(named);
-      if (!stated) return unsupported(operation, "curve " + named);
-      if (curve && curve !== stated) return malformed(params, "EC curve parameters disagree");
-      curve = stated;
-    }
-    let point: Uint8Array | undefined;
-    if (rest[i]?.tag === 0xa1) {
-      const bits = yield* Der.explicit(rest[i++], 1).flatMap(Der.bitString);
-      if (bits.unusedBits) return malformed(rest[i - 1], "Expected byte-aligned EC public key");
-      point = bits.bytes;
-    }
-    if (i !== rest.length) return malformed(element, "Unexpected ECPrivateKey field");
-    if (!curve) return malformed(element, "EC private key without a curve");
-    const size = scalarSizes[curve];
-    if (!scalar.length || scalar.length > size) return malformed(key, "Invalid EC private key length");
-    const secret = new Uint8Array(size);
-    secret.set(scalar, size - scalar.length);
-    return curvePrivate(operation, { type: "EC", curve }, secret, point);
-  });
-}
+const ecPrivate = Result.fn(function* (element: Der.Element, operation: string, curve?: Curve) {
+  const [version, key, ...rest] = yield* sequence(element, 2, 4);
+  if ((yield* Der.integer(version)) !== 1n) return malformed(version, "Expected ECPrivateKey version 1");
+  const scalar = yield* Der.octets(key);
+  let i = 0;
+  if (rest[i]?.tag === 0xa0) {
+    const params = yield* Der.explicit(rest[i++], 0);
+    if (params.tag !== 6) return unsupported(operation, "EC parameters: only named curves are supported");
+    const named = yield* Der.oid(params);
+    const stated = curves.get(named);
+    if (!stated) return unsupported(operation, "curve " + named);
+    if (curve && curve !== stated) return malformed(params, "EC curve parameters disagree");
+    curve = stated;
+  }
+  let point: Uint8Array | undefined;
+  if (rest[i]?.tag === 0xa1) {
+    const bits = yield* Der.explicit(rest[i++], 1).flatMap(Der.bitString);
+    if (bits.unusedBits) return malformed(rest[i - 1], "Expected byte-aligned EC public key");
+    point = bits.bytes;
+  }
+  if (i !== rest.length) return malformed(element, "Unexpected ECPrivateKey field");
+  if (!curve) return malformed(element, "EC private key without a curve");
+  const size = scalarSizes[curve];
+  if (!scalar.length || scalar.length > size) return malformed(key, "Invalid EC private key length");
+  const secret = new Uint8Array(size);
+  secret.set(scalar, size - scalar.length);
+  return curvePrivate(operation, { type: "EC", curve }, secret, point);
+});
 
 function withAlgorithm(algorithm: Algorithm, key: { modulus: Uint8Array; exponent: Uint8Array }): PublicKey {
   if (algorithm.type === "RSA") return { type: "RSA", ...key };
@@ -247,83 +233,77 @@ function withAlgorithm(algorithm: Algorithm, key: { modulus: Uint8Array; exponen
 }
 
 /** Read a SubjectPublicKeyInfo element. */
-function spki(root: Der.Element, operation: string): Result<PublicKey, Failure> {
-  return Result.gen(function* () {
-    const [identifier, bits] = yield* sequence(root, 2);
-    const algorithm = yield* algorithmOf(identifier, operation);
-    const { bytes, unusedBits } = yield* Der.bitString(bits);
-    if (unusedBits) return malformed(bits, "Expected a byte-aligned public key");
-    switch (algorithm.type) {
-      case "RSA":
-      case "RSA-PSS":
-        return Result.ok(withAlgorithm(algorithm, yield* Der.parse(bytes).flatMap(rsaPublic)));
-      case "EC": {
-        const point = yield* uncompressedPoint(operation, algorithm.curve, bytes);
-        return Result.ok({ type: "EC", curve: algorithm.curve, point } as const);
-      }
-      default:
-        if (bytes.length !== 32) return malformed(bits, "Expected a 32-byte public key");
-        return Result.ok({ type: algorithm.type, key: new Uint8Array(bytes) } as const);
+const spki = Result.fn(function* (root: Der.Element, operation: string) {
+  const [identifier, bits] = yield* sequence(root, 2);
+  const algorithm = yield* algorithmOf(identifier, operation);
+  const { bytes, unusedBits } = yield* Der.bitString(bits);
+  if (unusedBits) return malformed(bits, "Expected a byte-aligned public key");
+  switch (algorithm.type) {
+    case "RSA":
+    case "RSA-PSS":
+      return Result.ok(withAlgorithm(algorithm, yield* Der.parse(bytes).flatMap(rsaPublic)));
+    case "EC": {
+      const point = yield* uncompressedPoint(operation, algorithm.curve, bytes);
+      return Result.ok({ type: "EC", curve: algorithm.curve, point } as const);
     }
-  });
-}
+    default:
+      if (bytes.length !== 32) return malformed(bits, "Expected a 32-byte public key");
+      return Result.ok({ type: algorithm.type, key: new Uint8Array(bytes) } as const);
+  }
+});
 
-function pkcs8(root: Der.Element, operation: string): Result<PrivateKey, Failure> {
-  return Result.gen(function* () {
-    const [version, identifier, key, ...rest] = yield* sequence(root, 3, 5);
-    const v = yield* Der.integer(version);
-    if (v !== 0n && v !== 1n) return malformed(version, "Unsupported PKCS#8 version");
-    let i = 0, stated: Uint8Array | undefined;
-    if (rest[i]?.tag === 0xa0) i++;
-    if (rest[i]?.tag === 0x81) {
-      const bits = rest[i++].content;
-      if (v !== 1n || bits[0] !== 0) return malformed(rest[i - 1], "Invalid PKCS#8 public key");
-      stated = bits.subarray(1);
-    }
-    if (i !== rest.length) return malformed(root, "Unexpected PKCS#8 field");
-    const algorithm = yield* algorithmOf(identifier, operation);
-    const inner = yield* Der.parse(yield* Der.octets(key));
-    switch (algorithm.type) {
-      case "RSA":
-      case "RSA-PSS": {
-        const { secret, ...components } = yield* rsaPrivate(inner, operation);
-        const publicKey = withAlgorithm(algorithm, components);
-        if (stated) {
-          const given = Der.parse(stated).flatMap(rsaPublic);
-          if (!given.ok || !matches(publicKey, { type: "RSA", ...given.value })) {
-            secret.fill(0);
-            return mismatch(operation);
-          }
+const pkcs8 = Result.fn(function* (root: Der.Element, operation: string) {
+  const [version, identifier, key, ...rest] = yield* sequence(root, 3, 5);
+  const v = yield* Der.integer(version);
+  if (v !== 0n && v !== 1n) return malformed(version, "Unsupported PKCS#8 version");
+  let i = 0, stated: Uint8Array | undefined;
+  if (rest[i]?.tag === 0xa0) i++;
+  if (rest[i]?.tag === 0x81) {
+    const bits = rest[i++].content;
+    if (v !== 1n || bits[0] !== 0) return malformed(rest[i - 1], "Invalid PKCS#8 public key");
+    stated = bits.subarray(1);
+  }
+  if (i !== rest.length) return malformed(root, "Unexpected PKCS#8 field");
+  const algorithm = yield* algorithmOf(identifier, operation);
+  const inner = yield* Der.parse(yield* Der.octets(key));
+  switch (algorithm.type) {
+    case "RSA":
+    case "RSA-PSS": {
+      const { secret, ...components } = yield* rsaPrivate(inner, operation);
+      const publicKey = withAlgorithm(algorithm, components);
+      if (stated) {
+        const given = Der.parse(stated).flatMap(rsaPublic);
+        if (!given.ok || !matches(publicKey, { type: "RSA", ...given.value })) {
+          secret.fill(0);
+          return mismatch(operation);
         }
-        return Result.ok({ publicKey, secret });
       }
-      case "EC":
-        return ecPrivate(inner, operation, algorithm.curve);
-      default: {
-        const seed = yield* Der.octets(inner);
-        if (seed.length !== 32) return malformed(inner, "Expected a 32-byte private key");
-        return curvePrivate(operation, algorithm, new Uint8Array(seed), stated);
-      }
+      return Result.ok({ publicKey, secret });
     }
-  });
-}
+    case "EC":
+      return ecPrivate(inner, operation, algorithm.curve);
+    default: {
+      const seed = yield* Der.octets(inner);
+      if (seed.length !== 32) return malformed(inner, "Expected a 32-byte private key");
+      return curvePrivate(operation, algorithm, new Uint8Array(seed), stated);
+    }
+  }
+});
 
-function encryptedPkcs8(root: Der.Element, password: string | undefined, operation: string, provider: Provider) {
-  return Result.gen(function* () {
-    const [identifier, data] = yield* sequence(root, 2);
-    const ciphertext = yield* Der.octets(data);
-    if (password === undefined) return fail(operation, "InvalidArgument", "Encrypted key needs a password");
-    const plain = yield* derivations(provider, password, operation).decrypt(identifier, ciphertext);
-    try {
-      // A wrong password usually fails the padding check. When it does not, the plaintext is noise.
-      const key = Der.parse(plain).flatMap(inner => pkcs8(inner, operation));
-      return key.ok || (key.error instanceof CryptoError && key.error.reason._tag !== "InvalidKey") ? key
-        : fail(operation, "DecryptionFailed", "Wrong password or damaged key");
-    } finally {
-      plain.fill(0);
-    }
-  });
-}
+const encryptedPkcs8 = Result.fn(function* (root: Der.Element, password: string | undefined, operation: string, provider: Provider) {
+  const [identifier, data] = yield* sequence(root, 2);
+  const ciphertext = yield* Der.octets(data);
+  if (password === undefined) return fail(operation, "InvalidArgument", "Encrypted key needs a password");
+  const plain = yield* derivations(provider, password, operation).decrypt(identifier, ciphertext);
+  try {
+    // A wrong password usually fails the padding check. When it does not, the plaintext is noise.
+    const key = Der.parse(plain).flatMap(inner => pkcs8(inner, operation));
+    return key.ok || (key.error instanceof CryptoError && key.error.reason._tag !== "InvalidKey") ? key
+      : fail(operation, "DecryptionFailed", "Wrong password or damaged key");
+  } finally {
+    plain.fill(0);
+  }
+});
 
 const publicLabels = ["PUBLIC KEY", "RSA PUBLIC KEY"];
 const privateLabels = ["PRIVATE KEY", "ENCRYPTED PRIVATE KEY", "RSA PRIVATE KEY", "EC PRIVATE KEY"];
@@ -422,7 +402,7 @@ function readPrivateWith(input: Uint8Array | string, options: ReadOptions, provi
     if (typeof input === "string") bytes = (yield* pemKey(operation, input, privateLabels)).bytes;
     const root = yield* Der.parse(bytes);
     const [first, second, ...rest] = yield* sequence(root, 2, 9);
-    if (first.tag === 0x30 && !rest.length) return encryptedPkcs8(root, options.password, operation, provider);
+    if (first.tag === 0x30 && !rest.length) return encryptedPkcs8(root, unredact(options.password), operation, provider);
     if (rest.length === 7) {
       const key = yield* rsaPrivate(root, operation);
       return Result.ok<PrivateKey>({ publicKey: { type: "RSA", modulus: key.modulus, exponent: key.exponent }, secret: key.secret });
@@ -563,7 +543,7 @@ export function toPkcs8(key: PrivateKey): Result<Uint8Array<ArrayBuffer>, Crypto
  * ```
  * @category encryption
  */
-export function encryptPkcs8(key: PrivateKey, password: string, options: EncryptOptions = {}): Result<Uint8Array<ArrayBuffer>, CryptoError> {
+export function encryptPkcs8(key: PrivateKey, password: string | Redacted<string>, options: EncryptOptions = {}): Result<Uint8Array<ArrayBuffer>, CryptoError> {
   return encryptWith(key, password, options, portable);
 }
 
@@ -586,12 +566,13 @@ export interface EncryptAsyncOptions extends EncryptOptions {
  * ```
  * @category encryption
  */
-export function encryptPkcs8Async(key: PrivateKey, password: string, options: EncryptAsyncOptions = {}): Promise<Result<Uint8Array<ArrayBuffer>, CryptoError>> {
+export function encryptPkcs8Async(key: PrivateKey, password: string | Redacted<string>, options: EncryptAsyncOptions = {}): Promise<Result<Uint8Array<ArrayBuffer>, CryptoError>> {
   return withWebPbkdf2("Key.encryptPkcs8", options.provider, provider => encryptWith(key, password, options, provider));
 }
 
-function encryptWith(key: PrivateKey, password: string, options: EncryptOptions, provider: Provider): Result<Uint8Array<ArrayBuffer>, CryptoError> {
+function encryptWith(key: PrivateKey, secret: string | Redacted<string>, options: EncryptOptions, provider: Provider): Result<Uint8Array<ArrayBuffer>, CryptoError> {
   const operation = "Key.encryptPkcs8";
+  const password = unredact(secret);
   const iterations = options.iterations ?? 600_000;
   if (typeof password !== "string") return fail(operation, "InvalidArgument", "Expected a password string");
   if (!Num.isSafeInteger(iterations) || !Num.isBetween(iterations, { min: 1000, max: 2_000_000 }))
