@@ -1,25 +1,47 @@
 /**
- * Store binary objects by key with content type and metadata. Implement {@link BlobStorage}
- * to adapt S3, Cloudflare R2 or a filesystem. {@link MemoryBlobStorage} is the in-process
- * reference adapter. Adapter methods return plain promises and may reject.
+ * Store binary objects by key with content type and metadata, over callbacks an adapter injects
+ * (S3, Cloudflare R2, a filesystem). Build a store with {@link BlobStorage.make}; every
+ * operation returns a `Result` and adapter rejections become failures. `list`, `putIfAbsent`,
+ * `uploadUrl` and `downloadUrl` exist on the store only when the adapter provides them. {@link MemoryBlobAdapter} is the
+ * in-process reference adapter.
  *
  * @example
  * ```ts
- * import { MemoryBlobStorage } from "@modus.ts/persistence";
+ * import { BlobStorage, MemoryBlobAdapter } from "@modus.ts/persistence";
  *
- * const blobs = new MemoryBlobStorage();
+ * const blobs = BlobStorage.make("Avatars", MemoryBlobAdapter());
  * await blobs.put("avatars/ada.png", new Uint8Array([1, 2]), { contentType: "image/png" });
- * (await blobs.head("avatars/ada.png"))?.size; // 2
+ * const head = await blobs.head("avatars/ada.png"); // Result<BlobHead, NotPresentError | Error>
  * ```
  * @module
  */
+import { Result, type AsyncResult } from "modus.ts/Result";
+import { isInteger } from "modus.ts/Num";
+import { InvalidTtlError, NotPresentError } from "../PersistenceError.ts";
+
+type NativeError = Error;
+
+/**
+ * Standard HTTP headers stored with an object. Names follow the headers, so adapters map them
+ * directly to S3 (`ContentType`, `Expires`, ...) and R2 (`httpMetadata`).
+ * @category types
+ */
+export interface BlobHttpMetadata {
+  readonly contentType?: string;
+  readonly contentLanguage?: string;
+  readonly contentDisposition?: string;
+  readonly contentEncoding?: string;
+  readonly cacheControl?: string;
+  /** When the object stops being cacheable, in milliseconds since the epoch. */
+  readonly expires?: number;
+}
 
 /**
  * Options accepted by {@link BlobStorage.put}.
  * @category types
  */
-export interface BlobPutOptions {
-  readonly contentType?: string;
+export interface BlobPutOptions extends BlobHttpMetadata {
+  /** User-defined key-value pairs stored with the object. Use lowercase keys: S3 returns them as HTTP headers, so case does not survive. */
   readonly metadata?: Readonly<Record<string, string>>;
 }
 
@@ -27,14 +49,15 @@ export interface BlobPutOptions {
  * Object attributes without the body.
  * @category types
  */
-export interface BlobHead {
+export interface BlobHead extends BlobHttpMetadata {
   readonly key: string;
   /** Body length in bytes. */
   readonly size: number;
-  readonly contentType?: string;
   readonly metadata: Readonly<Record<string, string>>;
   /** Milliseconds since the epoch. */
   readonly uploadedAt: number;
+  /** Opaque version tag that changes when the content changes. Absent when the adapter cannot supply one. */
+  readonly etag?: string;
 }
 
 /**
@@ -55,98 +78,218 @@ export interface BlobListOptions {
   readonly limit?: number;
   /** Opaque value from a previous page's `cursor`. */
   readonly cursor?: string;
+  /**
+   * Group keys by the text between `prefix` and the next occurrence of this delimiter, such as `"/"`.
+   * Grouped keys come back in {@link BlobListPage.prefixes} instead of `objects`.
+   */
+  readonly delimiter?: string;
 }
 
 /**
- * One page of {@link BlobStorage.list}. `cursor` is absent on the last page.
+ * One object in a {@link BlobStorage.list} page. Listings carry no content type or metadata,
+ * since S3 does not return them and R2 returns them only on request. Call `head` for the rest.
+ * @category types
+ */
+export interface BlobListEntry {
+  readonly key: string;
+  /** Body length in bytes. */
+  readonly size: number;
+  /** Milliseconds since the epoch. */
+  readonly uploadedAt: number;
+  readonly etag?: string;
+}
+
+/**
+ * One page of {@link BlobStorage.list}. `cursor` is absent on the last page. A page may hold fewer
+ * entries than `limit`, so test for `cursor`, not the entry count.
  * @category types
  */
 export interface BlobListPage {
-  readonly objects: readonly BlobHead[];
+  readonly objects: readonly BlobListEntry[];
+  /** Present when `delimiter` was set. Each prefix ends with the delimiter, as in S3. Prefixes count toward `limit`. */
+  readonly prefixes?: readonly string[];
   readonly cursor?: string;
 }
 
-/** Store and retrieve binary objects by key. */
-export interface BlobStorage {
-  /** Store an object, replacing any previous one, and resolve its attributes. */
-  put(key: string, body: Uint8Array, options?: BlobPutOptions): Promise<BlobHead>;
-  /** Resolve the object with its body, or `undefined` when missing. */
-  get(key: string): Promise<BlobObject | undefined>;
-  /** Resolve the object's attributes without its body, or `undefined` when missing. */
-  head(key: string): Promise<BlobHead | undefined>;
-  /** Remove the object. Deleting a missing key succeeds. */
-  delete(key: string): Promise<void>;
-  /** Resolve one page of objects ordered by key. */
-  list(options?: BlobListOptions): Promise<BlobListPage>;
-}
-
 /**
- * Check whether a key exists without fetching its body.
- * @category inspection
+ * A time-limited request a client can send without credentials. Treat `url` as a bearer token:
+ * anyone holding it can perform the operation until `expiresAt`.
+ * @category types
  */
-export async function exists(storage: BlobStorage, key: string): Promise<boolean> {
-  return (await storage.head(key)) !== undefined;
+export interface BlobSignedRequest {
+  readonly url: string;
+  readonly method: "GET" | "PUT";
+  /** Headers the client must send unchanged, such as a signed `content-type`. */
+  readonly headers: Readonly<Record<string, string>>;
+  /** Milliseconds since the epoch. */
+  readonly expiresAt: number;
 }
 
 /**
- * Options for {@link MemoryBlobStorage}.
+ * Options for {@link BlobStorage.uploadUrl}.
+ * @category types
+ */
+export interface BlobUploadUrlOptions {
+  /** Lifetime in whole seconds. The adapter's backend may cap it (R2 and S3 allow up to 7 days). */
+  readonly expiresIn: number;
+  /** Restrict the upload to this content type. The client must send the same `content-type`. */
+  readonly contentType?: string;
+}
+
+/**
+ * Options for {@link BlobStorage.downloadUrl}.
+ * @category types
+ */
+export interface BlobDownloadUrlOptions {
+  /** Lifetime in whole seconds. The adapter's backend may cap it (R2 and S3 allow up to 7 days). */
+  readonly expiresIn: number;
+}
+
+/** Store an object, replacing any previous one, and resolve its attributes. */
+type PutFn = (key: string, body: Uint8Array, options?: BlobPutOptions) => Promise<BlobHead>;
+/** Resolve the object with its body, or `null` when missing. */
+type GetFn = (key: string) => Promise<BlobObject | null>;
+/** Resolve the object's attributes without its body, or `null` when missing. */
+type HeadFn = (key: string) => Promise<BlobHead | null>;
+/** Remove the object. Deleting a missing key succeeds. */
+type DeleteFn = (key: string) => Promise<void>;
+/** Resolve one page of objects ordered by key. */
+type ListFn = (options?: BlobListOptions) => Promise<BlobListPage>;
+/** Store only when the key is missing, atomically. Resolve `true` when this call wrote the object. */
+type PutIfAbsentFn = (key: string, body: Uint8Array, options?: BlobPutOptions) => Promise<boolean>;
+
+/** Sign a request that uploads the object without credentials. */
+type UploadUrlFn = (key: string, options: BlobUploadUrlOptions) => Promise<BlobSignedRequest>;
+/** Sign a request that downloads the object without credentials. */
+type DownloadUrlFn = (key: string, options: BlobDownloadUrlOptions) => Promise<BlobSignedRequest>;
+
+/**
+ * Callbacks an adapter provides. `put`, `get`, `head` and `delete` are required.
+ * `list`, `putIfAbsent`, `uploadUrl` and `downloadUrl` are optional, and {@link BlobStorage.make} removes the matching
+ * methods from the store type when they are omitted.
+ *
  * @category configuration
  */
-export interface MemoryBlobStorageOptions {
-  /** Wall clock in milliseconds for `uploadedAt`. Defaults to `Date.now`. */
-  readonly now?: () => number;
-}
+export type BlobStorageArgs = {
+  put: PutFn;
+  get: GetFn;
+  head: HeadFn;
+  delete: DeleteFn;
+  list?: ListFn;
+  putIfAbsent?: PutIfAbsentFn;
+  uploadUrl?: UploadUrlFn;
+  downloadUrl?: DownloadUrlFn;
+};
+
+type Core<Tag extends string> = {
+  readonly _tag: Tag;
+  put(key: string, body: Uint8Array, options?: BlobPutOptions): AsyncResult<BlobHead, NativeError>;
+  get(key: string): AsyncResult<BlobObject, NotPresentError | NativeError>;
+  head(key: string): AsyncResult<BlobHead, NotPresentError | NativeError>;
+  /** Check whether a key exists without fetching its body. */
+  exists(key: string): AsyncResult<boolean, NativeError>;
+  delete(key: string): AsyncResult<void, NativeError>;
+};
 
 /**
- * In-process object storage for tests. Bodies are copied on `put` and `get`, so callers
- * cannot mutate stored bytes. `list` cursors are the last key of the previous page.
+ * The store returned by {@link BlobStorage.make}, typed by its tag and the adapter args.
+ *
+ * @category types
+ */
+export type BlobStorage<
+  Tag extends string = string,
+  A extends BlobStorageArgs = BlobStorageArgs,
+> = Core<Tag> &
+  (A extends { list: ListFn } ? { list(options?: BlobListOptions): AsyncResult<BlobListPage, NativeError> } : {}) &
+  (A extends { putIfAbsent: PutIfAbsentFn }
+    ? {
+        putIfAbsent(
+          key: string,
+          body: Uint8Array,
+          options?: BlobPutOptions,
+        ): AsyncResult<boolean, NativeError>;
+      }
+    : {}) &
+  (A extends { uploadUrl: UploadUrlFn }
+    ? {
+        /** Sign a PUT request. Fails with {@link InvalidTtlError} when `expiresIn` is not a positive integer. */
+        uploadUrl(
+          key: string,
+          options: BlobUploadUrlOptions,
+        ): AsyncResult<BlobSignedRequest, InvalidTtlError | NativeError>;
+      }
+    : {}) &
+  (A extends { downloadUrl: DownloadUrlFn }
+    ? {
+        /** Sign a GET request. Fails with {@link InvalidTtlError} when `expiresIn` is not a positive integer. */
+        downloadUrl(
+          key: string,
+          options: BlobDownloadUrlOptions,
+        ): AsyncResult<BlobSignedRequest, InvalidTtlError | NativeError>;
+      }
+    : {});
+
+/**
+ * Build a blob store from a tag and adapter callbacks. The tag becomes `_tag`, so distinct
+ * stores have distinct types. A missing object is a `NotPresentError`, not a `null` value.
+ *
+ * @example
+ * ```ts
+ * import { BlobStorage, MemoryBlobAdapter } from "@modus.ts/persistence";
+ *
+ * const certificates = BlobStorage.make("Certificates", MemoryBlobAdapter());
+ * const first = await certificates.putIfAbsent("a.cer", new Uint8Array([1])); // Ok(true)
+ * ```
  *
  * @category construction
  */
-export class MemoryBlobStorage implements BlobStorage {
-  readonly #objects = new Map<string, BlobObject>();
-  readonly #now: () => number;
+export const BlobStorage = {
+  make<const Tag extends string, const A extends BlobStorageArgs>(tag: Tag, args: A): BlobStorage<Tag, A> {
+    const present = <T>(fn: () => Promise<T | null>) =>
+      Result.try(async () => {
+        const value = await fn();
+        return value === null ? Result.error(new NotPresentError({ message: "No object for key" })) : Result.ok(value);
+      });
 
-  constructor(options: MemoryBlobStorageOptions = {}) {
-    this.#now = options.now ?? Date.now;
-  }
+    const signed = (expiresIn: number, fn: () => Promise<BlobSignedRequest>) =>
+      Result.try(async () =>
+        isInteger(expiresIn) && expiresIn > 0
+          ? Result.ok(await fn())
+          : Result.error(new InvalidTtlError({ message: "expiresIn must be positive whole seconds" })),
+      );
 
-  async put(key: string, body: Uint8Array, options: BlobPutOptions = {}): Promise<BlobHead> {
-    const object: BlobObject = {
-      key,
-      body: body.slice(),
-      size: body.byteLength,
-      metadata: { ...options.metadata },
-      uploadedAt: this.#now(),
-      ...(options.contentType === undefined ? {} : { contentType: options.contentType }),
+    const store: Record<string, unknown> = {
+      _tag: tag,
+      put: (key: string, body: Uint8Array, options?: BlobPutOptions) => Result.try(() => args.put(key, body, options)),
+      get: (key: string) => present(() => args.get(key)),
+      head: (key: string) => present(() => args.head(key)),
+      exists: (key: string) => Result.try(async () => (await args.head(key)) !== null),
+      delete: (key: string) => Result.try(() => args.delete(key)),
     };
-    this.#objects.set(key, object);
-    return toHead(object);
-  }
 
-  async get(key: string): Promise<BlobObject | undefined> {
-    const object = this.#objects.get(key);
-    return object && { ...object, body: object.body.slice() };
-  }
+    if (args.list) {
+      const list = args.list;
+      store.list = (options?: BlobListOptions) => Result.try(() => list(options));
+    }
 
-  async head(key: string): Promise<BlobHead | undefined> {
-    const object = this.#objects.get(key);
-    return object && toHead(object);
-  }
+    if (args.putIfAbsent) {
+      const putIfAbsent = args.putIfAbsent;
+      store.putIfAbsent = (key: string, body: Uint8Array, options?: BlobPutOptions) =>
+        Result.try(() => putIfAbsent(key, body, options));
+    }
 
-  async delete(key: string): Promise<void> {
-    this.#objects.delete(key);
-  }
+    if (args.uploadUrl) {
+      const uploadUrl = args.uploadUrl;
+      store.uploadUrl = (key: string, options: BlobUploadUrlOptions) =>
+        signed(options.expiresIn, () => uploadUrl(key, options));
+    }
 
-  async list(options: BlobListOptions = {}): Promise<BlobListPage> {
-    const { prefix = "", limit = 1000, cursor } = options;
-    const keys = [...this.#objects.keys()]
-      .filter(key => key.startsWith(prefix) && (cursor === undefined || key > cursor))
-      .sort();
-    const page = keys.slice(0, limit);
-    const objects = page.map(key => toHead(this.#objects.get(key)!));
-    return keys.length > limit ? { objects, cursor: page.at(-1)! } : { objects };
-  }
-}
+    if (args.downloadUrl) {
+      const downloadUrl = args.downloadUrl;
+      store.downloadUrl = (key: string, options: BlobDownloadUrlOptions) =>
+        signed(options.expiresIn, () => downloadUrl(key, options));
+    }
 
-const toHead = ({ body: _, ...head }: BlobObject): BlobHead => head;
+    return store as BlobStorage<Tag, A>;
+  },
+};

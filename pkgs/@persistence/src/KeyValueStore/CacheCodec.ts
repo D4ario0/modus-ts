@@ -35,8 +35,8 @@ export interface CacheCodec<T, Stored = unknown> {
 }
 
 /**
- * Store values unchanged. Suits in-memory stores and adapters that serialize JSON themselves.
- * Decoding performs no validation.
+ * Store values unchanged. Only valid for values that are already strings, because stores hold
+ * strings. Decoding performs no validation. Prefer {@link jsonCodec} or {@link schemaCodec}.
  *
  * @category construction
  */

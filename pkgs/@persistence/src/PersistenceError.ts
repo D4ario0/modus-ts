@@ -4,9 +4,10 @@
  *
  * @example
  * ```ts
- * import { cacheAside, MemoryKeyValueStore, isPersistenceError } from "@modus.ts/persistence";
+ * import { cacheAside, KeyValueStore, MemoryAdapter, isPersistenceError } from "@modus.ts/persistence";
  *
- * const result = await cacheAside(new MemoryKeyValueStore(), "greeting", async () => "hi");
+ * const store = KeyValueStore.make("Greetings", MemoryAdapter());
+ * const result = await cacheAside(store, "greeting", async () => "hi");
  * if (!result.ok && isPersistenceError(result.error)) console.log(result.error._tag);
  * ```
  *
@@ -58,7 +59,46 @@ export class DuplicateKeyError extends /* @__PURE__ */ TaggedError("Persistence.
   message: string;
 }> {}
 
-const constructors = [CacheStoreError, CacheLoadError, CacheDecodeError, DuplicateKeyError] as const;
+/**
+ * `KeyValueStore.get` or `take` found no value for the key.
+ *
+ * @category errors
+ */
+export class NotPresentError extends /* @__PURE__ */ TaggedError("Persistence.NotPresentError")<{
+  message: string;
+  cause?: unknown;
+}> {}
+
+/**
+ * A `ttl` or `expiresIn` is not a whole number of seconds: `KeyValueStore.set` and `setIfAbsent` need an
+ * integer, and `BlobStorage.uploadUrl` and `downloadUrl` need a positive integer.
+ *
+ * @category errors
+ */
+export class InvalidTtlError extends /* @__PURE__ */ TaggedError("Persistence.InvalidTtlError")<{
+  message: string;
+  cause?: unknown;
+}> {}
+
+/**
+ * The `cost` passed to `RateLimiter.allow` is not a positive integer.
+ *
+ * @category errors
+ */
+export class InvalidCostError extends /* @__PURE__ */ TaggedError("Persistence.InvalidCostError")<{
+  message: string;
+  cause?: unknown;
+}> {}
+
+const constructors = [
+  CacheStoreError,
+  CacheLoadError,
+  CacheDecodeError,
+  DuplicateKeyError,
+  NotPresentError,
+  InvalidTtlError,
+  InvalidCostError,
+] as const;
 
 /**
  * Errors defined by this package.

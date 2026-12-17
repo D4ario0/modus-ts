@@ -1,87 +1,99 @@
 /**
- * Check and consume per-key quotas. Implement {@link RateLimiter} to adapt Cloudflare's
- * rate limiting binding, Redis or an API gateway. {@link MemoryRateLimiter} is a
- * fixed-window, in-process reference adapter.
+ * Decide whether a key may proceed, over a decision callback an adapter injects. Build a limiter
+ * with {@link RateLimiter.make}; `allow` returns a `Result` holding `true` when the call may proceed.
+ * The adapter bag also carries the quota settings (`limit`, `windowSeconds`) so callers can read them
+ * for headers or messages. Backends configured elsewhere, such as Cloudflare's rate limiting
+ * binding, pass the same numbers as documentation and enforce nothing with them.
+ * {@link MemoryRateLimitAdapter} is a fixed-window, in-process reference adapter.
  *
  * @example
  * ```ts
- * import { MemoryRateLimiter } from "@modus.ts/persistence";
+ * import { MemoryRateLimitAdapter, RateLimiter } from "@modus.ts/persistence";
  *
- * const limiter = new MemoryRateLimiter({ limit: 10, windowSeconds: 60 });
- * const decision = await limiter.limit("ip:203.0.113.7");
- * if (!decision.allowed) console.log(`retry at ${new Date(decision.resetAt).toISOString()}`);
+ * const limiter = RateLimiter.make("Api", MemoryRateLimitAdapter({ limit: 10, windowSeconds: 60 }));
+ * const allowed = await limiter.allow("ip:203.0.113.7");
+ * if (allowed.ok && !allowed.value) console.log(`over ${limiter.limit} per ${limiter.windowSeconds}s`);
  * ```
  * @module
  */
+import { Result, type AsyncResult } from "modus.ts/Result";
+import { isInteger } from "modus.ts/Num";
+import { InvalidCostError } from "../PersistenceError.ts";
+
+type NativeError = Error;
+
+/** Resolve `true` and consume `cost` units when the call may proceed. A denied call must consume nothing. */
+type AllowFn = (key: string, cost: number) => Promise<boolean>;
 
 /**
- * Outcome of a quota check.
- * @category types
+ * What an adapter provides. `limit` and `windowSeconds` describe the quota. An adapter that
+ * enforces the quota itself uses them. An adapter over a backend configured elsewhere passes the
+ * configured values for display only.
+ *
+ * @category configuration
  */
-export interface RateLimitDecision {
-  readonly allowed: boolean;
-  /** Units left in the current window after this call. Never negative. */
-  readonly remaining: number;
-  /** Milliseconds since the epoch when the quota refills. */
-  readonly resetAt: number;
-}
+export type RateLimiterArgs = {
+  /** Units allowed per window. */
+  limit: number;
+  /** Window length in seconds. */
+  windowSeconds: number;
+  allow: AllowFn;
+};
 
 /**
- * Options accepted by {@link RateLimiter.limit}.
+ * Options accepted by {@link RateLimiter.allow}.
  * @category types
  */
 export interface RateLimitOptions {
-  /** Units to consume. Defaults to 1. */
+  /** Units to consume. A positive integer. Defaults to 1. */
   readonly cost?: number;
 }
 
-/** Check and consume a quota by key. */
-export interface RateLimiter {
-  /**
-   * Consume `cost` units for `key` when enough remain. A denied call consumes nothing.
-   */
-  limit(key: string, options?: RateLimitOptions): Promise<RateLimitDecision>;
-}
-
 /**
- * Options for {@link MemoryRateLimiter}.
- * @category configuration
+ * The limiter returned by {@link RateLimiter.make}.
+ *
+ * @category types
  */
-export interface MemoryRateLimiterOptions {
-  /** Units allowed per window. */
+export type RateLimiter<Tag extends string = string> = {
+  readonly _tag: Tag;
+  /** Units allowed per window, as the adapter declared it. */
   readonly limit: number;
+  /** Window length in seconds, as the adapter declared it. */
   readonly windowSeconds: number;
-  /** Wall clock in milliseconds. Defaults to `Date.now`. */
-  readonly now?: () => number;
-}
+  /**
+   * Resolve `true` when the call may proceed, consuming `cost` units. Fails with
+   * {@link InvalidCostError} when `cost` is not a positive integer.
+   */
+  allow(key: string, options?: RateLimitOptions): AsyncResult<boolean, InvalidCostError | NativeError>;
+};
 
 /**
- * Fixed-window limiter for tests and single-process servers. Windows start at the
- * first call for a key, so a burst at a window boundary can reach twice the limit.
- * Expired windows are replaced on the next call for that key, not swept.
+ * Build a rate limiter from a tag and adapter callbacks. The tag becomes `_tag`, so distinct
+ * limiters have distinct types.
+ *
+ * @example
+ * ```ts
+ * const limiter = RateLimiter.make("Search", {
+ *   limit: 100,
+ *   windowSeconds: 60,
+ *   allow: async (key, cost) => (await binding.limit({ key, delta: cost })).success,
+ * });
+ * ```
  *
  * @category construction
  */
-export class MemoryRateLimiter implements RateLimiter {
-  readonly #windows = new Map<string, { used: number; resetAt: number }>();
-  readonly #options: MemoryRateLimiterOptions;
-  readonly #now: () => number;
-
-  constructor(options: MemoryRateLimiterOptions) {
-    this.#options = options;
-    this.#now = options.now ?? Date.now;
-  }
-
-  async limit(key: string, options: RateLimitOptions = {}): Promise<RateLimitDecision> {
-    const { cost = 1 } = options;
-    const now = this.#now();
-    let window = this.#windows.get(key);
-    if (!window || window.resetAt <= now) {
-      window = { used: 0, resetAt: now + this.#options.windowSeconds * 1000 };
-      this.#windows.set(key, window);
-    }
-    const allowed = window.used + cost <= this.#options.limit;
-    if (allowed) window.used += cost;
-    return { allowed, remaining: Math.max(0, this.#options.limit - window.used), resetAt: window.resetAt };
-  }
-}
+export const RateLimiter = {
+  make<const Tag extends string>(tag: Tag, args: RateLimiterArgs): RateLimiter<Tag> {
+    return {
+      _tag: tag,
+      limit: args.limit,
+      windowSeconds: args.windowSeconds,
+      allow: (key, { cost = 1 } = {}) =>
+        Result.try(async () =>
+          isInteger(cost) && cost > 0
+            ? Result.ok(await args.allow(key, cost))
+            : Result.error(new InvalidCostError({ message: "cost must be a positive integer" })),
+        ),
+    };
+  },
+};

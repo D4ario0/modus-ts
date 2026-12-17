@@ -1,6 +1,6 @@
 {
   "name": "@modus.ts/persistence",
-  "version": "1.0.2",
+  "version": "1.1.0",
   "description": "Store keyed values and blobs, cache loader results and enforce request quotas.",
   "repository": {
     "type": "git",
@@ -16,12 +16,15 @@
     ".": "./src/index.ts",
     "./PersistenceError": "./src/PersistenceError.ts",
     "./KeyValueStore": "./src/KeyValueStore/KeyValueStore.ts",
+    "./MemoryAdapter": "./src/KeyValueStore/MemoryAdapter.ts",
     "./Key": "./src/Key/Key.ts",
     "./CacheCodec": "./src/KeyValueStore/CacheCodec.ts",
     "./CacheAside": "./src/KeyValueStore/CacheAside.ts",
     "./TypedCache": "./src/KeyValueStore/TypedCache.ts",
     "./BlobStorage": "./src/BlobStorage/BlobStorage.ts",
-    "./RateLimiter": "./src/RateLimit/RateLimiter.ts"
+    "./MemoryBlobAdapter": "./src/BlobStorage/MemoryBlobAdapter.ts",
+    "./RateLimiter": "./src/RateLimit/RateLimiter.ts",
+    "./MemoryRateLimitAdapter": "./src/RateLimit/MemoryRateLimitAdapter.ts"
   },
   "scripts": {
     "test": "node --test test/",
@@ -29,6 +32,8 @@
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
+    "aws4fetch": "^1.0.20",
+    "miniflare": "^5.20261210.0",
     "modus.ts": "workspace:*",
     "typescript": "^7.0.2",
     "valibot": "^1.6.0"

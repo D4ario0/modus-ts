@@ -1,7 +1,8 @@
 // Compile-time checks, verified by `pnpm typecheck`. The runtime test only keeps node:test happy.
 import { test } from "node:test";
 import {
-  MemoryKeyValueStore,
+  KeyValueStore,
+  MemoryAdapter,
   TupleKeyring,
   TypedCache,
   cacheAside,
@@ -45,15 +46,15 @@ expectType<Equal<KeyValue<ReturnType<typeof keys.key<["user", "seen", string]>>>
 // @ts-expect-error tuple not in Specs
 keys.key(["user", "other", "1"]);
 
-const cache = new TypedCache<Specs>({ store: new MemoryKeyValueStore(), keys });
+const cache = new TypedCache<Specs>({ store: KeyValueStore.make("Memory", MemoryAdapter()), keys });
 // @ts-expect-error loader must return the spec's value type
 cache.get(["user", "seen", "1"], async () => "not a date");
 
 async function inference() {
-  const result = await cacheAside(new MemoryKeyValueStore(), profile("1"), async () => ({ name: "Ada" }));
+  const result = await cacheAside(KeyValueStore.make("Memory", MemoryAdapter()), profile("1"), async () => ({ name: "Ada" }));
   if (result.ok) expectType<Equal<typeof result.value, { name: string }>>();
   // @ts-expect-error loader must match BoundKey value
-  cacheAside(new MemoryKeyValueStore(), profile("1"), async () => 42);
+  cacheAside(KeyValueStore.make("Memory", MemoryAdapter()), profile("1"), async () => 42);
 }
 void inference;
 

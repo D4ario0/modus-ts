@@ -10,9 +10,9 @@ pnpm add @modus.ts/persistence modus.ts
 Use `cacheAside` to load a value on a cache miss. Keep the store across calls. The in-memory store shares entries only within one process.
 
 ```ts
-import { cacheAside, defineKey, MemoryKeyValueStore } from "@modus.ts/persistence";
+import { cacheAside, defineKey, KeyValueStore, MemoryAdapter } from "@modus.ts/persistence";
 
-const store = new MemoryKeyValueStore();
+const store = KeyValueStore.make("Greetings", MemoryAdapter());
 const greeting = defineKey<[lang: string], string>({ namespace: "i18n", name: "greeting", ttlSeconds: 60 });
 const result = await cacheAside(store, greeting("en"), async () => "Hello");
 if (result.ok) console.log(result.value); // "Hello"
@@ -21,10 +21,13 @@ if (result.ok) console.log(result.value); // "Hello"
 | Module | Use it for |
 |---|---|
 | `Key` | Define typed keys with escaped segments and default TTLs |
-| `KeyValueStore` | Read, write and expire entries by key |
+| `KeyValueStore` | Build a string store from adapter callbacks, with optional `take` and `setIfAbsent` |
+| `MemoryAdapter` | In-process adapter for tests and single-instance servers |
 | `CacheAside` | Load on a miss and optionally share concurrent loads with `SingleFlight` |
 | `CacheCodec` | Encode and decode cached values |
 | `TypedCache` | Bind a store to typed keys and codecs |
-| `BlobStorage` | Store binary objects with metadata |
-| `RateLimiter` | Check a quota by key |
+| `BlobStorage` | Build a blob store from adapter callbacks, with optional `list`, `putIfAbsent` and signed upload and download URLs |
+| `MemoryBlobAdapter` | In-process blob adapter for tests |
+| `RateLimiter` | Ask an injected callback whether a key may proceed |
+| `MemoryRateLimitAdapter` | Fixed-window in-process adapter for tests |
 | `PersistenceError` | Identify storage and cache failures |

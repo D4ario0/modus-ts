@@ -1,15 +1,16 @@
 /**
  * Read through a {@link KeyValueStore}: return the cached value, or run a loader and cache
- * its result. Store and loader failures come back as typed `Result` errors.
+ * its result. Store and loader failures come back as typed `Result` errors. Values pass through
+ * a codec to strings, `jsonCodec` by default. A `NotPresentError` from the store is a cache miss.
  *
  * Concurrent misses for the same key each run `load` unless the calls share a
  * {@link SingleFlight}. Single-flight only coalesces within one process.
  *
  * @example
  * ```ts
- * import { cacheAside, defineKey, MemoryKeyValueStore } from "@modus.ts/persistence";
+ * import { cacheAside, defineKey, KeyValueStore, MemoryAdapter } from "@modus.ts/persistence";
  *
- * const store = new MemoryKeyValueStore();
+ * const store = KeyValueStore.make("Profiles", MemoryAdapter());
  * const profile = defineKey<[id: string], { name: string }>({ namespace: "user", name: "profile", ttlSeconds: 60 });
  * const result = await cacheAside(store, profile("42"), async () => ({ name: "Ada" }));
  * if (result.ok) console.log(result.value.name); // "Ada"
@@ -19,8 +20,8 @@
  */
 import { AsyncResult, Result } from "modus.ts/Result";
 import type { BoundKey } from "../Key/Key.ts";
-import { CacheLoadError, CacheStoreError, type CacheDecodeError } from "../PersistenceError.ts";
-import { passThroughCodec, type CacheCodec } from "./CacheCodec.ts";
+import { CacheLoadError, CacheStoreError, NotPresentError, type CacheDecodeError } from "../PersistenceError.ts";
+import { jsonCodec, type CacheCodec } from "./CacheCodec.ts";
 import type { KeyValueStore } from "./KeyValueStore.ts";
 
 /**
@@ -40,10 +41,10 @@ export interface CacheObserver {
  * Options for {@link cacheAside}.
  * @category configuration
  */
-export interface CacheAsideOptions<T, Stored = unknown> {
+export interface CacheAsideOptions<T, Stored extends string = string> {
   /** Overrides the bound key's TTL. Omit both to store without expiry. */
   readonly ttlSeconds?: number;
-  /** Defaults to {@link passThroughCodec}. */
+  /** Defaults to {@link jsonCodec}. */
   readonly codec?: CacheCodec<T, Stored>;
   readonly observer?: CacheObserver;
   /** Share one instance across calls to coalesce concurrent misses per key. */
@@ -77,24 +78,26 @@ export class SingleFlight {
  * @returns `CacheStoreError` when the read fails, or `CacheLoadError` when `load` throws.
  * @category inspection
  */
-export function cacheAside<T, Stored = unknown>(
-  store: KeyValueStore<any>,
+export function cacheAside<T, Stored extends string = string>(
+  store: KeyValueStore,
   key: BoundKey<T> | string,
   load: () => Promise<T>,
   options: CacheAsideOptions<T, Stored> = {},
 ): AsyncResult<T, CacheStoreError | CacheLoadError> {
   const keyString = typeof key === "string" ? key : key.key;
   const ttlSeconds = options.ttlSeconds ?? (typeof key === "string" ? undefined : key.ttlSeconds);
-  const codec = (options.codec ?? passThroughCodec) as CacheCodec<T, Stored>;
+  const codec = (options.codec ?? jsonCodec) as CacheCodec<T, Stored>;
   const { observer } = options;
 
   const run = async (): Promise<Result<T, CacheStoreError | CacheLoadError>> => {
-    const read = await Result.try(
-      (): Promise<unknown> => store.get(keyString),
-      cause => new CacheStoreError({ operation: "get", key: keyString, message: "Cache read failed", cause }),
-    );
-    if (!read.ok) return Result.error(read.error);
-    const stored = read.value as Stored | undefined;
+    const read = await store.get(keyString);
+    if (!read.ok && !(read.error instanceof NotPresentError)) {
+      const cause = read.error;
+      return Result.error(
+        new CacheStoreError({ operation: "get", key: keyString, message: "Cache read failed", cause }),
+      );
+    }
+    const stored = read.ok ? (read.value as Stored) : undefined;
     if (stored !== undefined) {
       const decoded = codec.decode(stored);
       if (decoded.ok) {
@@ -112,8 +115,7 @@ export function cacheAside<T, Stored = unknown>(
     );
     if (!loaded.ok || loaded.value === undefined) return loaded as Result<T, CacheLoadError>;
 
-    const written = await Result.try(
-      () => store.set(keyString, codec.encode(loaded.value), ttlSeconds),
+    const written = (await store.set(keyString, codec.encode(loaded.value), ttlSeconds)).mapError(
       cause => new CacheStoreError({ operation: "set", key: keyString, message: "Cache write failed", cause }),
     );
     if (written.ok) observer?.onSet?.(keyString, ttlSeconds);

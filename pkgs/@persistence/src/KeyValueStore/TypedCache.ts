@@ -6,11 +6,11 @@
  * @example
  * ```ts
  * import { Temporal } from "modus.ts";
- * import { MemoryKeyValueStore, TupleKeyring, TypedCache, type KeySpec } from "@modus.ts/persistence";
+ * import { KeyValueStore, MemoryAdapter, TupleKeyring, TypedCache, type KeySpec } from "@modus.ts/persistence";
  *
  * type Specs = KeySpec<["user", "seen", userId: string], Temporal.Instant>;
  * const cache = new TypedCache<Specs>({
- *   store: new MemoryKeyValueStore(),
+ *   store: KeyValueStore.make("Seen", MemoryAdapter()),
  *   keys: new TupleKeyring<Specs>({ "user:seen": 60 }),
  * });
  * const seen = await cache.get(["user", "seen", "42"], async () => Temporal.Now.instant());
@@ -19,7 +19,6 @@
  * @module
  */
 import type { AsyncResult } from "modus.ts/Result";
-import { Result } from "modus.ts/Result";
 import type { AnyKeySpec, SpecValue, TupleKeyring } from "../Key/Key.ts";
 import { CacheStoreError, type CacheLoadError } from "../PersistenceError.ts";
 import { cacheAside, type CacheObserver, type SingleFlight } from "./CacheAside.ts";
@@ -31,10 +30,10 @@ import type { KeyValueStore } from "./KeyValueStore.ts";
  * @category configuration
  */
 export interface TypedCacheOptions<Specs extends AnyKeySpec> {
-  readonly store: KeyValueStore<any>;
+  readonly store: KeyValueStore;
   readonly keys: TupleKeyring<Specs>;
-  /** One codec for every value in the slice. Defaults to pass-through. */
-  readonly codec?: CacheCodec<any, any>;
+  /** One codec for every value in the slice. Defaults to `jsonCodec`. */
+  readonly codec?: CacheCodec<any, string>;
   readonly observer?: CacheObserver;
   readonly singleFlight?: SingleFlight;
 }
@@ -62,9 +61,8 @@ export class TypedCache<Specs extends AnyKeySpec> {
   /** Remove the cached entry so the next `get` reloads it. */
   invalidate(tuple: Specs["tuple"]): AsyncResult<void, CacheStoreError> {
     const { key } = this.#options.keys.key(tuple);
-    return Result.try(
-      () => this.#options.store.delete(key),
-      cause => new CacheStoreError({ operation: "delete", key, message: "Cache delete failed", cause }),
-    );
+    return this.#options.store
+      .delete(key)
+      .mapError(cause => new CacheStoreError({ operation: "delete", key, message: "Cache delete failed", cause }));
   }
 }
